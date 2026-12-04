@@ -25,3 +25,14 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/moderation_test
         run: pytest -q
+  docker:
+    runs-on: ubuntu-latest
+    needs: api
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f infra/docker-compose.yml up -d --build
+      - run: |
+          for i in $(seq 1 30); do
+            curl -sf localhost:8000/health && exit 0; sleep 2; done; exit 1
+      - run: docker compose -f infra/docker-compose.yml logs api
+        if: failure()
