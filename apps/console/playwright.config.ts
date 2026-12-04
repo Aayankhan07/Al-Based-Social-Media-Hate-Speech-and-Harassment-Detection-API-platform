@@ -27,9 +27,14 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: "npm run build && npx next start -p 3100",
+      command: "npm run build && node scripts/prepare-standalone.mjs && node .next/standalone/server.js",
       url: "http://localhost:3100",
-      env: { NEXT_PUBLIC_E2E: "1", NEXT_PUBLIC_API_BASE_URL: "http://localhost:8100" },
+      env: {
+        NEXT_PUBLIC_E2E: "1",
+        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8100",
+        PORT: "3100",
+        HOSTNAME: "localhost",
+      },
       reuseExistingServer: false,
       timeout: 300_000,
     },

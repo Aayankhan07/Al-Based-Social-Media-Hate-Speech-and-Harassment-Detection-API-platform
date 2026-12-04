@@ -63,3 +63,14 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: install API for end-to-end tests
+        run: pip install -e ../api
+      - run: npx playwright install --with-deps chromium
+      - name: playwright (API with stub detector + console in E2E mode)
+        env: { E2E_PYTHON: python }
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: apps/console/test-results, retention-days: 7 }

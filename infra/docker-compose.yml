@@ -22,5 +22,14 @@ services:
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+  console:
+    build:
+      context: ../apps/console
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+    ports: ["3000:3000"]
+    depends_on: [api]
 volumes:
   pgdata:
