@@ -26,3 +26,13 @@ dev:
 
 migrate:
 	cd $(API) && alembic upgrade head
+
+ML=ml
+
+.PHONY: ml-install ml-test
+
+ml-install:
+	cd $(ML) && pip install -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu
+
+ml-test:
+	cd $(ML) && ruff check . && pytest -q

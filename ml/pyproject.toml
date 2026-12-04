@@ -1,0 +1,27 @@
+[project]
+name = "moderation-ml"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.8", "pandas>=2.2", "scikit-learn>=1.5", "joblib>=1.4",
+  "datasets>=2.20", "transformers>=4.44", "torch>=2.3", "accelerate>=0.33",
+  # DECISION: optimum dropped; export uses torch.onnx and onnxruntime.quantization directly,
+  # and optimum's transformers pin made pip backtrack through every transformers release.
+  "onnxruntime>=1.18", "onnx>=1.16", "onnxscript>=0.1",
+  "kaggle>=1.6", "google-api-python-client>=2.140", "tqdm>=4.66",
+  "sqlalchemy>=2.0", "psycopg[binary]>=3.2",
+]
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+include = ["moderation_ml*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
