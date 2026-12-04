@@ -36,3 +36,10 @@ ml-install:
 
 ml-test:
 	cd $(ML) && ruff check . && pytest -q
+
+API_BASE_URL ?= http://localhost:8000
+
+.PHONY: load
+
+load:
+	k6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js

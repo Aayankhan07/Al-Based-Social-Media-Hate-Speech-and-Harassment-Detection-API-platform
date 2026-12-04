@@ -38,6 +38,7 @@ Thumbs.db
 # scratch
 *.log
 infra/k6/results/*/raw/
+infra/k6/results/latest.json
 
 # subagent workspaces
 .superpowers/
