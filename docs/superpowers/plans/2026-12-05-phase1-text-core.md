@@ -78,7 +78,7 @@ infra/k6/text.js
 **Interfaces:**
 - Produces: `Record` (pydantic) with the unified fields; `LABELS`, `LANGS`, `TARGET_GROUPS`; `read_jsonl(path) -> list[Record]`, `write_jsonl(path, records)`.
 
-- [ ] **Step 1: `ml/pyproject.toml`**
+- [x] **Step 1: `ml/pyproject.toml`**
 
 ```toml
 [project]
@@ -108,7 +108,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP"]
 ```
 
-- [ ] **Step 2: Failing test** `ml/tests/test_schema.py`
+- [x] **Step 2: Failing test** `ml/tests/test_schema.py`
 
 ```python
 import pytest
@@ -131,7 +131,7 @@ def test_record_rejects_bad_label():
         Record(id="x", dataset="d", text="t", language="en", label="spam", split="train")
 ```
 
-- [ ] **Step 3: Implement `schema.py`**
+- [x] **Step 3: Implement `schema.py`**
 
 ```python
 import json
@@ -175,7 +175,7 @@ def write_jsonl(path: Path, records: list[Record]) -> None:
             f.write(r.model_dump_json() + "\n")
 ```
 
-- [ ] **Step 4: Makefile + CI**
+- [x] **Step 4: Makefile + CI**
 
 Makefile additions:
 ```makefile
@@ -198,7 +198,7 @@ CI job:
       - run: ruff check . && pytest -q
 ```
 
-- [ ] **Step 5: Run → pass; commit**
+- [x] **Step 5: Run → pass; commit**
 
 ```bash
 cd ml && pip install -e ".[dev]" && pytest && cd .. && git add -A && git commit -m "feat(ml): package, unified record schema, CI job"
@@ -215,7 +215,7 @@ cd ml && pip install -e ".[dev]" && pytest && cd .. && git add -A && git commit 
 **Interfaces:**
 - Produces: `download(dataset: str, out_dir: Path) -> Path` for `davidson | hatexplain | jigsaw | jigsaw_bias | hocurdu | ruold`; CLI `python -m moderation_ml.data.download --all --out data/raw`.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 ```python
 from pathlib import Path
@@ -238,7 +238,7 @@ def test_download_skips_existing(tmp_path, monkeypatch):
     assert called == []
 ```
 
-- [ ] **Step 2: Implement `download.py`**
+- [x] **Step 2: Implement `download.py`**
 
 ```python
 import argparse
@@ -327,7 +327,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Run tests → pass; run the real download once locally** (`python -m moderation_ml.data.download davidson hatexplain --out data/raw`) and confirm files exist. Commit.
+- [x] **Step 3: Run tests → pass; run the real download once locally** (`python -m moderation_ml.data.download davidson hatexplain --out data/raw`) and confirm files exist. Commit.
 
 ```bash
 git add -A && git commit -m "feat(ml): dataset download script"
@@ -344,7 +344,7 @@ git add -A && git commit -m "feat(ml): dataset download script"
 **Interfaces:**
 - Produces: `unify_davidson(raw_dir) -> list[Record]`, `unify_hatexplain`, `unify_jigsaw`, `unify_hocurdu`, `unify_ruold`, `unify_own`; `UNIFIERS: dict[str, Callable]`; `dedupe_and_split(records, seed=20261205) -> list[Record]`; `write_manifest(path, records) -> str` (sha256 over sorted ids+labels); CLI `python -m moderation_ml.data.split --raw data/raw --out data/processed`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `ml/tests/test_unify.py` (fixtures are tiny hand-written CSV/JSON files under `ml/tests/fixtures/`):
 ```python
@@ -407,7 +407,7 @@ def test_source_split_preserved():
     assert {r.split for r in dedupe_and_split(recs)} == {"test", "train"}
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 `ml/moderation_ml/normalize.py` (minimal dedupe key; the API's full normaliser is Phase 2):
 ```python
@@ -606,7 +606,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Run tests → pass; run for real on downloaded sets; commit manifests only**
+- [x] **Step 3: Run tests → pass; run for real on downloaded sets; commit manifests only**
 
 ```bash
 cd ml && pytest && python -m moderation_ml.data.split --raw ../data/raw --out ../data/processed --manifests data/manifests davidson hatexplain
@@ -624,7 +624,7 @@ git add -A && git commit -m "feat(ml): unify datasets, dedupe, stratified split,
 **Interfaces:**
 - Produces: `hash_author(author_id, salt) -> str`; `select_candidates(comments, seed_terms, target_n, slur_share=0.5, seed=SEED) -> list[dict]`; CLI `python -m moderation_ml.data.collect_youtube --channels channels.txt --n 3000 --out data/raw/own/candidates.jsonl` (needs `YOUTUBE_API_KEY`, `AUTHOR_SALT`).
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```python
 from moderation_ml.data.collect_youtube import hash_author, select_candidates
@@ -643,7 +643,7 @@ def test_select_candidates_oversamples_lexicon_hits():
     assert len(out) == 40 and hits == 20
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 `seed_terms.txt`: one Roman Urdu / Urdu / English slur or insult term per line (team fills from the labelling guideline; start with ≥ 40 terms; file is committed because it holds lexicon terms, not user content).
 
@@ -722,7 +722,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Run tests → pass; commit. Run the collector only after ethics approval is recorded in `docs/ethics-approval.md`.**
+- [ ] **Step 3: Run tests → pass; commit. Run the collector only after ethics approval is recorded in `docs/ethics-approval.md`.** <!-- Phase 1 run: code and tests done; collector not run (needs ethics approval, YOUTUBE_API_KEY, AUTHOR_SALT, seed terms) -->
 
 ---
 
@@ -735,9 +735,9 @@ if __name__ == "__main__":
 **Interfaces:**
 - Produces: `cohen_kappa(a: list[str], b: list[str]) -> float`; `per_label_kappa(a, b, labels) -> dict[str, float]`; `merge_annotations(rows_a, rows_b, rows_adjudicated) -> list[Record]` (language chosen by annotator A, disagreements resolved by adjudicated row, else dropped); CSV export columns `id,text,language,label,target_groups,uncertain,note`.
 
-- [ ] **Step 1: Write `guideline.md`** with: purpose; the four labels with 5 examples each in en, ur-Latn, ur; the nine target groups with examples; edge cases (sarcasm, quoting someone else's hate, reclaimed slurs, criticism of a religion vs hate against its followers, political insults vs ethnic hate, threats); the rule "when unsure choose the less severe label and tick `uncertain`"; language choice rules (script-based; mixed → majority of tokens); annotator wellbeing note (breaks every 45 minutes, opt-out).
+- [x] **Step 1: Write `guideline.md`** with: purpose; the four labels with 5 examples each in en, ur-Latn, ur; the nine target groups with examples; edge cases (sarcasm, quoting someone else's hate, reclaimed slurs, criticism of a religion vs hate against its followers, political insults vs ethnic hate, threats); the rule "when unsure choose the less severe label and tick `uncertain`"; language choice rules (script-based; mixed → majority of tokens); annotator wellbeing note (breaks every 45 minutes, opt-out).
 
-- [ ] **Step 2: Failing tests**
+- [x] **Step 2: Failing tests**
 
 `test_agreement.py`:
 ```python
@@ -780,7 +780,7 @@ def test_merge_drops_unresolved():
     assert [r.id for r in merge_annotations(A, B, [])] == ["own:1"]
 ```
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `agreement.py`:
 ```python
@@ -857,7 +857,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run tests → pass; commit. Labelling itself is a human task: export → two annotators → `agreement.py` report (κ ≥ 0.70 per label or revise the guideline and relabel a 100-item pilot) → adjudicate → import → `split.py own` → commit `ml/data/manifests/own.sha256`.**
+- [ ] **Step 4: Run tests → pass; commit. Labelling itself is a human task: export → two annotators → `agreement.py` report (κ ≥ 0.70 per label or revise the guideline and relabel a 100-item pilot) → adjudicate → import → `split.py own` → commit `ml/data/manifests/own.sha256`.** <!-- Phase 1 run: code and tests done; labelling not started (needs annotators) -->
 
 ---
 ## Track B — Training, evaluation, export
@@ -871,7 +871,7 @@ if __name__ == "__main__":
 **Interfaces:**
 - Produces: `compute_metrics(records: list[Record], preds: list[str], latencies_ms: list[float] | None = None) -> dict` matching the `metrics.json` schema in `docs/spec/05-text-detector.md`; `Predictor` protocol `predict_texts(texts: list[str]) -> list[str]`; CLI `python -m moderation_ml.eval.evaluate --predictor {tfidf,onnx} --artifact <dir> --data data/processed --split test --out <dir>/metrics.json`.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 ```python
 from moderation_ml.eval.evaluate import compute_metrics
@@ -894,7 +894,7 @@ def test_compute_metrics_shape():
     assert m["latency_cpu_ms"]["p95"] >= m["latency_cpu_ms"]["p50"]
 ```
 
-- [ ] **Step 2: Implement `evaluate.py`**
+- [x] **Step 2: Implement `evaluate.py`**
 
 ```python
 import argparse
@@ -986,7 +986,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Run → pass; commit** `git commit -m "feat(ml): evaluation harness writing metrics.json"`
+- [x] **Step 3: Run → pass; commit** `git commit -m "feat(ml): evaluation harness writing metrics.json"`
 
 ---
 
@@ -999,7 +999,7 @@ if __name__ == "__main__":
 **Interfaces:**
 - Produces: `TfidfPredictor` with `fit(texts, labels)`, `predict_texts(texts)`, `save(dir)`, `load(dir)`; CLI `python -m moderation_ml.train.baseline_tfidf --data data/processed --out ml/artifacts/baseline`.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 ```python
 from moderation_ml.train.baseline_tfidf import TfidfPredictor
@@ -1014,7 +1014,7 @@ def test_baseline_fits_and_roundtrips(tmp_path):
     assert TfidfPredictor.load(tmp_path).predict_texts(["nice day"]) == ["neutral"]
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 ```python
 import argparse
@@ -1072,7 +1072,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Run tests → pass; train on real data; evaluate; commit code + `ml/artifacts/baseline/metrics.json`? No — artifacts are ignored. Commit code only and paste the per-language macro-F1 into `docs/phase-reports/phase1.md` (create the file with a "Baseline" section).**
+- [x] **Step 3: Run tests → pass; train on real data; evaluate; commit code + `ml/artifacts/baseline/metrics.json`? No — artifacts are ignored. Commit code only and paste the per-language macro-F1 into `docs/phase-reports/phase1.md` (create the file with a "Baseline" section).**
 
 ```bash
 python -m moderation_ml.train.baseline_tfidf --data ../data/processed --out artifacts/baseline
@@ -1091,7 +1091,7 @@ git add -A && git commit -m "feat(ml): TF-IDF + logistic regression baseline"
 **Interfaces:**
 - Produces: HF model directory `ml/artifacts/text-hf/<run>/` with `config.json`, weights, tokenizer, `labels.json`, `targets.json`, `train_args.json`; a two-head model class `TextClassifier(backbone, n_labels=4, n_targets=9)`; `build_dataset(records, tokenizer, max_len=256)`; `train(args) -> Path`.
 
-- [ ] **Step 1: Failing smoke test**
+- [x] **Step 1: Failing smoke test**
 
 ```python
 from pathlib import Path
@@ -1111,7 +1111,7 @@ def test_train_smoke(tmp_path: Path):
     assert (out / "labels.json").exists() and (out / "config.json").exists()
 ```
 
-- [ ] **Step 2: Implement `finetune_xlmr.py`**
+- [x] **Step 2: Implement `finetune_xlmr.py`**
 
 ```python
 import argparse
@@ -1280,7 +1280,7 @@ if __name__ == "__main__":
 
 `ml/notebooks/train_colab.md`: cells — `!git clone <repo>`; `!pip install -e ml --extra-index-url https://download.pytorch.org/whl/cu121`; upload `data/processed/*.jsonl` (or `!kaggle`/HF download); `!python -m moderation_ml.train.finetune_xlmr --data data/processed --out ml/artifacts/text-hf/xlmr`; `!python -m moderation_ml.export.to_onnx --hf ml/artifacts/text-hf/xlmr --out artifacts/text`; zip and download `artifacts/text`.
 
-- [ ] **Step 3: Run smoke test → pass (CPU, < 1 min); commit; run the real training on Colab; record dev F1 per backbone in `docs/phase-reports/phase1.md`.**
+- [ ] **Step 3: Run smoke test → pass (CPU, < 1 min); commit; run the real training on Colab; record dev F1 per backbone in `docs/phase-reports/phase1.md`.** <!-- Phase 1 run: smoke test done; real training needs a Colab/Kaggle GPU -->
 
 ---
 
@@ -1293,7 +1293,7 @@ if __name__ == "__main__":
 **Interfaces:**
 - Produces: `export(hf_dir, out_dir) -> Path` writing `model.onnx` (inputs `input_ids`, `attention_mask`; outputs `label_logits [B,4]`, `target_logits [B,9]`), `tokenizer/`, `labels.json`, `targets.json`, `version.txt`; `quantize(out_dir) -> Path` writing int8 `model.onnx` in place and `model.fp32.onnx` beside it; `OnnxPredictor(dir)` with `predict_texts` and `predict_proba(texts) -> list[dict[str,float]]`; `make_version(backbone, metrics_path, manifests_dir) -> str`; `register.py` CLI inserting a `model_versions` row with status `candidate` via `DATABASE_URL`.
 
-- [ ] **Step 1: Failing smoke test**
+- [x] **Step 1: Failing smoke test**
 
 ```python
 import json
@@ -1321,7 +1321,7 @@ def test_export_quantize_predict(tmp_path: Path):
     assert json.loads((out / "labels.json").read_text()) == ["hate", "offensive", "harassment", "neutral"]
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 `to_onnx.py`:
 ```python
@@ -1475,7 +1475,7 @@ if __name__ == "__main__":
 
 Add `quantized` and a quantised-vs-fp32 check to `evaluate.py`: when `model.fp32.onnx` exists, run both predictors and write `metrics["quantized"] = True` and `metrics["fp32_macro_f1"]`; if the drop ≥ 1 point, print a warning and set `metrics["quantization_regressed"] = True` (serving then uses `TEXT_MODEL_FILE=model.fp32.onnx`).
 
-- [ ] **Step 3: Run smoke test → pass; commit; run export on the real Colab model; evaluate; register the candidate.**
+- [ ] **Step 3: Run smoke test → pass; commit; run export on the real Colab model; evaluate; register the candidate.** <!-- Phase 1 run: smoke test done; waits for the trained model -->
 
 ```bash
 git add -A && git commit -m "feat(ml): ONNX export, int8 quantisation, ONNX predictor, model registration"
@@ -1495,9 +1495,9 @@ git add -A && git commit -m "feat(ml): ONNX export, int8 quantisation, ONNX pred
 **Interfaces:**
 - Produces: `OnnxTextDetector(path, threads=2, model_file="model.onnx", max_len=256)` implementing `Detector` with `name="text"`, `version` from `version.txt`; uses the `tokenizers` library directly (`Tokenizer.from_file(path/"tokenizer/tokenizer.json")`) so `transformers` is not a runtime dependency.
 
-- [ ] **Step 1: Fixture builder** `apps/api/tests/fixtures/build_tiny_artifact.py` — a script that, when run with the `ml` package installed, trains the tiny backbone for one step and exports to a given dir (reuses Task 9 functions). In CI the `api` job installs `ml` CPU extras and runs it once into `${{ runner.temp }}/tiny-text`, exporting `TINY_TEXT_ARTIFACT`. Locally the test is skipped if the env var is missing.
+- [x] **Step 1: Fixture builder** `apps/api/tests/fixtures/build_tiny_artifact.py` — a script that, when run with the `ml` package installed, trains the tiny backbone for one step and exports to a given dir (reuses Task 9 functions). In CI the `api` job installs `ml` CPU extras and runs it once into `${{ runner.temp }}/tiny-text`, exporting `TINY_TEXT_ARTIFACT`. Locally the test is skipped if the env var is missing.
 
-- [ ] **Step 2: Failing test**
+- [x] **Step 2: Failing test**
 
 ```python
 import os
@@ -1530,7 +1530,7 @@ def test_registry_loads_onnx(monkeypatch):
     assert reg.health()["text"] == "ok"
 ```
 
-- [ ] **Step 3: Implement `text_onnx.py`**
+- [x] **Step 3: Implement `text_onnx.py`**
 
 ```python
 import json
@@ -1609,7 +1609,7 @@ class OnnxTextDetector:
 
 Registry change: `OnnxTextDetector(s.text_model_path, threads=s.onnx_threads, model_file=s.text_model_file)`.
 
-- [ ] **Step 4: Run (with the fixture artifact) → pass; commit** `git commit -m "feat(api): ONNX text detector behind the registry"`
+- [x] **Step 4: Run (with the fixture artifact) → pass; commit** `git commit -m "feat(api): ONNX text detector behind the registry"`
 
 ---
 
@@ -1622,7 +1622,7 @@ Registry change: `OnnxTextDetector(s.text_model_path, threads=s.onnx_threads, mo
 **Interfaces:**
 - Produces: `occlusion_spans(text: str, label: str, labels: list[str], run: Callable[[list[str]], tuple[np.ndarray, np.ndarray]], max_words: int = 32, top_k: int = 10, mask_token: str = "<mask>") -> list[Span]`; offsets into `text`; weights normalised to [0,1], sorted descending.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 ```python
 import numpy as np
@@ -1650,7 +1650,7 @@ def test_occlusion_empty_when_no_drop():
     assert occlusion_spans("bad bad", "hate", LABELS, fake_run) == []  # masking one still leaves "bad"
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 ```python
 import re
@@ -1681,7 +1681,7 @@ def occlusion_spans(text: str, label: str, labels: list[str], run: Callable, max
                  weight=float(weights[i])) for i in order if weights[i] > 0]
 ```
 
-- [ ] **Step 3: Run → pass; commit** `git commit -m "feat(api): occlusion-based span explanations"`
+- [x] **Step 3: Run → pass; commit** `git commit -m "feat(api): occlusion-based span explanations"`
 
 ---
 
@@ -1695,7 +1695,7 @@ def occlusion_spans(text: str, label: str, labels: list[str], run: Callable, max
 **Interfaces:**
 - Produces: `train_langid(records) -> Pipeline` (char 1–4-gram TF-IDF + LogisticRegression) saved to `artifacts/langid/model.joblib` + `version.txt`; API `CharNgramLangId(path)` with `detect(text) -> Lang`; `detect_language` becomes a thin call into `app.state.langid` (heuristic or charngram), chosen at startup.
 
-- [ ] **Step 1: Failing test (ml)**
+- [x] **Step 1: Failing test (ml)**
 
 ```python
 from moderation_ml.schema import Record
@@ -1714,7 +1714,7 @@ def test_langid_trains_and_predicts():
     assert m.predict(["hello how are you"])[0] == "en"
 ```
 
-- [ ] **Step 2: Implement `langid_train.py`**
+- [x] **Step 2: Implement `langid_train.py`**
 
 ```python
 import argparse
@@ -1757,7 +1757,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: API side** — in `apps/api/moderation_api/langid.py` add:
+- [x] **Step 3: API side** — in `apps/api/moderation_api/langid.py` add:
 
 ```python
 class HeuristicLangId:
@@ -1782,7 +1782,7 @@ def build_langid(settings):
 ```
 `main.py`: `app.state.langid = build_langid(settings)`; `routers/moderate.py`: `lang = body.language if body.language != "auto" else request.app.state.langid.detect(body.text)`. Add a test that with `langid_detector="heuristic"` the response still reports `ur-Latn` for Roman Urdu text.
 
-- [ ] **Step 4: Run → pass; commit** `git commit -m "feat: trained char n-gram language id with heuristic fallback"`
+- [x] **Step 4: Run → pass; commit** `git commit -m "feat: trained char n-gram language id with heuristic fallback"`
 
 ---
 
@@ -1798,7 +1798,7 @@ def build_langid(settings):
 **Interfaces:**
 - Produces: `require_console_user(request, db) -> User` verifying an HS256 Supabase JWT with `settings.supabase_jwt_secret` (claims `sub`, `email`), upserting `users`; `POST /v1/keys {name, environment}` → 201 `{id, name, prefix, key, created_at}`; `GET /v1/keys` → `[{id, name, prefix, environment, created_at, revoked_at}]`; `DELETE /v1/keys/{id}` → 204 (owner only, else 404).
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```python
 import jwt
@@ -1832,7 +1832,7 @@ def test_bad_jwt(client, settings):
     assert client.get("/v1/keys", headers={"Authorization": "Bearer nope"}).status_code == 401
 ```
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 `auth_console.py`:
 ```python
@@ -1944,7 +1944,7 @@ def revoke(key_id: str, user: User = Depends(require_console_user),
     return Response(status_code=204)
 ```
 
-- [ ] **Step 3: Run → pass; commit** `git commit -m "feat(api): console JWT auth and API key management endpoints"`
+- [x] **Step 3: Run → pass; commit** `git commit -m "feat(api): console JWT auth and API key management endpoints"`
 
 ---
 
@@ -1958,7 +1958,7 @@ def revoke(key_id: str, user: User = Depends(require_console_user),
 **Interfaces:**
 - Produces: `apiFetch<T>(path, init, token) -> Promise<T>` that sets `Authorization: Bearer ${token}` and throws `ApiProblem` (parsed problem+json) on non-2xx; `useSession()` hook returning the Supabase access token; pages `/login` (magic link), `/keys` (list, create with one-time secret dialog + copy, revoke).
 
-- [ ] **Step 1: Failing Vitest** `src/lib/api.test.ts`
+- [x] **Step 1: Failing Vitest** `src/lib/api.test.ts`
 
 ```ts
 import { describe, expect, it, vi } from "vitest";
@@ -1980,7 +1980,7 @@ describe("apiFetch", () => {
 });
 ```
 
-- [ ] **Step 2: Implement `src/lib/api.ts`**
+- [x] **Step 2: Implement `src/lib/api.ts`**
 
 ```ts
 export class ApiProblem extends Error {
@@ -2009,9 +2009,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, token?: 
 
 `/keys`: table of `GET /v1/keys`; "Create key" dialog (name, environment) → `POST /v1/keys` → modal shows `key` once with a Copy button and warning; "Revoke" button → `DELETE` with confirm.
 
-- [ ] **Step 3: Playwright** `e2e/keys.spec.ts`: against API (`TEXT_DETECTOR=stub`, `SUPABASE_JWT_SECRET=test-secret`) with a JWT injected into local storage via a test-only route `/__test/session?token=` (enabled only when `NEXT_PUBLIC_E2E=1`): create key → secret visible → revoke → badge "revoked".
+- [x] **Step 3: Playwright** `e2e/keys.spec.ts`: against API (`TEXT_DETECTOR=stub`, `SUPABASE_JWT_SECRET=test-secret`) with a JWT injected into local storage via a test-only route `/__test/session?token=` (enabled only when `NEXT_PUBLIC_E2E=1`): create key → secret visible → revoke → badge "revoked".
 
-- [ ] **Step 4: `npm run lint && npm run build && npx vitest run` → pass; commit** `git commit -m "feat(console): Next.js scaffold, Supabase login, API keys page"`
+- [x] **Step 4: `npm run lint && npm run build && npx vitest run` → pass; commit** `git commit -m "feat(console): Next.js scaffold, Supabase login, API keys page"`
 
 ---
 
@@ -2024,7 +2024,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, token?: 
 **Interfaces:**
 - Produces: `mergeSpans(text, spans) -> Array<{text, weight|null}>` splitting the original text into segments with the max overlapping weight; `<HighlightedText text spans/>`; `<DecisionCard decision/>` showing label badge, confidence bar, severity, action, targets; "Copy as curl" and "Report wrong label" (opens a dialog that posts `/v1/feedback`).
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 ```ts
 import { expect, it } from "vitest";
@@ -2040,7 +2040,7 @@ it("handles overlapping spans by max weight", () => {
 });
 ```
 
-- [ ] **Step 2: Implement `spans.ts`**
+- [x] **Step 2: Implement `spans.ts`**
 
 ```ts
 export type Span = { start: number; end: number; text: string; weight: number };
@@ -2059,9 +2059,9 @@ export function mergeSpans(text: string, spans: Span[]): Segment[] {
 }
 ```
 
-- [ ] **Step 3: Page** — key picker (from `/v1/keys`; the user pastes the secret for the session, kept in React state only), textarea, language select, Submit → `POST /v1/moderate/text` with the pasted key → `<DecisionCard/>` + `<HighlightedText/>` (background `rgba(220,38,38,${0.15+0.6*weight})`, title shows weight) + raw JSON toggle + latency and `request_id`. Playwright `e2e/playground.spec.ts`: enter "you stubhate people" → badge "hate", highlighted "stubhate".
+- [x] **Step 3: Page** — key picker (from `/v1/keys`; the user pastes the secret for the session, kept in React state only), textarea, language select, Submit → `POST /v1/moderate/text` with the pasted key → `<DecisionCard/>` + `<HighlightedText/>` (background `rgba(220,38,38,${0.15+0.6*weight})`, title shows weight) + raw JSON toggle + latency and `request_id`. Playwright `e2e/playground.spec.ts`: enter "you stubhate people" → badge "hate", highlighted "stubhate".
 
-- [ ] **Step 4: Tests pass; commit** `git commit -m "feat(console): text playground with span highlighting and feedback"`
+- [x] **Step 4: Tests pass; commit** `git commit -m "feat(console): text playground with span highlighting and feedback"`
 
 ---
 
@@ -2071,7 +2071,7 @@ export function mergeSpans(text: string, spans: Span[]): Segment[] {
 - Create: `src/app/usage/page.tsx` (date range, `GET /v1/usage`, stacked bar by label per day using `recharts`), `src/app/docs/page.tsx` (quickstart in curl/Python/JS + iframe to `${API}/docs`), `src/app/page.tsx` (landing with the same three snippets and limitations note)
 - Test: `src/lib/usage.test.ts` for `toChartRows(usage) -> Array<{date, hate, offensive, harassment, neutral}>`
 
-- [ ] Write the failing test, implement `toChartRows`, build the pages, `npm run build` passes, commit `git commit -m "feat(console): usage chart, docs and landing pages"`.
+- [x] Write the failing test, implement `toChartRows`, build the pages, `npm run build` passes, commit `git commit -m "feat(console): usage chart, docs and landing pages"`.
 
 ---
 
@@ -2080,7 +2080,7 @@ export function mergeSpans(text: string, spans: Span[]): Segment[] {
 **Files:**
 - Create: `apps/console/Dockerfile` (multi-stage, `output: "standalone"`), `apps/console/vercel.json` (none needed beyond root dir; document in README), add `console` service to `infra/docker-compose.yml`, CI `console` job
 
-- [ ] `docker compose up console` serves `:3000`; CI job green; commit `git commit -m "chore(console): Dockerfile, compose service, CI job"`.
+- [ ] `docker compose up console` serves `:3000`; CI job green; commit `git commit -m "chore(console): Dockerfile, compose service, CI job"`. <!-- Phase 1 run: compose verified locally; CI not yet run -->
 
 ---
 
@@ -2091,7 +2091,7 @@ export function mergeSpans(text: string, spans: Span[]): Segment[] {
 **Files:**
 - Create: `infra/k6/text.js`, `infra/k6/README.md`, Makefile `load` target
 
-- [ ] **Step 1: `infra/k6/text.js`**
+- [x] **Step 1: `infra/k6/text.js`**
 
 ```js
 import http from "k6/http";
@@ -2120,7 +2120,7 @@ export function handleSummary(data) {
 
 `infra/k6/samples.txt`: 200 lines mixing en / ur / ur-Latn **synthetic** sentences (written by the team, not user content), 10–60 words.
 
-- [ ] **Step 2:** Makefile: `load:\n\tk6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js`. Run locally against the ONNX model with the key's `rate_limit_per_min` raised to 100000 for the load key. Copy `latest.json` to `infra/k6/results/<date>/text.json` and commit it. Record p50/p95 and RPS in `docs/phase-reports/phase1.md`.
+- [ ] **Step 2:** Makefile: `load:\n\tk6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js`. Run locally against the ONNX model with the key's `rate_limit_per_min` raised to 100000 for the load key. Copy `latest.json` to `infra/k6/results/<date>/text.json` and commit it. Record p50/p95 and RPS in `docs/phase-reports/phase1.md`. <!-- Phase 1 run: script ready; real run pending (see phase report) -->
 
 If p95 ≥ 300 ms on the laptop: set `ONNX_THREADS=4`, reduce `max_len` to 128 for texts under 400 chars (dynamic), and run occlusion only for `confidence ≥ 0.6`; re-measure and document each change.
 
@@ -2134,13 +2134,13 @@ If p95 ≥ 300 ms on the laptop: set `ONNX_THREADS=4`, reduce `max_len` to 128 f
 **Interfaces:**
 - Produces: `fetch_artifacts.py` downloads `artifacts/text` and `artifacts/langid` from a private Hugging Face model repo (`HF_MODEL_REPO`, `HF_TOKEN`) at container start when `TEXT_MODEL_PATH` is empty; Dockerfile `CMD` becomes `python scripts/fetch_artifacts.py && alembic upgrade head && uvicorn ...`.
 
-- [ ] **Step 1:** Upload artifacts: `huggingface-cli upload <org>/moderation-text-artifacts artifacts/text text --private`.
-- [ ] **Step 2:** Create Supabase project; set `DATABASE_URL` (pooler, `?sslmode=require`), `SUPABASE_JWT_SECRET`, `CORS_ORIGINS=https://<console>.vercel.app`.
-- [ ] **Step 3:** Create the HF Space (Docker), push `apps/api` with `infra/hf-space/Dockerfile` (copies the same image), set secrets `DATABASE_URL`, `HF_TOKEN`, `HF_MODEL_REPO`, `TEXT_DETECTOR=onnx`, `LANGID_DETECTOR=charngram`, `ENV=prod`, `ENFORCE_ACTIVE_VERSION=false` (Phase 3 turns it on).
-- [ ] **Step 4:** Deploy console to Vercel (root `apps/console`, env `NEXT_PUBLIC_API_BASE_URL`, Supabase vars).
-- [ ] **Step 5:** `deploy-api.yml`: on push to `main` with CI green, `git push` to the Space remote using `HF_TOKEN`.
-- [ ] **Step 6:** Smoke: `curl https://<space>.hf.space/health`; create a key in the console; run `make load API_BASE_URL=https://<space>.hf.space` from a laptop; record results. If the free Space cannot hold 50 RPS, record the achieved number and the p95 on a 2-vCPU container as the official figure, with the reason.
-- [ ] **Step 7:** `docs/deploy.md` documents every secret and step; commit `git commit -m "chore: free-tier deployment (HF Space, Supabase, Vercel) and artifact fetch"`.
+- [ ] **Step 1:** Upload artifacts: `huggingface-cli upload <org>/moderation-text-artifacts artifacts/text text --private`. <!-- Phase 1 run: needs an HF account -->
+- [ ] **Step 2:** Create Supabase project; set `DATABASE_URL` (pooler, `?sslmode=require`), `SUPABASE_JWT_SECRET`, `CORS_ORIGINS=https://<console>.vercel.app`. <!-- Phase 1 run: needs a Supabase project -->
+- [ ] **Step 3:** Create the HF Space (Docker), push `apps/api` with `infra/hf-space/Dockerfile` (copies the same image), set secrets `DATABASE_URL`, `HF_TOKEN`, `HF_MODEL_REPO`, `TEXT_DETECTOR=onnx`, `LANGID_DETECTOR=charngram`, `ENV=prod`, `ENFORCE_ACTIVE_VERSION=false` (Phase 3 turns it on). <!-- Phase 1 run: needs an HF Space -->
+- [ ] **Step 4:** Deploy console to Vercel (root `apps/console`, env `NEXT_PUBLIC_API_BASE_URL`, Supabase vars). <!-- Phase 1 run: needs a Vercel project -->
+- [x] **Step 5:** `deploy-api.yml`: on push to `main` with CI green, `git push` to the Space remote using `HF_TOKEN`.
+- [ ] **Step 6:** Smoke: `curl https://<space>.hf.space/health`; create a key in the console; run `make load API_BASE_URL=https://<space>.hf.space` from a laptop; record results. If the free Space cannot hold 50 RPS, record the achieved number and the p95 on a 2-vCPU container as the official figure, with the reason. <!-- Phase 1 run: needs the deployment -->
+- [x] **Step 7:** `docs/deploy.md` documents every secret and step; commit `git commit -m "chore: free-tier deployment (HF Space, Supabase, Vercel) and artifact fetch"`.
 
 ---
 
