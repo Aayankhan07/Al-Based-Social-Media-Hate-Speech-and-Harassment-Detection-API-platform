@@ -1694,7 +1694,7 @@ def client(app):
     return TestClient(app)
 ```
 
-- [ ] **Step 5: Alembic** <!-- Phase 0 run: migration generated on SQLite (no Docker); `alembic upgrade head` on Postgres 16 still to verify -->
+- [x] **Step 5: Alembic** <!-- Phase 0 run: migration generated on SQLite, applied on Postgres 16 via compose -->
 
 ```bash
 cd apps/api
@@ -2571,7 +2571,7 @@ from fastapi.middleware.cors import CORSMiddleware
     )
 ```
 
-- [ ] **Step 4: Verify locally** <!-- Phase 0 run: verified with uvicorn + SQLite only; compose run pending Docker -->
+- [x] **Step 4: Verify locally**
 
 ```bash
 docker rm -f modb 2>/dev/null
@@ -2650,9 +2650,9 @@ If coverage < 85 %, add tests for: `/health` degraded path (`require_detectors="
 
 ## Phase 0 exit checklist
 
-- [ ] `docker compose up` → `/health` 200 with `text: ok`
-- [ ] `/v1/moderate/text` end-to-end with stub; `requests` row written
-- [ ] 400/401/413/422/429/503/500 all tested with problem+json shape
+- [x] `docker compose up` → `/health` 200 with `text: ok`
+- [x] `/v1/moderate/text` end-to-end with stub; `requests` row written
+- [x] 400/401/413/422/429/503/500 all tested with problem+json shape
 - [ ] `make test` ≥ 85 % coverage; CI green on `main` (api + postgres + docker jobs)
 - [ ] README quickstart verified by someone other than the author in < 15 min
 
