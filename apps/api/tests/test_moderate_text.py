@@ -1,0 +1,30 @@
+def test_text_neutral(client):
+    r = client.post("/v1/moderate/text", json={"text": "hello friend"})
+    assert r.status_code == 200
+    b = r.json()
+    assert b["request_id"].startswith("req_")
+    assert b["model_version"] == "text-stub-0.0.1"
+    assert b["language_detected"] == "en"
+    d = b["decision"]
+    assert d["label"] == "neutral"
+    assert d["recommended_action"] == "allow"
+    assert d["severity"] == "none"
+    assert d["confidence"] == d["scores"]["neutral"]
+    assert b["explanation"]["method"] == "none"
+    assert isinstance(b["latency_ms"], int)
+    assert b["created_at"].endswith("Z")
+
+
+def test_text_hate_with_span(client):
+    r = client.post("/v1/moderate/text", json={"text": "you stubhate people", "language": "en"})
+    b = r.json()
+    assert b["decision"]["label"] == "hate"
+    assert b["decision"]["severity"] == "critical"
+    assert b["decision"]["recommended_action"] == "remove"
+    assert b["decision"]["needs_review"] is True
+    assert b["explanation"]["spans"][0]["text"] == "stubhate"
+
+
+def test_language_passthrough(client):
+    r = client.post("/v1/moderate/text", json={"text": "salam", "language": "ur-Latn"})
+    assert r.json()["language_detected"] == "ur-Latn"
