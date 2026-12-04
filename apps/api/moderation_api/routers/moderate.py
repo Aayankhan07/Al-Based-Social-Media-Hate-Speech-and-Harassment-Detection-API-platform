@@ -4,12 +4,16 @@ from time import perf_counter
 from fastapi import APIRouter, Request
 
 from moderation_api.detectors.base import DetectorInput
-from moderation_api.ids import new_id
+from moderation_api.errors import ApiError
 from moderation_api.langid import detect_language
 from moderation_api.normalize import normalize
 from moderation_api.policy import decide
 from moderation_api.schemas.common import Decision, ExplanationOut
-from moderation_api.schemas.moderate import TextModerationRequest, TextModerationResponse
+from moderation_api.schemas.moderate import (
+    LANGUAGES,
+    TextModerationRequest,
+    TextModerationResponse,
+)
 
 router = APIRouter(prefix="/v1")
 
@@ -23,7 +27,14 @@ def moderate_text(body: TextModerationRequest, request: Request) -> TextModerati
     settings = request.app.state.settings
     registry = request.app.state.registry
     t0 = perf_counter()
-    request_id = new_id("req")
+    request_id = request.state.request_id
+
+    if len(body.text) > settings.max_text_chars:
+        raise ApiError(
+            413, "payload_too_large", f"text exceeds {settings.max_text_chars} characters"
+        )
+    if body.language not in LANGUAGES:
+        raise ApiError(422, "unsupported_language", "language must be one of auto, en, ur, ur-Latn")
 
     lang = body.language if body.language != "auto" else detect_language(body.text)
     normalized = normalize(body.text)

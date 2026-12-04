@@ -1,13 +1,26 @@
 from fastapi import FastAPI
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from moderation_api.detectors.registry import DetectorRegistry
+from moderation_api.errors import register_error_handlers
+from moderation_api.ids import new_id
 from moderation_api.routers import health, moderate
 from moderation_api.settings import Settings, get_settings
+
+
+class RequestIdMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        request.state.request_id = new_id("req")
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = request.state.request_id
+        return response
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Moderation API", version="1.0.0")
+    app.add_middleware(RequestIdMiddleware)
+    register_error_handlers(app)
     app.state.settings = settings
     registry = DetectorRegistry(settings)
     registry.load_all()
