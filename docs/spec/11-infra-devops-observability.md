@@ -1,0 +1,77 @@
+# 11 — Infrastructure, DevOps and observability
+
+## Local development
+
+`infra/docker-compose.yml` services:
+
+| service | image | ports | notes |
+| --- | --- | --- | --- |
+| `db` | `postgres:16-alpine` | 5432 | volume `pgdata`; `POSTGRES_DB=moderation` |
+| `api` | built from `apps/api/Dockerfile` | 8000 | mounts `./artifacts` read-only; env from `.env` |
+| `console` | built from `apps/console/Dockerfile` | 3000 | Phase 1b |
+| `image-detector` | built from `apps/api/Dockerfile.image` | 8001 | Phase 6; `HttpDetector` target |
+| `prometheus` | `prom/prometheus` | 9090 | Phase 6 |
+| `grafana` | `grafana/grafana` | 3001 | Phase 6; dashboards in `infra/grafana/` |
+
+`make up` = `docker compose -f infra/docker-compose.yml up -d db`; `make dev` runs the API with autoreload against it.
+
+## Environment variables (API)
+
+| var | default | description |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/moderation` | SQLAlchemy URL |
+| `ENV` | `dev` | `dev`, `test`, `prod` |
+| `LOG_LEVEL` | `INFO` | |
+| `TEXT_DETECTOR` / `TEXT_MODEL_PATH` | `stub` / `./artifacts/text` | see 04 |
+| `IMAGE_DETECTOR` / `IMAGE_MODEL_PATH` / `IMAGE_DETECTOR_URL` | `none` / `./artifacts/image` / `` | `HttpDetector` when URL set |
+| `THREAD_DETECTOR` | `none` | |
+| `LANGID_DETECTOR` / `LANGID_MODEL_PATH` | `heuristic` / `./artifacts/langid` | |
+| `REQUIRE_DETECTORS` | `text` | comma list; `/health` 503 if any missing |
+| `DETECTOR_TIMEOUT_S` / `IMAGE_DETECTOR_TIMEOUT_S` | `5` / `15` | |
+| `ONNX_THREADS` | `2` | |
+| `RATE_LIMIT_DEFAULT_PER_MIN` | `60` | |
+| `RATE_LIMIT_BACKEND` | `memory` | `memory` or `postgres` (Phase 6) |
+| `MAX_TEXT_CHARS` / `MAX_IMAGE_BYTES` / `MAX_THREAD_MESSAGES` | `10000` / `5242880` / `200` | |
+| `REVIEW_SAMPLE_RATE` | `0.01` | |
+| `ENFORCE_ACTIVE_VERSION` | `false` | `true` in prod |
+| `SUPABASE_URL` / `SUPABASE_JWT_SECRET` | `` | console auth |
+| `INPUT_RETENTION_DAYS` | `30` | |
+| `CORS_ORIGINS` | `http://localhost:3000` | |
+
+`.env.example` in `apps/api/` lists all of them with defaults and is committed; `.env` is ignored.
+
+## CI (`.github/workflows/ci.yml`)
+
+Jobs on every push and PR:
+
+1. `api`: Python 3.12; `pip install -e ".[dev]"`; `ruff check`; `ruff format --check`; `pytest -q --cov=moderation_api --cov-fail-under=85` with a Postgres service container (`postgres:16`), `DATABASE_URL` pointed at it, `TEXT_DETECTOR=stub`.
+2. `ml`: `ruff`; `pytest ml/tests -q` (unit tests on schema/unify/normalise; no training).
+3. `console` (from Phase 1b): `npm ci`; `npm run lint`; `npm run build`; `npx vitest run`.
+4. `docker`: build `apps/api/Dockerfile` and run `GET /health` against the container with the stub detector.
+
+`main` is protected: PR required, CI green required, one review required.
+
+## Hosting (free tier first)
+
+| stage | API | DB | Console | Artifacts |
+| --- | --- | --- | --- | --- |
+| Phase 1 | Hugging Face Spaces (Docker, CPU, 2 vCPU/16 GB) or Render free web service | Supabase free (500 MB) | Vercel free | Hugging Face Hub model repo (private), downloaded at container start |
+| Phase 6 upgrade path | same image on a GPU host (Modal / RunPod / HF Spaces GPU) by changing env and the image-detector service | Supabase Pro if > 500 MB | same | same |
+
+Artifacts are pulled at start by `scripts/fetch_artifacts.py` using `HF_TOKEN`; the image never contains weights.
+
+## Observability (Phase 6)
+
+- `prometheus-fastapi-instrumentator` exposes `/metrics`: request count, latency histogram by endpoint, in-flight; custom counters `moderation_label_total{endpoint,label}`, `detector_latency_seconds{detector}`, `detector_errors_total`, `rate_limited_total`, `review_items_created_total`.
+- Grafana dashboard `infra/grafana/moderation.json`: RPS, p50/p95/p99 by endpoint, error rate, label distribution over time, review queue depth, shadow agreement.
+- Alerts (Grafana rules): p95 text latency > 500 ms for 10 min; error rate > 2%; label distribution drift — share of `neutral` moves > 15 points vs 7-day mean (proxy for data drift).
+- Drift monitor job (`ml/eval/drift.py`, weekly, manual trigger acceptable): sample 100 recent requests with stored input, export for relabelling, compute F1 against the active model, append to `metrics_history` table; plotted on `/evaluation`.
+- Structured JSON logs (`structlog`), one line per request with `request_id`, key prefix, endpoint, label, latency; never raw text at `INFO`.
+
+## Load testing (`infra/k6/`)
+
+`text.js`: ramp to 50 VUs over 1 min, hold 3 min, p95 < 300 ms and error rate < 1% as thresholds; `image.js` and `thread.js` similar with their own thresholds (p95 < 2 s, < 1.5 s). `make load` runs `text.js` against `API_BASE_URL`. Results (`summary.json`) are committed under `infra/k6/results/<date>/` and quoted in the evaluation page.
+
+## Makefile targets
+
+`make install`, `make up`, `make dev`, `make test`, `make lint`, `make fmt`, `make migrate`, `make load`, `make train-text`, `make export-text`, `make eval-text`.

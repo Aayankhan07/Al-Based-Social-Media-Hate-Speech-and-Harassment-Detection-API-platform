@@ -1,0 +1,228 @@
+# 02 — API contract (v1)
+
+Base path: `/v1`. All request and response bodies are JSON unless stated. All timestamps are ISO 8601 UTC. This file is the public contract; `apps/api/moderation_api/schemas/` must match it exactly.
+
+## Authentication
+
+Header: `Authorization: Bearer <api_key>`
+
+- Key format: `mk_` + environment (`live` or `test`) + `_` + 32 base62 characters, e.g. `mk_live_8Hf3kQ...`.
+- Keys are shown once at creation. Stored as SHA-256 hash plus an 11-character lookup prefix (`mk_live_8Hf`).
+- Missing or malformed header → `401` `unauthorized`. Revoked key → `401` `key_revoked`.
+
+## Rate limiting
+
+- Per key, token bucket: `rate_limit_per_min` tokens (default 60), refilled continuously.
+- Exceeded → `429` `rate_limited` with headers `Retry-After: <seconds>`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`.
+- Every successful response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+
+## Errors
+
+Errors use RFC 9457 problem details, content type `application/problem+json`:
+
+```json
+{
+  "type": "https://docs.example.com/errors/rate_limited",
+  "title": "Rate limit exceeded",
+  "status": 429,
+  "detail": "60 requests per minute allowed for this key",
+  "instance": "/v1/moderate/text",
+  "request_id": "req_01J..."
+}
+```
+
+| status | type | when |
+| --- | --- | --- |
+| 400 | `validation_error` | body fails schema; `errors` array lists fields |
+| 401 | `unauthorized` / `key_revoked` | auth failure |
+| 413 | `payload_too_large` | text > 10,000 chars, image > 5 MB, thread > 200 messages |
+| 415 | `unsupported_media_type` | image not PNG/JPEG/WEBP |
+| 422 | `unsupported_language` | `language` not in `auto|en|ur|ur-Latn` |
+| 429 | `rate_limited` | see above |
+| 500 | `internal_error` | unexpected; always logged with `request_id` |
+| 503 | `detector_unavailable` | detector failed health check or timed out |
+
+## Common response fields
+
+Every moderation response includes:
+
+| field | type | description |
+| --- | --- | --- |
+| `request_id` | string | `req_` + ULID; use in feedback and support |
+| `model_version` | string | e.g. `text-xlmr-2026.12.05-a3f1` |
+| `latency_ms` | integer | server-side processing time |
+| `created_at` | string | timestamp |
+
+### `Decision` object
+
+```json
+{
+  "label": "hate",
+  "scores": { "hate": 0.91, "offensive": 0.06, "harassment": 0.02, "neutral": 0.01 },
+  "confidence": 0.91,
+  "target_groups": ["religion"],
+  "policy_category": "dehumanisation",
+  "severity": "critical",
+  "recommended_action": "remove",
+  "needs_review": false
+}
+```
+
+- `label`: `hate | offensive | harassment | neutral` (argmax of `scores`).
+- `scores`: all four, sum to 1.0 (±0.01).
+- `confidence`: equals `scores[label]`.
+- `target_groups`: subset of `religion, ethnicity, nationality, gender, sexual_orientation, disability, caste, political, other`; empty when label is `neutral` or `offensive`.
+- `policy_category`: `threat | slur | dehumanisation | incitement | targeted_abuse | profanity | none` (see `09-review-governance.md`, Policy).
+- `severity`: `none | low | medium | high | critical`.
+- `recommended_action`: `allow | flag | limit | remove | escalate`.
+- `needs_review`: true when the request was routed to the review queue.
+
+### `Explanation` object (text)
+
+```json
+{
+  "method": "occlusion",
+  "spans": [
+    { "start": 12, "end": 19, "text": "example", "weight": 0.62 }
+  ],
+  "normalized_text": "..."
+}
+```
+
+- `start`/`end` are character offsets into the **original** `text` (end exclusive).
+- `weight` in [0, 1]; spans sorted by weight descending; at most 10 spans.
+
+## POST /v1/moderate/text
+
+Request:
+
+```json
+{
+  "text": "string, 1–10000 chars",
+  "language": "auto | en | ur | ur-Latn   (default auto)",
+  "context": { "platform": "youtube", "content_id": "abc123" }   // optional, echoed in logs
+}
+```
+
+Response `200`:
+
+```json
+{
+  "request_id": "req_01J...",
+  "model_version": "text-xlmr-2026.12.05-a3f1",
+  "language_detected": "ur-Latn",
+  "decision": { ...Decision },
+  "explanation": { ...Explanation },
+  "latency_ms": 84,
+  "created_at": "2026-12-05T10:00:00Z"
+}
+```
+
+## POST /v1/moderate/image
+
+Request: `multipart/form-data` with `image` (PNG/JPEG/WEBP, ≤ 5 MB) and optional `caption` (text field, ≤ 2,000 chars) and `language`. JSON alternative: `{ "image_base64": "...", "caption": "...", "language": "auto" }`.
+
+Response `200`:
+
+```json
+{
+  "request_id": "req_01J...",
+  "model_version": "image-clip-2026.12.05-b7c2",
+  "language_detected": "en",
+  "ocr_text": "text found inside the image",
+  "decision": { ...Decision },
+  "explanation": {
+    "method": "occlusion+gradcam",
+    "spans": [ ...spans over ocr_text + caption ],
+    "regions": [ { "x": 0.12, "y": 0.40, "w": 0.30, "h": 0.15, "weight": 0.55 } ]
+  },
+  "latency_ms": 640,
+  "created_at": "..."
+}
+```
+
+`regions` use fractions of image width/height.
+
+## POST /v1/moderate/thread
+
+Request:
+
+```json
+{
+  "messages": [
+    { "id": "m1", "author_id": "u1", "text": "...", "reply_to": null, "timestamp": "2026-12-05T09:00:00Z" },
+    { "id": "m2", "author_id": "u2", "text": "...", "reply_to": "m1", "timestamp": "2026-12-05T09:01:00Z" }
+  ],
+  "language": "auto"
+}
+```
+
+- 2–200 messages; `id` unique; `reply_to` null or an `id` in the list; `author_id` opaque string.
+
+Response `200`:
+
+```json
+{
+  "request_id": "req_01J...",
+  "model_version": "thread-v1+text-xlmr-2026.12.05-a3f1",
+  "messages": [
+    { "id": "m2", "language_detected": "en", "decision": { ...Decision }, "explanation": { ...Explanation } }
+  ],
+  "thread": {
+    "harassment_score": 0.78,
+    "severity": "high",
+    "recommended_action": "escalate",
+    "targets": [ { "author_id": "u1", "score": 0.81, "message_ids": ["m2", "m4", "m7"] } ],
+    "offenders": [ { "author_id": "u2", "score": 0.84, "message_ids": ["m2", "m4", "m7"] } ],
+    "pattern": "repeated_targeting"
+  },
+  "latency_ms": 420,
+  "created_at": "..."
+}
+```
+
+`pattern`: `none | single_incident | repeated_targeting | pile_on` (see `06-thread-detector.md`).
+
+## POST /v1/feedback
+
+```json
+{ "request_id": "req_01J...", "correct_label": "neutral", "correct_target_groups": [], "note": "sarcasm" }
+```
+
+- `request_id` must belong to the calling key (else 404 `not_found`).
+- `correct_label` required; others optional.
+
+Response `202`: `{ "feedback_id": "fb_01J...", "status": "received" }`.
+
+## GET /v1/usage
+
+Query: `from` (date), `to` (date), default last 30 days.
+
+```json
+{
+  "key_prefix": "mk_live_8Hf",
+  "from": "2026-11-05",
+  "to": "2026-12-05",
+  "days": [ { "date": "2026-12-05", "requests": 1234, "by_endpoint": { "text": 1200, "image": 30, "thread": 4 }, "by_label": { "hate": 40, "offensive": 120, "harassment": 10, "neutral": 1064 } } ],
+  "total": 1234
+}
+```
+
+## Key management (console-only; requires a console session, not an API key)
+
+- `POST /v1/keys` `{ "name": "prod", "environment": "live" }` → `201` `{ "id", "name", "prefix", "key": "<shown once>", "created_at" }`
+- `GET /v1/keys` → list without secrets
+- `DELETE /v1/keys/{id}` → `204` (revokes)
+
+Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; distinguished from API keys by prefix (`mk_` vs JWT).
+
+## Operational endpoints (no auth)
+
+- `GET /health` → `{ "status": "ok", "detectors": { "text": "ok", "image": "ok", "thread": "ok" }, "version": "<git sha>" }`; 503 if any required detector is down.
+- `GET /metrics` → Prometheus text format (Phase 6).
+- `GET /docs`, `GET /openapi.json` → auto-generated.
+
+## Versioning and compatibility
+
+- Breaking changes require `/v2`. Adding optional fields is not breaking.
+- `model_version` may change at any time; clients must not parse it.

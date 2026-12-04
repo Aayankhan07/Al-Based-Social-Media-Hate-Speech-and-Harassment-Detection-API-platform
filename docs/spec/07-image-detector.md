@@ -1,0 +1,42 @@
+# 07 — Image / meme detector
+
+Goal: classify images and memes where the hate lives in image + text together, with OCR for English and Urdu script, served on CPU within 15 s (target p95 < 2 s).
+
+## Pipeline
+
+1. **Decode + limits.** PNG/JPEG/WEBP ≤ 5 MB; resize longest side to 1024 for OCR, 224 for CLIP.
+2. **OCR.** `easyocr` with languages `["en", "ur"]` (Urdu model available). Output: `ocr_text` and word boxes. Roman Urdu is Latin script, so it comes through the `en` model.
+3. **Text branch.** `ocr_text + " " + caption` → text detector (ONNX) → text scores + spans.
+4. **Vision branch.** CLIP `openai/clip-vit-base-patch32` image embedding + text embedding of `ocr_text + caption`; a small fusion head (2-layer MLP on `[img_emb, txt_emb, img_emb*txt_emb]`) trained in `ml/train/finetune_meme.py` on Hateful Memes + MultiBully-Ex + our own labelled memes (Phase 5 labelling task, 300–500 memes).
+5. **Fusion.** Final scores = `α · text_branch + (1 − α) · vision_head`, α = 0.5 default, tuned on dev.
+6. **Explanation.** Spans from the text branch over `ocr_text + caption`; `regions` from Grad-CAM over the CLIP vision tower for the predicted class, thresholded to at most 3 boxes, plus OCR word boxes whose words appear in top spans.
+
+## Artifact layout
+
+```
+artifacts/image/
+  clip/                 HF CLIP weights (or ONNX export)
+  fusion_head.pt        or fusion_head.onnx
+  version.txt           image-clip-YYYY.MM.DD-xxxx
+  metrics.json
+```
+
+## Datasets
+
+| id | source | size | labels |
+| --- | --- | --- | --- |
+| `hateful_memes` | Facebook Hateful Memes (requires accepting licence) | 10,000 | hateful / not |
+| `multibully_ex` | MultiBully-Ex (code-mixed Hindi-English) | ~6,000 memes | bullying / not + explanations |
+| `own_memes` | collected from public Pakistani meme pages, labelled per the text guideline | 300–500 | four labels + targets |
+
+Mapping: hateful/bullying → `hate` or `harassment` per annotator choice when available, else `hate`; not → `neutral`.
+
+## Evaluation (`ml/eval/evaluate_image.py`)
+
+AUROC and macro-F1 on each dataset; OCR word accuracy on a 100-image hand-checked sample for Urdu script; latency p50/p95 on CPU.
+
+Phase 5 exit: AUROC ≥ 0.75 on Hateful Memes dev-seen (CLIP baselines report ~0.80–0.87 with larger models; we are CPU-bound), macro-F1 reported on `own_memes`, p95 < 2 s.
+
+## Serving
+
+`apps/api/moderation_api/detectors/image_clip.py` implements `Detector`; heavy imports (`easyocr`, `torch`) happen in `load()` so the API starts without them when `IMAGE_DETECTOR=none`. In Phase 6 this detector moves to its own container (`infra/docker-compose.yml` service `image-detector`) and the API uses `HttpDetector` to call it.

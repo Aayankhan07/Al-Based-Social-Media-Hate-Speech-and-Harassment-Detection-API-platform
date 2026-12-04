@@ -1,0 +1,43 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# data and models (never committed)
+data/
+artifacts/
+ml/artifacts/
+*.onnx
+*.pt
+*.bin
+*.safetensors
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# node
+node_modules/
+.next/
+out/
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# scratch
+*.log
+infra/k6/results/*/raw/
+
+# subagent workspaces
+.superpowers/

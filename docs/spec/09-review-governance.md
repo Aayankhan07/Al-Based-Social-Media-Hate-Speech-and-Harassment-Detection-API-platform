@@ -1,0 +1,78 @@
+# 09 — Policy, human review and model governance
+
+## Policy engine (`apps/api/moderation_api/policy.py`)
+
+Pure function: `decide(label, scores, target_groups) -> PolicyDecision(policy_category, severity, recommended_action, needs_review)`.
+
+### Policy category
+
+| label | condition | policy_category |
+| --- | --- | --- |
+| hate | text matches threat lexicon (`kill`, `die`, `maar do`, `qatal`…) | `threat` |
+| hate | otherwise, target_groups non-empty | `dehumanisation` if score ≥ 0.85 else `slur` |
+| hate | target_groups empty | `slur` |
+| harassment | threat lexicon match | `threat` |
+| harassment | otherwise | `targeted_abuse` |
+| offensive | — | `profanity` |
+| neutral | — | `none` |
+
+Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn), one term per line, matched on normalised text.
+
+### Severity
+
+| label | confidence | severity |
+| --- | --- | --- |
+| neutral | any | `none` |
+| offensive | < 0.7 | `low` |
+| offensive | ≥ 0.7 | `medium` |
+| harassment | < 0.6 | `medium` |
+| harassment | ≥ 0.6 | `high` |
+| hate | < 0.6 | `medium` |
+| hate | 0.6–0.85 | `high` |
+| hate | ≥ 0.85 | `critical` |
+| any | policy_category = threat | `critical` |
+
+### Recommended action
+
+| severity | action |
+| --- | --- |
+| none | `allow` |
+| low | `allow` |
+| medium | `flag` |
+| high | `limit` |
+| critical | `remove` |
+| any, confidence between 0.4 and 0.6 and label ≠ neutral | `escalate` (overrides) |
+
+### needs_review
+
+True when: action is `escalate` or `remove`; or label ≠ neutral and confidence < 0.6; or the request was selected by sampling (1% of all requests, deterministic on request_id for reproducibility).
+
+## Review queue
+
+Tables: `review_items` (03). Console page `/review` (10) lists pending items for users with role `reviewer`.
+
+Reviewer actions per item: **Agree** (status `agreed`, final = model output), **Overturn** (choose label + targets, status `overturned`), **Skip**. Every 10th item is also shown to a second reviewer (`second_reviewer_id`) to measure agreement; Cohen's κ shown on the review dashboard.
+
+Feedback from `/v1/feedback` creates a review item with reason `feedback`; the reviewer decides whether the developer's correction stands.
+
+## Retraining loop
+
+`ml/data/export_review.py` exports `agreed` + `overturned` items (with `input_text`, only from keys with `store_inputs=true`) into `data/processed/review_<date>.jsonl` with `dataset = "review"`. These join the training set in the next `finetune_xlmr.py` run with weight 2.0 for overturned items.
+
+Trigger: manual, when ≥ 300 new reviewed items exist (counter on the review dashboard).
+
+## Model versioning and promotion
+
+States: `candidate → shadow → active → retired`.
+
+1. `ml/export/register.py` registers a candidate with metrics and artifact URI.
+2. Promotion to `shadow` (admin action in console or `python -m moderation_api.cli promote <version> shadow`): the API loads the shadow model alongside the active one; every live request is also scored by the shadow model asynchronously and stored in `shadow_predictions`.
+3. Shadow report (`/admin/models/<version>` in console): agreement rate with active, label distribution shift, latency, and accuracy on review items decided during the shadow window.
+4. Promotion to `active` requires: ≥ 1,000 shadow predictions, agreement ≥ 85% or an explicit override note, no metric in `metrics.json` worse than the active version by more than 2 points, robustness and bias suites within thresholds.
+5. Previous active → `retired`; rollback = promote the retired version back to active (artifacts are kept).
+
+The API enforces `ENFORCE_ACTIVE_VERSION=true` in production: it refuses to start if the loaded artifact's `version.txt` is not the `active` row.
+
+## Audit log
+
+Every state change in `model_versions`, every review decision and every key revocation is written to `audit_log(id, actor_id, action, subject, detail jsonb, created_at)` (added in the Phase 3 migration).

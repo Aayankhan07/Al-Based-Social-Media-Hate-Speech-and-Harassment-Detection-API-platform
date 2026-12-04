@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI-Based Social Media Hate Speech and Harassment Detection — Project Proposal</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 20mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 11pt; line-height: 1.45; color: #1a1a1a;
+  }
+  h1, h2, h3 { font-weight: 600; color: #111; page-break-after: avoid; }
+  h1 { font-size: 20pt; margin: 0 0 4pt; border-bottom: 2px solid #2b6cb0; padding-bottom: 6pt; }
+  h2 { font-size: 15pt; margin: 20pt 0 6pt; }
+  h3 { font-size: 12.5pt; margin: 12pt 0 4pt; color: #2b6cb0; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 6pt 18pt; padding: 0; }
+  li { margin-bottom: 1.5pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 12pt; font-size: 10pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #c8c8c8; padding: 4pt 7pt; vertical-align: top; text-align: left; }
+  th { background: #eef3fa; font-weight: 600; }
+  figure { margin: 8pt 0 10pt; page-break-inside: avoid; }
+  figure svg { width: 86%; height: auto; display: block; margin: 0 auto; }
+  figcaption { font-size: 9.5pt; color: #555; margin-top: 4pt; text-align: center; }
+  svg text { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  .page-break { page-break-before: always; }
+  .small { font-size: 9.5pt; color: #555; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f3f3f3; padding: 0 3px; }
+  a { color: #2b6cb0; text-decoration: none; }
+
+  /* Title page */
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .top { margin-top: 30mm; }
+  .cover .doc-type { font-size: 12pt; letter-spacing: 3px; text-transform: uppercase; color: #2b6cb0; margin-bottom: 10mm; }
+  .cover .title { font-size: 28pt; font-weight: 700; line-height: 1.2; margin-bottom: 8mm; border: none; padding: 0; }
+  .cover .subtitle { font-size: 13pt; color: #444; max-width: 150mm; }
+  .cover .meta { border-top: 1px solid #c8c8c8; padding-top: 6mm; font-size: 11pt; }
+  .cover .meta table { width: auto; font-size: 11pt; margin: 0; }
+  .cover .meta td { border: none; padding: 3pt 18pt 3pt 0; }
+  .cover .meta td.k { color: #555; width: 42mm; }
+  .cover .meta td.v { min-width: 80mm; border-bottom: 1px solid #999; }
+  .ref { font-size: 9.5pt; margin-bottom: 3pt; }
+  .ref a { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <div class="top">
+    <div class="doc-type">Project Proposal</div>
+    <div class="title">AI-Based Social Media Hate Speech and Harassment Detection</div>
+    <div class="subtitle">A multilingual system (English, Urdu, Roman Urdu) that detects hate speech and harassment in text, memes and conversation threads, explains every decision, and improves from feedback.</div>
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td class="k">Submitted by</td><td class="v">&nbsp;</td></tr>
+      <tr><td class="k">Supervisor</td><td class="v">&nbsp;</td></tr>
+      <tr><td class="k">Department</td><td class="v">&nbsp;</td></tr>
+      <tr><td class="k">University</td><td class="v">&nbsp;</td></tr>
+      <tr><td class="k">Date</td><td class="v">3 December 2026</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section class="page-break">
+<h1>1. Project summary</h1>
+<p>We will build a system that reads social media content and flags hate speech and harassment. Given a piece of text, an image, or a whole conversation thread, it returns a label, a confidence score, the group being targeted, and the exact words or image regions that caused the decision.</p>
+<p>The system works in English, Urdu and Roman Urdu (Urdu typed in English letters). Most existing tools work only in English and give no reason for their decision. This proposal presents three ways to deliver the system — a browser extension, a stand-alone web app, or an API platform — in equal detail, so the choice can be made together.</p>
+
+<h1 style="margin-top:16pt">2. The problem</h1>
+<p>Hate speech and harassment on social media are widespread, and no platform can review every post by hand. Automatic detectors exist, but three gaps remain.</p>
+<ul>
+  <li><b>They are built for English.</b> A 2024 study of 240,000 tweets in 8 languages (HateDay, see reference 2) found that detectors score far lower on real posts than on academic test sets, especially for non-European languages. Urdu and Roman Urdu, common on South Asian social media, have almost no public labelled datasets.</li>
+  <li><b>They judge one post at a time.</b> Harassment is often a pattern: one user replying to the same person again and again. A single-post detector sees each reply as mild and misses the pattern.</li>
+  <li><b>They give no explanation.</b> A label with no reason cannot be checked by a human moderator, and cannot be trusted by developers who build on it.</li>
+</ul>
+<p>Memes add a fourth gap: the hate often sits in the image and the caption together, so a text-only detector misses it.</p>
+
+<h1 style="margin-top:16pt">3. What we will build</h1>
+<p>A system that checks social media content for hate speech and harassment and explains its decision. The detection core is the same in every option below; the options differ only in how people reach it.</p>
+<p>Core capabilities:</p>
+<ul>
+  <li><b>Text check.</b> Returns a label (hate, offensive, harassment, neutral), a confidence score, the target group, and the words that triggered the decision.</li>
+  <li><b>Image and meme check.</b> Reads the text inside the image and judges the image and text together.</li>
+  <li><b>Thread check.</b> Scores a whole conversation, finds repeated targeting of one person, and names the likely offender.</li>
+  <li><b>Explanations.</b> Every result comes with the highlighted words or image regions behind it.</li>
+  <li><b>Feedback loop.</b> Wrong labels can be reported and are used to retrain the model.</li>
+  <li><b>Evaluation report.</b> Accuracy per language and bias test results, published with the system.</li>
+</ul>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="page-break">
+<h1>4. Three architecture options</h1>
+<p>"Architecture" means which parts the system has and how they talk to each other. We present three options at the same level of detail. Each one can deliver every capability listed above; they differ in who touches the system and where it runs. The choice is open for discussion.</p>
+
+<h3>Option 1: Browser extension</h3>
+<p><b>What it is.</b> A Chrome extension that the user installs. It watches the page they are reading (YouTube, X, Reddit), sends each comment to a small detection service, and blurs or hides the ones that come back flagged.</p>
+<p><b>How it works.</b></p>
+<ol>
+  <li>The extension reads comments on the page as they load.</li>
+  <li>It sends the text, and any image links, to a small detection service.</li>
+  <li>The service runs the detectors and returns a label, a score and the reason.</li>
+  <li>The extension blurs flagged comments and shows the reason on hover.</li>
+  <li>The user can report a wrong decision, which is stored for retraining.</li>
+</ol>
+<p><b>Parts.</b> Chrome extension (Manifest V3); a detection service (FastAPI) running the text and image detectors; a settings page for sensitivity and languages; local storage for preferences.</p>
+<p><b>Strengths.</b></p>
+<ul>
+  <li>Protection happens where the hate appears, for the person reading it.</li>
+  <li>The most convincing live demonstration.</li>
+  <li>Small backend, cheapest to host; no sign-up needed.</li>
+</ul>
+<p><b>Weaknesses.</b></p>
+<ul>
+  <li>Tied to one browser and to each platform's page layout, which changes often.</li>
+  <li>Thread detection sees only what is on screen.</li>
+  <li>No central record or moderator view; other apps cannot reuse the detector.</li>
+</ul>
+<p><b>Best suited when</b> the goal is to protect individual users while they browse.</p>
+
+<figure>
+<svg viewBox="0 44 760 224" role="img" aria-label="The extension sits between the page and a small detection service" font-size="13">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a8a"/></marker></defs>
+  <g fill="none" stroke="#8a8a8a" stroke-width="1.25">
+    <path d="M240 108H280" marker-end="url(#a1)"/>
+    <path d="M480 96H520" marker-end="url(#a1)"/>
+    <path d="M520 120H480" marker-end="url(#a1)"/>
+    <path d="M380 144V196"/>
+  </g>
+  <rect x="40" y="72" width="200" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="140" y="96" text-anchor="middle" font-weight="600" fill="#1a1a1a">Social media page</text>
+  <text x="140" y="114" text-anchor="middle" font-size="11.5" fill="#555">YouTube, X, Reddit</text>
+  <text x="140" y="130" text-anchor="middle" font-size="11.5" fill="#555">comments as they load</text>
+  <rect x="280" y="72" width="200" height="72" rx="8" fill="#2b6cb0" fill-opacity="0.12" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="380" y="96" text-anchor="middle" font-weight="600" fill="#1a1a1a">Chrome extension</text>
+  <text x="380" y="114" text-anchor="middle" font-size="11.5" fill="#1a1a1a">reads each comment</text>
+  <text x="380" y="130" text-anchor="middle" font-size="11.5" fill="#1a1a1a">blurs flagged ones</text>
+  <rect x="520" y="72" width="200" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="620" y="96" text-anchor="middle" font-weight="600" fill="#1a1a1a">Detection service</text>
+  <text x="620" y="114" text-anchor="middle" font-size="11.5" fill="#555">FastAPI, free host</text>
+  <text x="620" y="130" text-anchor="middle" font-size="11.5" fill="#555">text + image detectors</text>
+  <rect x="280" y="196" width="200" height="56" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="380" y="220" text-anchor="middle" font-weight="600" fill="#1a1a1a">User settings</text>
+  <text x="380" y="238" text-anchor="middle" font-size="11.5" fill="#555">sensitivity, languages</text>
+  <text x="500" y="62" text-anchor="middle" font-size="11.5" fill="#555">sends comment</text>
+  <text x="500" y="162" text-anchor="middle" font-size="11.5" fill="#555">label, score, reason</text>
+</svg>
+<figcaption>Figure 1. Option 1 — browser extension with a small detection service. Nothing is stored centrally except reported mistakes.</figcaption>
+</figure>
+
+<h3 class="page-break" style="margin-top:0">Option 2: Stand-alone web app</h3>
+<p><b>What it is.</b> A website where users paste text, upload images, or import a conversation, and see results, explanations and history in one place. It includes a queue where a moderator reviews flagged items.</p>
+<p><b>How it works.</b></p>
+<ol>
+  <li>The user signs in to the web app.</li>
+  <li>They submit text, an image, or a thread, by pasting, uploading, or importing a file.</li>
+  <li>The backend runs the detectors and stores the result.</li>
+  <li>The app shows the label, score and highlighted words, and the moderator agrees or overturns it.</li>
+  <li>Overturned results feed back into retraining; charts show trends by category and target group.</li>
+</ol>
+<p><b>Parts.</b> Next.js web app (submit, results, moderator queue, charts); a backend (FastAPI) with the detectors; Postgres for submissions, decisions and trends; user accounts.</p>
+<p><b>Strengths.</b></p>
+<ul>
+  <li>Everything is visible in one place: results, explanations, history and trends.</li>
+  <li>Human review is built in, so the model improves from moderator decisions.</li>
+  <li>Does not depend on any platform's page layout; easiest to present and grade.</li>
+</ul>
+<p><b>Weaknesses.</b></p>
+<ul>
+  <li>Not connected to live social media; users must bring content to it.</li>
+  <li>Other apps cannot reuse the detector.</li>
+  <li>Checking content in bulk needs import tools.</li>
+</ul>
+<p><b>Best suited when</b> the goal is a moderation workbench for a team that reviews content.</p>
+
+<figure>
+<svg viewBox="0 44 760 296" role="img" aria-label="Everything happens inside one website: submit, review, learn" font-size="13">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a8a"/></marker></defs>
+  <g fill="none" stroke="#8a8a8a" stroke-width="1.25">
+    <path d="M380 112V140" marker-end="url(#a2)"/>
+    <path d="M240 220V256" marker-end="url(#a2)"/>
+    <path d="M520 220V256" marker-end="url(#a2)"/>
+    <path d="M360 292H400" marker-end="url(#a2)"/>
+  </g>
+  <rect x="260" y="56" width="240" height="56" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="380" y="80" text-anchor="middle" font-weight="600" fill="#1a1a1a">Users</text>
+  <text x="380" y="98" text-anchor="middle" font-size="11.5" fill="#555">moderators, analysts, researchers</text>
+  <rect x="120" y="140" width="520" height="80" rx="8" fill="#2b6cb0" fill-opacity="0.12" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="380" y="164" text-anchor="middle" font-weight="600" fill="#1a1a1a">Web app (Next.js)</text>
+  <text x="380" y="184" text-anchor="middle" font-size="11.5" fill="#1a1a1a">submit text, image or thread · results with highlighted words</text>
+  <text x="380" y="202" text-anchor="middle" font-size="11.5" fill="#1a1a1a">moderator queue: agree or overturn · trend charts</text>
+  <rect x="120" y="256" width="240" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="240" y="280" text-anchor="middle" font-weight="600" fill="#1a1a1a">Backend (FastAPI)</text>
+  <text x="240" y="298" text-anchor="middle" font-size="11.5" fill="#555">text, image and thread</text>
+  <text x="240" y="314" text-anchor="middle" font-size="11.5" fill="#555">detectors</text>
+  <rect x="400" y="256" width="240" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="520" y="280" text-anchor="middle" font-weight="600" fill="#1a1a1a">Postgres</text>
+  <text x="520" y="298" text-anchor="middle" font-size="11.5" fill="#555">submissions, decisions</text>
+  <text x="520" y="314" text-anchor="middle" font-size="11.5" fill="#555">feedback for retraining</text>
+</svg>
+<figcaption>Figure 2. Option 2 — stand-alone web app. Users submit content, the backend judges it, and every result and moderator decision is stored for review and retraining.</figcaption>
+</figure>
+
+<h3 class="page-break" style="margin-top:0">Option 3: API platform</h3>
+<p><b>What it is.</b> A web service that other applications call. Developers sign up, get an API key, send content, and receive results. An extension or a dashboard can be built on top of it as clients.</p>
+<p><b>How it works.</b></p>
+<ol>
+  <li>A developer registers in the console and receives an API key.</li>
+  <li>Their app sends text, an image, or a thread to the API.</li>
+  <li>The API checks the key and rate limit and routes the request to the matching detector.</li>
+  <li>It returns the label, score, target group, explanation and model version, and logs the request.</li>
+  <li>The developer can report wrong labels through a feedback endpoint and see usage in the console.</li>
+</ol>
+<p><b>Parts.</b> FastAPI service with endpoints for text, image, thread, feedback and usage; three detector plug-ins with the same interface; Postgres for keys, logs and feedback; a developer console with sign-up, keys, playground and docs.</p>
+<p><b>Strengths.</b></p>
+<ul>
+  <li>Any application can use it, including an extension or a dashboard built later.</li>
+  <li>Detectors are separate plug-ins: built in parallel, and one can fail without stopping the others.</li>
+  <li>Moves from free hosting to GPU hosting with a configuration change.</li>
+</ul>
+<p><b>Weaknesses.</b></p>
+<ul>
+  <li>The most backend work: authentication, keys, rate limits, usage metering, docs.</li>
+  <li>Needs an agreed API contract from day one.</li>
+  <li>No end-user screen unless a client is also built, so it is harder to demonstrate on its own.</li>
+</ul>
+<p><b>Best suited when</b> the goal is a reusable service that other products build on.</p>
+
+<figure>
+<svg viewBox="0 44 760 304" role="img" aria-label="One API serves every client; detectors plug in behind it" font-size="13">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a8a"/></marker></defs>
+  <g fill="none" stroke="#8a8a8a" stroke-width="1.25">
+    <path d="M124 112V148" marker-end="url(#a3)"/><path d="M300 112V148" marker-end="url(#a3)"/><path d="M476 112V148" marker-end="url(#a3)"/>
+    <path d="M124 228V264" marker-end="url(#a3)"/><path d="M300 228V264" marker-end="url(#a3)"/><path d="M476 228V264" marker-end="url(#a3)"/>
+    <path d="M560 188H584" marker-end="url(#a3)"/>
+  </g>
+  <rect x="44" y="56" width="160" height="56" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="124" y="80" text-anchor="middle" font-weight="600" fill="#1a1a1a">Developer console</text>
+  <text x="124" y="98" text-anchor="middle" font-size="11.5" fill="#555">key, playground, docs</text>
+  <rect x="220" y="56" width="160" height="56" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="300" y="80" text-anchor="middle" font-weight="600" fill="#1a1a1a">Chrome extension</text>
+  <text x="300" y="98" text-anchor="middle" font-size="11.5" fill="#555">hides toxic comments</text>
+  <rect x="396" y="56" width="160" height="56" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="476" y="80" text-anchor="middle" font-weight="600" fill="#1a1a1a">Third-party apps</text>
+  <text x="476" y="98" text-anchor="middle" font-size="11.5" fill="#555">any app, via API key</text>
+  <rect x="40" y="148" width="520" height="80" rx="8" fill="#2b6cb0" fill-opacity="0.12" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="300" y="172" text-anchor="middle" font-weight="600" fill="#1a1a1a">Moderation API (FastAPI)</text>
+  <text x="300" y="192" text-anchor="middle" font-size="11.5" fill="#1a1a1a">/moderate/text · /moderate/image · /moderate/thread</text>
+  <text x="300" y="210" text-anchor="middle" font-size="11.5" fill="#1a1a1a">/feedback · /usage · API keys, rate limits, request log</text>
+  <rect x="584" y="148" width="152" height="80" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="660" y="172" text-anchor="middle" font-weight="600" fill="#1a1a1a">Postgres</text>
+  <text x="660" y="192" text-anchor="middle" font-size="11.5" fill="#555">keys, logs, feedback</text>
+  <text x="660" y="210" text-anchor="middle" font-size="11.5" fill="#555">model versions</text>
+  <rect x="44" y="264" width="160" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="124" y="288" text-anchor="middle" font-weight="600" fill="#1a1a1a">Text detector</text>
+  <text x="124" y="306" text-anchor="middle" font-size="11.5" fill="#555">XLM-R or MuRIL</text>
+  <text x="124" y="322" text-anchor="middle" font-size="11.5" fill="#555">highlights the words</text>
+  <rect x="220" y="264" width="160" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="300" y="288" text-anchor="middle" font-weight="600" fill="#1a1a1a">Image detector</text>
+  <text x="300" y="306" text-anchor="middle" font-size="11.5" fill="#555">OCR + CLIP</text>
+  <text x="300" y="322" text-anchor="middle" font-size="11.5" fill="#555">image + text together</text>
+  <rect x="396" y="264" width="160" height="72" rx="8" fill="none" stroke="#8a8a8a" stroke-width="1.25"/>
+  <text x="476" y="288" text-anchor="middle" font-weight="600" fill="#1a1a1a">Thread detector</text>
+  <text x="476" y="306" text-anchor="middle" font-size="11.5" fill="#555">repeated attacks</text>
+  <text x="476" y="322" text-anchor="middle" font-size="11.5" fill="#555">names likely offender</text>
+</svg>
+<figcaption>Figure 3. Option 3 — API platform. Every client calls the same API; each detector is a separate plug-in behind it, so one can be upgraded or replaced without touching the others.</figcaption>
+</figure>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="page-break">
+<h1>5. Scope and phases</h1>
+<p><b>Languages:</b> English, Urdu (Urdu script) and Roman Urdu. The design allows a new language to be added later by adding labelled data and retraining the text detector.</p>
+<p><b>Content types:</b> single text posts, memes and images, and conversation threads.</p>
+<p>We build in three phases so a working product exists early. If time runs short, Phase 3 is dropped and the product still works.</p>
+<ol>
+  <li><b>Phase 1, core product.</b> Text detector for all three languages, plus the user-facing part of the chosen option (extension, web app, or API with console). This alone is a complete, usable product.</li>
+  <li><b>Phase 2, depth.</b> Thread detector, feedback loop, evaluation report page and bias tests.</li>
+  <li><b>Phase 3, images.</b> Image and meme detector.</li>
+</ol>
+
+<h1 style="margin-top:16pt">6. Datasets and models</h1>
+<p>All datasets below are public and free. We add one dataset of our own: 1,000 to 2,000 Roman Urdu and Urdu comments collected through the YouTube Data API and labelled by the team with a written annotation guideline.</p>
+<table>
+  <tr><th style="width:26%">Dataset</th><th style="width:20%">Language</th><th style="width:24%">Size</th><th>Used for</th></tr>
+  <tr><td>Davidson et al. 2017 [1]</td><td>English</td><td>~25,000 tweets</td><td>hate / offensive / neither baseline</td></tr>
+  <tr><td>HateXplain [3]</td><td>English</td><td>~20,000 posts</td><td>word-level explanations and target groups</td></tr>
+  <tr><td>Jigsaw Toxic Comments [4]</td><td>English + 6 languages</td><td>~160,000 comments</td><td>toxicity, identity-bias testing</td></tr>
+  <tr><td>UEF-HOCUrdu 2025 [5]</td><td>Urdu script</td><td>36,000 tweets</td><td>hate / offensive / neither</td></tr>
+  <tr><td>RU-OLD [6] and BERT-RU [7]</td><td>Roman Urdu</td><td>YouTube comments; BERT-RU pretrained on 173,714 messages</td><td>Roman Urdu offensive language</td></tr>
+  <tr><td>Hateful Memes (Facebook)</td><td>English</td><td>~10,000 memes</td><td>image + text detection</td></tr>
+  <tr><td>MultiBully-Ex [8]</td><td>Hindi-English code-mixed</td><td>memes with explanations</td><td>image + text, code-mixed</td></tr>
+  <tr><td>Instagram cyberbullying sessions [9]</td><td>English</td><td>2,218 sessions, ~72 comments each</td><td>thread-level harassment</td></tr>
+</table>
+<p><b>Models.</b> We train in order of complexity and keep every result for the report: a TF-IDF plus logistic regression baseline; fine-tuned multilingual transformers (XLM-R, MuRIL, BERT-RU); CLIP for images. We compare our models against three off-the-shelf moderators on the same test set: Detoxify [4], Llama Guard 3 [10] and ShieldGemma 2B [11].</p>
+<p><b>Metrics.</b> Macro-F1 per language, per-class precision and recall, a confusion matrix, false-positive rate on identity words (for example "I am Muslim"), and response latency. We report accuracy on our own real comments separately, because it is expected to be lower than on academic test sets.</p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section>
+<h1>7. What is new</h1>
+<ul>
+  <li><b>A labelled Roman Urdu and Urdu hate speech dataset</b> of 1,000 to 2,000 real comments. Published research notes that such data barely exists.</li>
+  <li><b>An explanation with every result.</b> The highlighted words or image regions, not only a label.</li>
+  <li><b>Thread-level harassment detection.</b> Repeated targeting across a conversation, which most tools do not attempt.</li>
+  <li><b>A published comparison</b> of our fine-tuned model against off-the-shelf moderators (Detoxify, Llama Guard 3, ShieldGemma) on one multilingual test set, including false-positive rates on identity words. We found no such comparison in the literature.</li>
+  <li><b>A complete, deployable system,</b> not a notebook. Whichever option is chosen, it ships with a user-facing part, a feedback loop and a published evaluation.</li>
+</ul>
+
+<h1 style="margin-top:16pt">8. Team roles</h1>
+<p>Five roles, one per person; a sixth person strengthens the data and evaluation work. Everyone shares the evaluation and the report.</p>
+<table>
+  <tr><th style="width:30%">Role</th><th>Owns</th></tr>
+  <tr><td>Text models and data</td><td>Collecting and labelling Roman Urdu and Urdu comments, annotation guideline, fine-tuning the text detector</td></tr>
+  <tr><td>Image and meme model</td><td>OCR pipeline, CLIP model, Hateful Memes and MultiBully-Ex experiments</td></tr>
+  <tr><td>Thread model</td><td>Session-level harassment scoring, Instagram sessions dataset</td></tr>
+  <tr><td>Backend and deployment</td><td>Detection service, database, containers, free-tier hosting; keys and rate limits if Option 3 is chosen</td></tr>
+  <tr><td>User interface</td><td>Extension (Option 1), web app (Option 2), or developer console and docs (Option 3)</td></tr>
+  <tr><td>Evaluation and bias audit (shared)</td><td>Benchmark against Detoxify, Llama Guard 3 and ShieldGemma; identity-word false-positive tests; evaluation report</td></tr>
+</table>
+
+<h1 class="page-break" style="margin-top:0">9. Timeline</h1>
+<p>A 14-week plan. A usable product exists by week 7; the remaining weeks add depth.</p>
+<table>
+  <tr><th style="width:18%">Weeks</th><th>Work</th><th style="width:28%">Milestone</th></tr>
+  <tr><td>1 – 2</td><td>Literature review, download datasets, write the annotation guideline, choose the architecture option and agree the interface between the detectors and the user-facing part.</td><td>Option chosen; interface agreed</td></tr>
+  <tr><td>3 – 4</td><td>Clean the data, collect and label the Roman Urdu and Urdu comments, train the baseline model, stand up the backend skeleton and database.</td><td>Baseline results; backend skeleton</td></tr>
+  <tr><td>5 – 7</td><td>Fine-tune the text detector, connect it to the backend, build the user-facing part of the chosen option.</td><td>Phase 1 product live on free hosting</td></tr>
+  <tr><td>8 – 9</td><td>Thread detector, feedback loop, explanations in every result, bias tests.</td><td>Phase 2 complete</td></tr>
+  <tr><td>10 – 11</td><td>Image and meme detector, benchmark against off-the-shelf moderators.</td><td>Phase 3 complete; benchmark table</td></tr>
+  <tr><td>12 – 13</td><td>Evaluation report page, load testing, documentation, fixes.</td><td>Feature freeze</td></tr>
+  <tr><td>14</td><td>Final evaluation, report and presentation.</td><td>Submission</td></tr>
+</table>
+</section>
+
+<!-- ============ 10 ============ -->
+<section>
+<h1 class="page-break" style="margin-top:0">10. Risks and how we handle them</h1>
+<table>
+  <tr><th style="width:38%">Risk</th><th>How we handle it</th></tr>
+  <tr><td>Scope too large for one semester</td><td>Three phases; Phase 1 alone is a complete product; Phase 3 (images) is cut first if needed</td></tr>
+  <tr><td>Too few Roman Urdu examples</td><td>Start from BERT-RU and RU-OLD; our own 1,000 to 2,000 labelled comments added on top</td></tr>
+  <tr><td>Annotators disagree on hate vs offensive</td><td>Written guideline before labelling; two labellers per comment; report agreement (Cohen's kappa)</td></tr>
+  <tr><td>Skewed classes (most data is "offensive" or "neutral")</td><td>Class weights and oversampling; report macro-F1, not accuracy</td></tr>
+  <tr><td>Free hosting is slow or small</td><td>Quantised models on CPU; each detector in its own container so one can move to a GPU host later</td></tr>
+  <tr><td>Scraping real platforms is restricted</td><td>YouTube Data API only; usernames anonymised; ethics approval before collecting</td></tr>
+  <tr><td>Model is biased against identity words</td><td>Dedicated false-positive test set; results published in the evaluation report</td></tr>
+</table>
+
+<h1 style="margin-top:16pt">11. References</h1>
+<p class="ref">[1] Davidson, T. et al. (2017). Automated Hate Speech Detection and the Problem of Offensive Language. <a href="https://arxiv.org/abs/1703.04009">https://arxiv.org/abs/1703.04009</a></p>
+<p class="ref">[2] Tonneau, M. et al. (2024). HateDay: Insights from a Global Hate Speech Dataset Representative of a Day on Twitter. <a href="https://arxiv.org/abs/2411.15462">https://arxiv.org/abs/2411.15462</a></p>
+<p class="ref">[3] Mathew, B. et al. (2021). HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. <a href="https://arxiv.org/abs/2012.10289">https://arxiv.org/abs/2012.10289</a></p>
+<p class="ref">[4] Unitary AI. Detoxify: toxic comment classification models trained on the three Jigsaw challenges. <a href="https://github.com/unitaryai/detoxify">https://github.com/unitaryai/detoxify</a></p>
+<p class="ref">[5] UEF-HOCUrdu: Unified Embeddings Ensemble Framework for Hate and Offensive Text Classification in Urdu (2025). IEEE Access.</p>
+<p class="ref">[6] RU-OLD: Roman Urdu Offensive Language Detection benchmark (2025). Algorithms, 18(7), 396. <a href="https://www.mdpi.com/1999-4893/18/7/396">https://www.mdpi.com/1999-4893/18/7/396</a></p>
+<p class="ref">[7] Roman Urdu Hate Speech Detection Using Transformer-Based Model for Cyber Security Applications (2023). <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10143294/">https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10143294/</a></p>
+<p class="ref">[8] MultiBully-Ex: Explainable Cyberbullying Detection in Code-Mixed Memes (2024). <a href="https://arxiv.org/abs/2401.09899">https://arxiv.org/abs/2401.09899</a></p>
+<p class="ref">[9] Session-based Cyberbullying Detection: Problems and Challenges (2022). <a href="https://arxiv.org/abs/2207.10639">https://arxiv.org/abs/2207.10639</a></p>
+<p class="ref">[10] Benchmarking LLM moderators including Llama Guard 3 (EMNLP 2026). <a href="https://aclanthology.org/2026.emnlp-main.1748.pdf">https://aclanthology.org/2026.emnlp-main.1748.pdf</a></p>
+<p class="ref">[11] ShieldGemma: Generative AI Content Moderation Based on Gemma (2024). <a href="https://arxiv.org/abs/2407.21772">https://arxiv.org/abs/2407.21772</a></p>
+</section>
+
+</body>
+</html>

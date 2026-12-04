@@ -1,0 +1,36 @@
+# 13 — Privacy, ethics and security
+
+## Data collection ethics
+
+- Only public comments via the official YouTube Data API; no scraping of logged-in or private surfaces.
+- Store comment text, video id and a salted SHA-256 hash of the author id. Never store display names, channel URLs or profile data.
+- Ethics approval (or the department's equivalent) obtained before collection; the approval reference is recorded in `docs/ethics-approval.md`.
+- Annotators are briefed that content is offensive; breaks are scheduled; a one-page wellbeing note is in `ml/label/guideline.md`.
+- Raw and labelled data are never committed; only manifests (hashes, counts) are.
+
+## Data handling in the API
+
+- `input_text` / `input_blob_uri` stored only when `api_keys.store_inputs = true` (default true, documented; developers can turn it off per key).
+- Retention: a scheduled job (`python -m moderation_api.cli purge-inputs`, run daily by the host's cron or GitHub Actions schedule) nulls `input_text` and deletes blobs older than `INPUT_RETENTION_DAYS` (30). Review items keep their text until reviewed, then follow the same rule.
+- `input_hash` is kept indefinitely for deduplication and abuse analysis; it cannot be reversed.
+- Deletion: `DELETE /v1/requests/{id}` (Phase 3) removes stored inputs for a request owned by the key.
+- Logs never contain raw text at `INFO`; `DEBUG` is disabled in `prod`.
+
+## Security
+
+- API keys: random 32 base62 chars (≈190 bits); stored as SHA-256; compared in constant time; shown once.
+- Console JWTs verified against Supabase; roles enforced server-side on every `/v1/keys`, `/v1/review`, `/v1/models` call.
+- Rate limiting per key; global per-IP limit (`200/min`) in front of auth to blunt key-guessing.
+- Input limits enforced before any model call (text 10,000 chars, image 5 MB and dimension cap 4096×4096, thread 200 messages); images are re-decoded with Pillow and never passed raw to OCR.
+- No LLM prompt injection surface in v1 (no LLM in the request path). If an LLM is added later, inputs are wrapped as data, never as instructions, and outputs are schema-validated.
+- Dependencies pinned (`pip-compile` lock in `apps/api/requirements.lock`); `pip-audit` and `npm audit` run weekly in CI.
+- Secrets only via environment; `.env` ignored; CI secrets in GitHub encrypted secrets.
+- CORS restricted to the console origin; API docs public (no secrets in examples).
+- Containers run as non-root; read-only artifact mount.
+- Security review checklist (OWASP API Top 10) completed and recorded in `docs/security-review.md` in Phase 7.
+
+## Fairness and transparency
+
+- Identity-term FPR per group published (08).
+- Every decision explains itself (spans/regions); `recommended_action` is advisory and documented as such; the API never takes an action itself.
+- Known limitations stated on the model card and the console landing page.
