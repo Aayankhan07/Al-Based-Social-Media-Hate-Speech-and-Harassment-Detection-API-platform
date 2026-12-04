@@ -13,6 +13,9 @@ dependencies = [
   "psycopg[binary]>=3.2",
   "python-ulid>=2.7",
   "python-multipart>=0.0.9",
+  # DECISION: opentelemetry-api 1.46 moved _logs to logs; FastAPI 0.165 telemetry then calls
+  # get_logger with the old signature and every request fails. Pin until FastAPI catches up.
+  "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
