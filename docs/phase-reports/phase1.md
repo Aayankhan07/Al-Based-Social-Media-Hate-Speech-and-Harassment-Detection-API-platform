@@ -54,3 +54,23 @@ Fine-tuning, ONNX export, int8 quantisation and the API's `OnnxTextDetector` are
 | console route `/__test/session` | `/e2e/session` | Next treats `_`-prefixed folders as private; the route could not exist |
 | `mergeSpans` overlap test expects `[0.4, 0.9, 0.9]` | `[0.4, 0.9]` (texts `a`, `bcd`) | the plan's implementation merges equal-weight neighbours |
 | export writes `model.onnx` only | also `model.onnx.data` beside the fp32 graph | the torch ≥ 2.9 exporter stores weights as ONNX external data |
+
+## Latency and load (laptop, latency-only model)
+
+There is no trained XLM-R yet, so these runs use `xlm-roberta-base` exported to int8 ONNX with **untrained classification heads**. Latency depends on the architecture, not the weights, so the numbers are real for the serving stack; the predictions are not. Raw k6 summaries: `infra/k6/results/2026-12-05-i3-6100-latencyonly/`.
+
+Machine: Intel Core i3-6100 (2 cores, 4 threads), Windows 10, one uvicorn worker, SQLite. Model 278 MB int8.
+
+| measurement | p50 | p95 | throughput |
+| --- | --- | --- | --- |
+| one request at a time, detector only, `ONNX_THREADS=2` | 69 ms | 133 ms | — |
+| occlusion explanation alone (up to 32 masked variants, one batch) | 1,704 ms | max 4,292 ms | — |
+| k6, 50 VUs, `ONNX_THREADS=2`, all neutral (no occlusion) | 2,239 ms | 3,878 ms | 18.9 req/s, 0 % errors |
+| k6, 50 VUs, `ONNX_THREADS=4`, all neutral | 2,597 ms | 3,465 ms | 17.6 req/s, 0 % errors |
+
+What this says:
+
+- **The 50 req/s, p95 < 300 ms target is not met on this laptop.** It saturates at about 19 req/s; at 50 concurrent users the extra latency is queueing. More ONNX threads do not help (the CPU is already full). The plan's fallback is a 2-vCPU container measurement; that has not been run.
+- **Occlusion is the bigger problem.** With the untrained heads every prediction was `neutral`, so occlusion never ran during k6. A real model flags part of the traffic, and each flagged text costs about 1.7 s of occlusion on this CPU. The plan's mitigations (4 threads, `max_len` 128, skip occlusion below 0.6 confidence) cannot close a 6× gap. Options to decide on: fewer occluded words, one shorter `max_len` for variants, moving explanations off the request path, or a cheaper attribution method.
+
+A first k6 run on SQLite crashed: file-backed SQLite shared one connection across threads (`StaticPool`). Fixed in `apps/api/moderation_api/db/session.py`; production uses Postgres and was not affected.
