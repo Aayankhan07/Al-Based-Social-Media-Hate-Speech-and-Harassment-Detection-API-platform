@@ -1,0 +1,42 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: str = "dev"
+    log_level: str = "INFO"
+    git_sha: str = "dev"
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/moderation"
+
+    text_detector: str = "stub"
+    text_model_path: str = "./artifacts/text"
+    image_detector: str = "none"
+    image_model_path: str = "./artifacts/image"
+    image_detector_url: str = ""
+    thread_detector: str = "none"
+    langid_detector: str = "heuristic"
+    langid_model_path: str = "./artifacts/langid"
+    require_detectors: str = "text"
+    detector_timeout_s: float = 5.0
+    image_detector_timeout_s: float = 15.0
+    onnx_threads: int = 2
+
+    rate_limit_default_per_min: int = 60
+    rate_limit_backend: str = "memory"
+    max_text_chars: int = 10000
+    max_image_bytes: int = 5 * 1024 * 1024
+    max_thread_messages: int = 200
+    review_sample_rate: float = 0.01
+    enforce_active_version: bool = False
+    input_retention_days: int = 30
+    cors_origins: str = "http://localhost:3000"
+    supabase_url: str = ""
+    supabase_jwt_secret: str = ""
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
