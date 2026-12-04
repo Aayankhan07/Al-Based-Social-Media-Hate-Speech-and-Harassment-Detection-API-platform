@@ -8,8 +8,11 @@ from sqlalchemy.pool import StaticPool
 
 
 def make_engine(url: str) -> Engine:
-    if url.startswith("sqlite"):
+    if url.startswith("sqlite") and ":memory:" in url:
+        # In-memory DB exists per connection, so tests share one.
         return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
     return create_engine(url, pool_pre_ping=True)
 
 

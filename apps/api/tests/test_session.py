@@ -1,0 +1,13 @@
+from sqlalchemy.pool import StaticPool
+
+from moderation_api.db.session import make_engine
+
+
+def test_memory_sqlite_shares_one_connection():
+    assert isinstance(make_engine("sqlite+pysqlite:///:memory:").pool, StaticPool)
+
+
+def test_file_sqlite_gets_a_real_pool(tmp_path):
+    # One shared connection across request threads corrupts reads under load.
+    eng = make_engine(f"sqlite:///{tmp_path / 'x.db'}")
+    assert not isinstance(eng.pool, StaticPool)
