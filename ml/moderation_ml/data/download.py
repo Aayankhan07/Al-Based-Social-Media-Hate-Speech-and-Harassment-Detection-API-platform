@@ -2,6 +2,7 @@ import argparse
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from pathlib import Path
 
 DAVIDSON_URL = (
@@ -15,14 +16,22 @@ def _http(url: str, dest: Path) -> None:
     urllib.request.urlretrieve(url, dest)
 
 
+def extract_all(dest: Path) -> None:
+    """Unpack every zip in dest, including zips inside zips; remove each archive afterwards."""
+    while zips := sorted(dest.glob("*.zip")):
+        for z in zips:
+            with zipfile.ZipFile(z) as f:
+                f.extractall(dest)
+            z.unlink()
+
+
 def _kaggle(competition: str, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.run(
             ["kaggle", "competitions", "download", "-c", competition, "-p", str(dest)], check=True
         )
-        for z in dest.glob("*.zip"):
-            subprocess.run([sys.executable, "-m", "zipfile", "-e", str(z), str(dest)], check=True)
+        extract_all(dest)
     except (FileNotFoundError, subprocess.CalledProcessError) as e:
         sys.exit(
             f"Kaggle download failed ({e}). Save a Kaggle API token to ~/.kaggle/access_token "

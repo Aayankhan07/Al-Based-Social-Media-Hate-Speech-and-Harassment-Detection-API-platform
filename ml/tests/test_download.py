@@ -15,3 +15,20 @@ def test_download_skips_existing(tmp_path, monkeypatch):
     )
     assert download("davidson", tmp_path) == target.parent
     assert called == []
+
+
+def test_extract_all_unpacks_nested_zips(tmp_path):
+    import zipfile
+
+    from moderation_ml.data.download import extract_all
+
+    inner = tmp_path / "train.csv.zip"
+    with zipfile.ZipFile(inner, "w") as z:
+        z.writestr("train.csv", "id,comment_text\n1,hi\n")
+    outer = tmp_path / "competition.zip"
+    with zipfile.ZipFile(outer, "w") as z:
+        z.write(inner, "train.csv.zip")
+    inner.unlink()
+    extract_all(tmp_path)
+    assert (tmp_path / "train.csv").read_text().startswith("id,comment_text")
+    assert not list(tmp_path.glob("*.zip"))
