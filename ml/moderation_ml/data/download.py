@@ -1,0 +1,102 @@
+import argparse
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+DAVIDSON_URL = (
+    "https://raw.githubusercontent.com/t-davidson/hate-speech-and-offensive-language/"
+    "master/data/labeled_data.csv"
+)
+
+
+def _http(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(url, dest)
+
+
+def _kaggle(competition: str, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    try:
+        subprocess.run(
+            ["kaggle", "competitions", "download", "-c", competition, "-p", str(dest)], check=True
+        )
+        for z in dest.glob("*.zip"):
+            subprocess.run([sys.executable, "-m", "zipfile", "-e", str(z), str(dest)], check=True)
+    except (FileNotFoundError, subprocess.CalledProcessError) as e:
+        sys.exit(
+            f"Kaggle download failed ({e}). Set KAGGLE_USERNAME/KAGGLE_KEY, accept the "
+            f"competition rules at https://www.kaggle.com/c/{competition}, and re-run."
+        )
+
+
+def _hf(name: str, dest: Path) -> None:
+    from datasets import load_dataset
+
+    load_dataset(name).save_to_disk(str(dest))
+
+
+def _manual(note: str):
+    def fetch(dest: Path) -> None:
+        dest.mkdir(parents=True, exist_ok=True)
+        sys.exit(f"Manual step required for {dest.name}: {note}")
+
+    return fetch
+
+
+SOURCES: dict[str, dict] = {
+    "davidson": {
+        "files": ["labeled_data.csv"],
+        "fetch": lambda d: _http(DAVIDSON_URL, d / "labeled_data.csv"),
+    },
+    "hatexplain": {
+        "files": ["dataset_dict.json"],
+        "fetch": lambda d: _hf("Hate-speech-CNERG/hatexplain", d),
+    },
+    "jigsaw": {
+        "files": ["train.csv"],
+        "fetch": lambda d: _kaggle("jigsaw-toxic-comment-classification-challenge", d),
+    },
+    "jigsaw_bias": {
+        "files": ["train.csv"],
+        "fetch": lambda d: _kaggle("jigsaw-unintended-bias-in-toxicity-classification", d),
+    },
+    "hocurdu": {
+        "files": ["hocurdu.csv"],
+        "fetch": _manual(
+            "download the UEF-HOCUrdu CSV from the paper's data link (IEEE Access 2025) and "
+            "save as hocurdu.csv with columns text,label"
+        ),
+    },
+    "ruold": {
+        "files": ["ruold.csv"],
+        "fetch": _manual(
+            "download RU-OLD from the MDPI Algorithms 2025 supplementary material and save as "
+            "ruold.csv with columns text,label"
+        ),
+    },
+}
+
+
+def download(dataset: str, out_dir: Path) -> Path:
+    spec = SOURCES[dataset]
+    dest = out_dir / dataset
+    if all((dest / f).exists() for f in spec["files"]):
+        return dest
+    spec["fetch"](dest)
+    return dest
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", type=Path, default=Path("data/raw"))
+    p.add_argument("--all", action="store_true")
+    p.add_argument("datasets", nargs="*")
+    a = p.parse_args(argv)
+    names = list(SOURCES) if a.all else a.datasets
+    for n in names:
+        print(n, "->", download(n, a.out))
+
+
+if __name__ == "__main__":
+    main()
