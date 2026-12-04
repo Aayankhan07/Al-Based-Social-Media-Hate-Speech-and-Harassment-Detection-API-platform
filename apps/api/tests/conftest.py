@@ -13,7 +13,13 @@ TEST_DB = os.environ.get("TEST_DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(_env_file=None, env="test", text_detector="stub", database_url=TEST_DB)
+    return Settings(
+        _env_file=None,
+        env="test",
+        text_detector="stub",
+        database_url=TEST_DB,
+        review_sample_rate=0.0,
+    )
 
 
 @pytest.fixture

@@ -2,8 +2,10 @@ from datetime import UTC, datetime
 from time import perf_counter
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
 
 from moderation_api.auth import ApiKeyContext
+from moderation_api.db.session import get_db
 from moderation_api.detectors.base import DetectorInput
 from moderation_api.errors import ApiError
 from moderation_api.langid import detect_language
@@ -16,6 +18,7 @@ from moderation_api.schemas.moderate import (
     TextModerationRequest,
     TextModerationResponse,
 )
+from moderation_api.services.logging import record_request, review_reason, sample_hit
 
 router = APIRouter(prefix="/v1")
 
@@ -29,6 +32,7 @@ def moderate_text(
     body: TextModerationRequest,
     request: Request,
     key: ApiKeyContext = Depends(rate_limit),
+    db: Session = Depends(get_db),
 ) -> TextModerationResponse:
     settings = request.app.state.settings
     registry = request.app.state.registry
@@ -49,7 +53,8 @@ def moderate_text(
         DetectorInput(text=body.text, normalized_text=normalized, language=lang),
         settings.detector_timeout_s,
     )
-    pol = decide(out.label, out.scores, out.target_groups, normalized)
+    sampled = sample_hit(request_id, settings.review_sample_rate)
+    pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
     decision = Decision(
         label=out.label,
         scores=out.scores,
@@ -57,14 +62,27 @@ def moderate_text(
         target_groups=out.target_groups,
         **pol.model_dump(),
     )
-    explanation = ExplanationOut(**out.explanation.model_dump())
     latency_ms = int((perf_counter() - t0) * 1000)
+    record_request(
+        db,
+        request_id=request_id,
+        key=key,
+        endpoint="text",
+        language_requested=body.language,
+        language_detected=lang,
+        out=out,
+        decision=decision,
+        input_text=body.text,
+        context=body.context,
+        latency_ms=latency_ms,
+        reason=review_reason(decision, sampled),
+    )
     return TextModerationResponse(
         request_id=request_id,
         model_version=out.model_version,
         language_detected=lang,
         decision=decision,
-        explanation=explanation,
+        explanation=ExplanationOut(**out.explanation.model_dump()),
         latency_ms=latency_ms,
         created_at=_now_iso(),
     )
