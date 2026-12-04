@@ -1,0 +1,85 @@
+# Deployment (free tier)
+
+Phase 1 runs on three free services:
+
+| Part | Host | Source |
+| --- | --- | --- |
+| Moderation API | Hugging Face Space (Docker SDK, CPU) | `apps/api`, pushed by `.github/workflows/deploy-api.yml` |
+| Database and console sign-in | Supabase (Postgres + Auth) | migrations run by the API container at start |
+| Developer console | Vercel | `apps/console` |
+| Model artifacts | private Hugging Face model repo | uploaded by hand after training |
+
+Nothing below is done automatically the first time. Each step needs an account owner.
+
+## 1. Model artifacts
+
+After training and exporting (see `ml/notebooks/train_colab.md`) you have `artifacts/text/` (and, once trained, `artifacts/langid/`). Upload them to a **private** model repo:
+
+    huggingface-cli upload <owner>/moderation-artifacts artifacts/text text --private
+    huggingface-cli upload <owner>/moderation-artifacts artifacts/langid langid --private
+
+Upload the whole directory: `model.onnx`, `model.fp32.onnx`, `model.onnx.data`, `tokenizer/`, `labels.json`, `targets.json`, `version.txt`, `metrics.json`.
+
+Create a fine-grained Hugging Face token with **read** access to that repo (used by the Space) and a separate token with **write** access to the Space (used by GitHub Actions).
+
+## 2. Supabase
+
+1. Create a project.
+2. Database → Connection string → use the **pooler** URI, add `?sslmode=require`, and change the scheme to `postgresql+psycopg://`. This is `DATABASE_URL`.
+3. Authentication → Providers → enable Email (magic link). Add the console URL to the redirect allow-list (`https://<console>.vercel.app/keys`).
+4. Project settings → API → copy the project URL and anon key (console) and the JWT secret (API, `SUPABASE_JWT_SECRET`).
+
+The API verifies console sessions as HS256 tokens signed with the project's JWT secret. Projects that use asymmetric JWT signing keys are not supported yet; keep the legacy secret enabled or extend `apps/api/moderation_api/auth_console.py` first.
+
+## 3. Hugging Face Space (API)
+
+1. Create a Space: SDK **Docker**, hardware **CPU basic**, visibility as you choose.
+2. Space settings → Variables and secrets:
+
+| name | kind | value |
+| --- | --- | --- |
+| `DATABASE_URL` | secret | from Supabase step 2 |
+| `SUPABASE_JWT_SECRET` | secret | from Supabase step 4 |
+| `HF_TOKEN` | secret | read token for the artifacts repo |
+| `HF_MODEL_REPO` | variable | `<owner>/moderation-artifacts` |
+| `TEXT_DETECTOR` | variable | `onnx` |
+| `LANGID_DETECTOR` | variable | `charngram` once `langid/` is uploaded, else `heuristic` |
+| `LANGID_MODEL_PATH` | variable | `./artifacts/langid` |
+| `ENV` | variable | `prod` |
+| `ENFORCE_ACTIVE_VERSION` | variable | `false` (Phase 3 turns it on) |
+| `CORS_ORIGINS` | variable | `https://<console>.vercel.app` |
+| `ONNX_THREADS` | variable | `2` |
+
+At start the container runs `scripts/fetch_artifacts.py` (downloads `text/` and `langid/` from `HF_MODEL_REPO` when `artifacts/text/model.onnx` is missing), then `alembic upgrade head`, then uvicorn on port 8000.
+
+3. In GitHub → Settings → Secrets and variables → Actions:
+   - secret `HF_TOKEN`: write token for the Space
+   - variable `HF_SPACE`: `<owner>/<space-name>`
+
+`deploy-api.yml` then pushes `apps/api` plus `infra/hf-space/README.md` to the Space after every green CI run on `main`, or on manual dispatch.
+
+## 4. Vercel (console)
+
+Import the GitHub repo, set **Root Directory** to `apps/console`, and set:
+
+| name | value |
+| --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://<owner>-<space-name>.hf.space` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
+
+Never set `NEXT_PUBLIC_E2E` in a deployment: it replaces sign-in with a test route.
+
+## 5. Smoke test
+
+    curl https://<owner>-<space-name>.hf.space/health
+    # sign in to the console, create a key, then:
+    curl -X POST https://<owner>-<space-name>.hf.space/v1/moderate/text \
+      -H "Authorization: Bearer mk_live_..." -H "content-type: application/json" \
+      -d '{"text":"hello there"}'
+
+Load test from a laptop (raise the load key's `rate_limit_per_min` first, see `infra/k6/README.md`):
+
+    make load API_BASE_URL=https://<owner>-<space-name>.hf.space API_KEY=mk_live_...
+
+If the free Space cannot sustain 50 req/s, record what it achieved and use the p95 measured on a 2-vCPU container as the official figure, with the reason, in `docs/phase-reports/phase1.md`.
