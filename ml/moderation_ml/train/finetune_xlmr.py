@@ -1,0 +1,188 @@
+import argparse
+import json
+import math
+import random
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, Dataset
+from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
+
+from moderation_ml.schema import LABELS, TARGET_GROUPS, Record, read_jsonl
+
+SEED = 20261205
+
+
+@dataclass
+class TrainArgs:
+    backbone: str = "xlm-roberta-base"
+    records: list[Record] = field(default_factory=list)
+    out_dir: Path = Path("ml/artifacts/text-hf/run")
+    epochs: int = 3
+    batch_size: int = 32
+    max_len: int = 256
+    lr: float = 2e-5
+    target_loss_weight: float = 0.5
+    device: str = "cuda" if torch.cuda.is_available() else "cpu"
+    patience: int = 1
+
+
+class TextClassifier(nn.Module):
+    def __init__(self, backbone: str, n_labels: int = 4, n_targets: int = 9) -> None:
+        super().__init__()
+        self.encoder = AutoModel.from_pretrained(backbone)
+        h = self.encoder.config.hidden_size
+        self.drop = nn.Dropout(0.1)
+        self.label_head = nn.Linear(h, n_labels)
+        self.target_head = nn.Linear(h, n_targets)
+
+    def forward(self, input_ids, attention_mask):
+        x = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
+        x = self.drop(x)
+        return self.label_head(x), self.target_head(x)
+
+
+class RecDataset(Dataset):
+    def __init__(self, recs: list[Record], tok, max_len: int) -> None:
+        self.recs, self.tok, self.max_len = recs, tok, max_len
+
+    def __len__(self):
+        return len(self.recs)
+
+    def __getitem__(self, i):
+        r = self.recs[i]
+        enc = self.tok(r.text, truncation=True, max_length=self.max_len)
+        return {
+            "input_ids": enc["input_ids"],
+            "attention_mask": enc["attention_mask"],
+            "label": LABELS.index(r.label),
+            "targets": [1.0 if t in r.target_groups else 0.0 for t in TARGET_GROUPS],
+            "has_targets": 1.0 if r.dataset in ("hatexplain", "own", "review") else 0.0,
+        }
+
+
+def collate(tok):
+    def _c(batch):
+        enc = tok.pad(
+            {
+                "input_ids": [b["input_ids"] for b in batch],
+                "attention_mask": [b["attention_mask"] for b in batch],
+            },
+            return_tensors="pt",
+        )
+        enc["label"] = torch.tensor([b["label"] for b in batch])
+        enc["targets"] = torch.tensor([b["targets"] for b in batch])
+        enc["has_targets"] = torch.tensor([b["has_targets"] for b in batch])
+        return enc
+
+    return _c
+
+
+def class_weights(recs: list[Record]) -> torch.Tensor:
+    counts = torch.tensor(
+        [sum(1 for r in recs if r.label == lbl) for lbl in LABELS], dtype=torch.float
+    )
+    w = 1.0 / torch.sqrt(counts.clamp(min=1))
+    return w / w.mean()
+
+
+@torch.no_grad()
+def evaluate_macro_f1(model, loader, device) -> float:
+    from sklearn.metrics import f1_score
+
+    model.eval()
+    ys, ps = [], []
+    for b in loader:
+        logits, _ = model(b["input_ids"].to(device), b["attention_mask"].to(device))
+        ps += logits.argmax(-1).cpu().tolist()
+        ys += b["label"].tolist()
+    return float(f1_score(ys, ps, average="macro", labels=list(range(4)), zero_division=0))
+
+
+def train(a: TrainArgs) -> Path:
+    random.seed(SEED)
+    torch.manual_seed(SEED)
+    tok = AutoTokenizer.from_pretrained(a.backbone)
+    model = TextClassifier(a.backbone).to(a.device)
+    tr = [r for r in a.records if r.split == "train"]
+    dv = [r for r in a.records if r.split == "dev"]
+    tl = DataLoader(
+        RecDataset(tr, tok, a.max_len),
+        batch_size=a.batch_size,
+        shuffle=True,
+        collate_fn=collate(tok),
+    )
+    dl = DataLoader(
+        RecDataset(dv, tok, a.max_len), batch_size=a.batch_size, collate_fn=collate(tok)
+    )
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
+    steps = max(1, a.epochs * math.ceil(len(tr) / a.batch_size))
+    sched = get_linear_schedule_with_warmup(opt, int(0.06 * steps), steps)
+    ce = nn.CrossEntropyLoss(weight=class_weights(tr).to(a.device))
+    bce = nn.BCEWithLogitsLoss(reduction="none")
+    best, bad = -1.0, 0
+    a.out_dir.mkdir(parents=True, exist_ok=True)
+    for epoch in range(a.epochs):
+        model.train()
+        for b in tl:
+            logits, tlogits = model(b["input_ids"].to(a.device), b["attention_mask"].to(a.device))
+            loss = ce(logits, b["label"].to(a.device))
+            tloss = bce(tlogits, b["targets"].to(a.device)).mean(-1)
+            loss = loss + a.target_loss_weight * (tloss * b["has_targets"].to(a.device)).mean()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            opt.zero_grad()
+        f1 = evaluate_macro_f1(model, dl, a.device) if dv else 0.0
+        print(f"epoch {epoch} dev macro-F1 {f1:.4f}")
+        if f1 > best:
+            best, bad = f1, 0
+            model.encoder.save_pretrained(a.out_dir)
+            tok.save_pretrained(a.out_dir)
+            torch.save(
+                {
+                    "label_head": model.label_head.state_dict(),
+                    "target_head": model.target_head.state_dict(),
+                },
+                a.out_dir / "heads.pt",
+            )
+        else:
+            bad += 1
+            if bad > a.patience:
+                break
+    (a.out_dir / "labels.json").write_text(json.dumps(list(LABELS)))
+    (a.out_dir / "targets.json").write_text(json.dumps(list(TARGET_GROUPS)))
+    args = {k: str(v) for k, v in a.__dict__.items() if k != "records"}
+    (a.out_dir / "train_args.json").write_text(json.dumps(args | {"best_dev_macro_f1": best}))
+    return a.out_dir
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--backbone", default="xlm-roberta-base")
+    p.add_argument("--data", type=Path, default=Path("data/processed"))
+    p.add_argument("--out", type=Path, default=Path("ml/artifacts/text-hf/run"))
+    p.add_argument("--epochs", type=int, default=3)
+    p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--max-len", type=int, default=256)
+    p.add_argument("--lr", type=float, default=2e-5)
+    x = p.parse_args(argv)
+    recs = [r for f in sorted(x.data.glob("*.jsonl")) for r in read_jsonl(f)]
+    train(
+        TrainArgs(
+            backbone=x.backbone,
+            records=recs,
+            out_dir=x.out,
+            epochs=x.epochs,
+            batch_size=x.batch_size,
+            max_len=x.max_len,
+            lr=x.lr,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
