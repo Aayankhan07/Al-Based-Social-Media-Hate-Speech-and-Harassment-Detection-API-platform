@@ -35,3 +35,29 @@ def db(app) -> Session:
 @pytest.fixture
 def client(app):
     return TestClient(app)
+
+
+@pytest.fixture
+def api_key(db) -> str:
+    from moderation_api.auth import generate_key
+    from moderation_api.db.models import ApiKey, User
+
+    key, prefix, h = generate_key("test")
+    db.add(User(id="u_test", email="t@example.com"))
+    db.add(
+        ApiKey(
+            id="key_test",
+            user_id="u_test",
+            name="t",
+            environment="test",
+            prefix=prefix,
+            key_hash=h,
+        )
+    )
+    db.commit()
+    return key
+
+
+@pytest.fixture
+def auth(api_key) -> dict:
+    return {"Authorization": f"Bearer {api_key}"}

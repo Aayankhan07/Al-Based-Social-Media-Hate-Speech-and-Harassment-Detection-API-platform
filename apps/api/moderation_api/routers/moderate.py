@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
 from time import perf_counter
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
+from moderation_api.auth import ApiKeyContext, require_api_key
 from moderation_api.detectors.base import DetectorInput
 from moderation_api.errors import ApiError
 from moderation_api.langid import detect_language
@@ -23,7 +24,11 @@ def _now_iso() -> str:
 
 
 @router.post("/moderate/text", response_model=TextModerationResponse)
-def moderate_text(body: TextModerationRequest, request: Request) -> TextModerationResponse:
+def moderate_text(
+    body: TextModerationRequest,
+    request: Request,
+    key: ApiKeyContext = Depends(require_api_key),
+) -> TextModerationResponse:
     settings = request.app.state.settings
     registry = request.app.state.registry
     t0 = perf_counter()

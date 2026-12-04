@@ -1,5 +1,5 @@
-def test_text_neutral(client):
-    r = client.post("/v1/moderate/text", json={"text": "hello friend"})
+def test_text_neutral(client, auth):
+    r = client.post("/v1/moderate/text", json={"text": "hello friend"}, headers=auth)
     assert r.status_code == 200
     b = r.json()
     assert b["request_id"].startswith("req_")
@@ -15,8 +15,10 @@ def test_text_neutral(client):
     assert b["created_at"].endswith("Z")
 
 
-def test_text_hate_with_span(client):
-    r = client.post("/v1/moderate/text", json={"text": "you stubhate people", "language": "en"})
+def test_text_hate_with_span(client, auth):
+    r = client.post(
+        "/v1/moderate/text", json={"text": "you stubhate people", "language": "en"}, headers=auth
+    )
     b = r.json()
     assert b["decision"]["label"] == "hate"
     assert b["decision"]["severity"] == "critical"
@@ -25,6 +27,8 @@ def test_text_hate_with_span(client):
     assert b["explanation"]["spans"][0]["text"] == "stubhate"
 
 
-def test_language_passthrough(client):
-    r = client.post("/v1/moderate/text", json={"text": "salam", "language": "ur-Latn"})
+def test_language_passthrough(client, auth):
+    r = client.post(
+        "/v1/moderate/text", json={"text": "salam", "language": "ur-Latn"}, headers=auth
+    )
     assert r.json()["language_detected"] == "ur-Latn"

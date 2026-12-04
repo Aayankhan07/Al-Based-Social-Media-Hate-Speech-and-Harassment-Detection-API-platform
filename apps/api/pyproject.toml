@@ -42,6 +42,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.flake8-bugbear]
+# DECISION: FastAPI dependency markers are evaluated once by design; B008 is a false positive.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
 [tool.coverage.run]
 source = ["moderation_api"]
 omit = ["moderation_api/db/migrations/*"]
