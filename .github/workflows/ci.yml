@@ -20,6 +20,12 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -e ".[dev]"
       - run: ruff check . && ruff format --check .
+      - name: build tiny ONNX artifact for detector tests
+        run: |
+          python -m venv "$RUNNER_TEMP/mlvenv"
+          "$RUNNER_TEMP/mlvenv/bin/pip" install -q -e ../../ml --extra-index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/mlvenv/bin/python" tests/fixtures/build_tiny_artifact.py "$RUNNER_TEMP/tiny-text"
+          echo "TINY_TEXT_ARTIFACT=$RUNNER_TEMP/tiny-text" >> "$GITHUB_ENV"
       - run: pytest --cov=moderation_api --cov-fail-under=85
       - name: tests on postgres
         env:

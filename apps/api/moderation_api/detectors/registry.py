@@ -26,7 +26,9 @@ class DetectorRegistry:
         elif s.text_detector == "onnx":
             from moderation_api.detectors.text_onnx import OnnxTextDetector
 
-            det = OnnxTextDetector(s.text_model_path, threads=s.onnx_threads)
+            det = OnnxTextDetector(
+                s.text_model_path, threads=s.onnx_threads, model_file=s.text_model_file
+            )
         else:
             raise ValueError(f"unknown TEXT_DETECTOR={s.text_detector!r}")
         det.load()

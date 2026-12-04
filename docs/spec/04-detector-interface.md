@@ -112,6 +112,8 @@ Configuration (env vars, see `11-infra-devops-observability.md`):
 ```
 artifacts/text/
   model.onnx            int8-quantised
+  model.fp32.onnx       fp32 graph kept for the quantisation check and fallback (TEXT_MODEL_FILE)
+  model.onnx.data       fp32 weights stored as ONNX external data; ship it with the directory <!-- added during Phase 1 -->
   tokenizer/            HF tokenizer files
   labels.json           ["hate","offensive","harassment","neutral"]
   targets.json          target group head labels (Phase 1b)

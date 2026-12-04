@@ -16,6 +16,9 @@ dependencies = [
   # DECISION: opentelemetry-api 1.46 moved _logs to logs; FastAPI 0.165 telemetry then calls
   # get_logger with the old signature and every request fails. Pin until FastAPI catches up.
   "opentelemetry-api<1.46",
+  "onnxruntime>=1.18",
+  "tokenizers>=0.19",
+  "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
