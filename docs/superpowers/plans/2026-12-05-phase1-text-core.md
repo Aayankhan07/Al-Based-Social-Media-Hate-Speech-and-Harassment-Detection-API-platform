@@ -2120,7 +2120,7 @@ export function handleSummary(data) {
 
 `infra/k6/samples.txt`: 200 lines mixing en / ur / ur-Latn **synthetic** sentences (written by the team, not user content), 10–60 words.
 
-- [ ] **Step 2:** Makefile: `load:\n\tk6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js`. Run locally against the ONNX model with the key's `rate_limit_per_min` raised to 100000 for the load key. Copy `latest.json` to `infra/k6/results/<date>/text.json` and commit it. Record p50/p95 and RPS in `docs/phase-reports/phase1.md`. <!-- Phase 1 run: script ready; real run pending (see phase report) -->
+- [ ] **Step 2:** Makefile: `load:\n\tk6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js`. Run locally against the ONNX model with the key's `rate_limit_per_min` raised to 100000 for the load key. Copy `latest.json` to `infra/k6/results/<date>/text.json` and commit it. Record p50/p95 and RPS in `docs/phase-reports/phase1.md`. <!-- Phase 1 run: run on the laptop with a latency-only model; target not met, see docs/phase-reports/phase1.md -->
 
 If p95 ≥ 300 ms on the laptop: set `ONNX_THREADS=4`, reduce `max_len` to 128 for texts under 400 chars (dynamic), and run occlusion only for `confidence ≥ 0.6`; re-measure and document each change.
 
