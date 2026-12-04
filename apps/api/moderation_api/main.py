@@ -6,6 +6,7 @@ from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
 from moderation_api.ids import new_id
+from moderation_api.langid import build_langid
 from moderation_api.ratelimit import TokenBucketLimiter
 from moderation_api.routers import feedback, health, moderate, usage
 from moderation_api.settings import Settings, get_settings
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     registry.load_all()
     app.state.registry = registry
     app.state.limiter = TokenBucketLimiter()
+    app.state.langid = build_langid(settings)
     app.include_router(health.router)
     app.include_router(moderate.router)
     app.include_router(feedback.router)

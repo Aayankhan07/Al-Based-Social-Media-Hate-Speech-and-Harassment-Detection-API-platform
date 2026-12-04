@@ -8,7 +8,6 @@ from moderation_api.auth import ApiKeyContext
 from moderation_api.db.session import get_db
 from moderation_api.detectors.base import DetectorInput
 from moderation_api.errors import ApiError
-from moderation_api.langid import detect_language
 from moderation_api.normalize import normalize
 from moderation_api.policy import decide
 from moderation_api.ratelimit import rate_limit
@@ -46,7 +45,7 @@ def moderate_text(
     if body.language not in LANGUAGES:
         raise ApiError(422, "unsupported_language", "language must be one of auto, en, ur, ur-Latn")
 
-    lang = body.language if body.language != "auto" else detect_language(body.text)
+    lang = body.language if body.language != "auto" else request.app.state.langid.detect(body.text)
     normalized = normalize(body.text)
     out = registry.run(
         "text",

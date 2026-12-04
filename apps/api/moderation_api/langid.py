@@ -40,3 +40,24 @@ def detect_language(text: str) -> Lang:
     if hits >= 2:
         return "ur-Latn"
     return "en"
+
+
+class HeuristicLangId:
+    def detect(self, text: str) -> Lang:
+        return detect_language(text)
+
+
+class CharNgramLangId:
+    def __init__(self, path: str) -> None:
+        import joblib
+
+        self._pipe = joblib.load(f"{path}/model.joblib")
+
+    def detect(self, text: str) -> Lang:
+        return str(self._pipe.predict([text])[0])  # type: ignore[return-value]
+
+
+def build_langid(settings) -> HeuristicLangId | CharNgramLangId:
+    if settings.langid_detector == "charngram":
+        return CharNgramLangId(settings.langid_model_path)
+    return HeuristicLangId()
