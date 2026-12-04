@@ -25,7 +25,8 @@ def _kaggle(competition: str, dest: Path) -> None:
             subprocess.run([sys.executable, "-m", "zipfile", "-e", str(z), str(dest)], check=True)
     except (FileNotFoundError, subprocess.CalledProcessError) as e:
         sys.exit(
-            f"Kaggle download failed ({e}). Set KAGGLE_USERNAME/KAGGLE_KEY, accept the "
+            f"Kaggle download failed ({e}). Save a Kaggle API token to ~/.kaggle/access_token "
+            f"(or set KAGGLE_API_TOKEN), accept the "
             f"competition rules at https://www.kaggle.com/c/{competition}, and re-run."
         )
 

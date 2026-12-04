@@ -8,7 +8,8 @@ dependencies = [
   # DECISION: optimum dropped; export uses torch.onnx and onnxruntime.quantization directly,
   # and optimum's transformers pin made pip backtrack through every transformers release.
   "onnxruntime>=1.18", "onnx>=1.16", "onnxscript>=0.1",
-  "kaggle>=1.6", "google-api-python-client>=2.140", "tqdm>=4.66",
+  "kaggle>=1.6", "six",  # kaggle 2.x imports six without declaring it
+  "google-api-python-client>=2.140", "tqdm>=4.66",
   "sqlalchemy>=2.0", "psycopg[binary]>=3.2",
 ]
 [project.optional-dependencies]
