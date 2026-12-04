@@ -12,7 +12,7 @@ The API must allow the console origin (`CORS_ORIGINS`) and know the Supabase JWT
 
 ## Tests
 
-    npm run lint && npx tsc --noEmit
+    npm run lint && npm run typecheck
     npx vitest run                  # unit tests (src/**/*.test.ts)
     E2E_PYTHON=<python with apps/api installed> npx playwright test
 
