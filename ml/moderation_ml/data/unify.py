@@ -156,6 +156,50 @@ def unify_ruold(raw: Path) -> list[Record]:
     )
 
 
+# RUHSOLD (Rizwan et al., EMNLP 2020), fine-grained labels. MIT licence.
+# DECISION: "Abusive/Offensive" maps to offensive, not harassment: the source does not say whether
+# the target is an individual, and the guideline says to choose the less severe label when unsure.
+_RUHSOLD = {
+    "Abusive/Offensive": ("offensive", []),
+    "Normal": ("neutral", []),
+    "Religious Hate": ("hate", ["religion"]),
+    "Sexism": ("hate", ["gender"]),
+    "Profane/Untargeted": ("offensive", []),
+}
+
+
+def unify_ruhsold(raw: Path) -> list[Record]:
+    from datasets import load_from_disk
+
+    ds = load_from_disk(str(raw))
+    out = []
+    # The source's fine-grained "validation" split repeats train and its "test" split has no
+    # labels, so in practice only train rows are used; unlabelled rows are skipped wherever found.
+    for split in ("train", "test"):
+        names = ds[split].features["label"].names
+        for i, ex in enumerate(ds[split]):
+            if ex["label"] is None:
+                continue
+            src = names[ex["label"]]
+            label, targets = _RUHSOLD[src]
+            text = (ex["tweet"] or "").strip()
+            if not text:
+                continue
+            out.append(
+                Record(
+                    id=f"ruhsold:{split}:{i}",
+                    dataset="ruhsold",
+                    text=text,
+                    language="ur-Latn",
+                    label=label,
+                    target_groups=targets,
+                    split="test" if split == "test" else "unsplit",
+                    source_label=src,
+                )
+            )
+    return out
+
+
 def unify_own(raw: Path) -> list[Record]:
     with open(raw / "own.jsonl", encoding="utf-8") as f:
         return [Record.model_validate_json(line) for line in f if line.strip()]
@@ -167,5 +211,6 @@ UNIFIERS: dict[str, Callable[[Path], list[Record]]] = {
     "jigsaw": unify_jigsaw,
     "hocurdu": unify_hocurdu,
     "ruold": unify_ruold,
+    "ruhsold": unify_ruhsold,
     "own": unify_own,
 }

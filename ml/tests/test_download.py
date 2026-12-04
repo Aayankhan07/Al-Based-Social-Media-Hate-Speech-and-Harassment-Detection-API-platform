@@ -2,7 +2,15 @@ from moderation_ml.data.download import SOURCES, download
 
 
 def test_sources_known():
-    assert set(SOURCES) == {"davidson", "hatexplain", "jigsaw", "jigsaw_bias", "hocurdu", "ruold"}
+    assert set(SOURCES) == {
+        "davidson",
+        "hatexplain",
+        "jigsaw",
+        "jigsaw_bias",
+        "hocurdu",
+        "ruold",
+        "ruhsold",
+    }
 
 
 def test_download_skips_existing(tmp_path, monkeypatch):

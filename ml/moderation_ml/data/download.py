@@ -40,10 +40,10 @@ def _kaggle(competition: str, dest: Path) -> None:
         )
 
 
-def _hf(name: str, dest: Path) -> None:
+def _hf(name: str, dest: Path, config: str | None = None) -> None:
     from datasets import load_dataset
 
-    load_dataset(name).save_to_disk(str(dest))
+    load_dataset(name, config).save_to_disk(str(dest))
 
 
 def _manual(note: str):
@@ -62,6 +62,10 @@ SOURCES: dict[str, dict] = {
     "hatexplain": {
         "files": ["dataset_dict.json"],
         "fetch": lambda d: _hf("Hate-speech-CNERG/hatexplain", d),
+    },
+    "ruhsold": {
+        "files": ["dataset_dict.json"],
+        "fetch": lambda d: _hf("community-datasets/roman_urdu_hate_speech", d, "Fine_Grained"),
     },
     "jigsaw": {
         "files": ["train.csv"],
