@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
 from moderation_api.ids import new_id
@@ -22,6 +23,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     register_error_handlers(app)
     app.state.settings = settings
+    engine = make_engine(settings.database_url)
+    app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
     registry = DetectorRegistry(settings)
     registry.load_all()
     app.state.registry = registry
