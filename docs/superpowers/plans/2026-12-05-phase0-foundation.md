@@ -2653,7 +2653,7 @@ If coverage < 85 %, add tests for: `/health` degraded path (`require_detectors="
 - [x] `docker compose up` → `/health` 200 with `text: ok`
 - [x] `/v1/moderate/text` end-to-end with stub; `requests` row written
 - [x] 400/401/413/422/429/503/500 all tested with problem+json shape
-- [ ] `make test` ≥ 85 % coverage; CI green on `main` (api + postgres + docker jobs)
+- [x] `make test` ≥ 85 % coverage; CI green on `main` (api + postgres + docker jobs)
 - [ ] README quickstart verified by someone other than the author in < 15 min
 
 ## Self-review notes
