@@ -62,3 +62,36 @@ def test_ruhsold_skips_unlabelled_rows(tmp_path):
         test=Dataset.from_dict({"tweet": ["b"], "label": [None]}, features=feats),
     ).save_to_disk(str(tmp_path))
     assert [r.text for r in unify_ruhsold(tmp_path)] == ["a"]
+
+
+def test_urdu_abusive_mapping(tmp_path):
+    import pandas as pd
+
+    from moderation_ml.data.unify import unify_urdu_abusive
+
+    (tmp_path).mkdir(exist_ok=True)
+    # The source file is Excel despite its .csv name.
+    pd.DataFrame(
+        {"comment_class": [True, False], "comment_text": [" گالی والا جملہ ", "اچھا دن"]}
+    ).to_excel(tmp_path / "Urdu Abusive Dataset.csv", index=False, engine="openpyxl")
+    recs = unify_urdu_abusive(tmp_path)
+    assert [(r.label, r.language, r.text) for r in recs] == [
+        ("offensive", "ur", "گالی والا جملہ"),
+        ("neutral", "ur", "اچھا دن"),
+    ]
+
+
+def test_hs_urdu_mapping(tmp_path):
+    import pandas as pd
+
+    from moderation_ml.data.unify import unify_hs_urdu
+
+    pd.DataFrame({"Text": ["الف", "ب", "ج", None], "Label": ["h", "o", "n", "n"]}).to_excel(
+        tmp_path / "HS Urdu.xlsx", index=False, engine="openpyxl"
+    )
+    recs = unify_hs_urdu(tmp_path)
+    assert [(r.label, r.language) for r in recs] == [
+        ("hate", "ur"),
+        ("offensive", "ur"),
+        ("neutral", "ur"),
+    ]

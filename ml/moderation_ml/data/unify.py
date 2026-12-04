@@ -200,6 +200,52 @@ def unify_ruhsold(raw: Path) -> list[Record]:
     return out
 
 
+def _excel_records(path: Path, dataset: str, text_col: str, label_col: str, mapping: dict):
+    import pandas as pd
+
+    df = pd.read_excel(path, engine="openpyxl")
+    out = []
+    for i, (text, src) in enumerate(zip(df[text_col], df[label_col], strict=True)):
+        text = "" if pd.isna(text) else str(text).strip()
+        if not text or src not in mapping:
+            continue
+        out.append(
+            Record(
+                id=f"{dataset}:{i}",
+                dataset=dataset,
+                text=text,
+                language="ur",
+                label=mapping[src],
+                source_label=str(src),
+            )
+        )
+    return out
+
+
+def unify_urdu_abusive(raw: Path) -> list[Record]:
+    """Akhter et al., IEEE Access 2020: 2,171 Urdu-script YouTube comments, abusive or not.
+    Free to use with citation (repo pervezbcs/Urdu-Abusive-Dataset). The .csv is Excel."""
+    return _excel_records(
+        raw / "Urdu Abusive Dataset.csv",
+        "urdu_abusive",
+        "comment_text",
+        "comment_class",
+        {True: "offensive", False: "neutral"},
+    )
+
+
+def unify_hs_urdu(raw: Path) -> list[Record]:
+    """HateInsights (PeerJ CS 2024), repo umairarshad786/XAIHate: Urdu-script, h/o/n labels.
+    The repo states no licence; see docs/phase-reports/phase1.md before using it."""
+    return _excel_records(
+        raw / "HS Urdu.xlsx",
+        "hs_urdu",
+        "Text",
+        "Label",
+        {"h": "hate", "o": "offensive", "n": "neutral"},
+    )
+
+
 def unify_own(raw: Path) -> list[Record]:
     with open(raw / "own.jsonl", encoding="utf-8") as f:
         return [Record.model_validate_json(line) for line in f if line.strip()]
@@ -212,5 +258,7 @@ UNIFIERS: dict[str, Callable[[Path], list[Record]]] = {
     "hocurdu": unify_hocurdu,
     "ruold": unify_ruold,
     "ruhsold": unify_ruhsold,
+    "urdu_abusive": unify_urdu_abusive,
+    "hs_urdu": unify_hs_urdu,
     "own": unify_own,
 }

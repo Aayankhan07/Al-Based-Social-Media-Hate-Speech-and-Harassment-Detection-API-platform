@@ -10,6 +10,7 @@ def test_sources_known():
         "hocurdu",
         "ruold",
         "ruhsold",
+        "urdu_abusive",
     }
 
 

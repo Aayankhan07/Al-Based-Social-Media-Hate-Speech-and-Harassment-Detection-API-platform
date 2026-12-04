@@ -40,6 +40,17 @@ def _kaggle(competition: str, dest: Path) -> None:
         )
 
 
+URDU_ABUSIVE_URL = (
+    "https://github.com/pervezbcs/Urdu-Abusive-Dataset/raw/master/Urdu%20Abusive%20Dataset.zip"
+)
+
+
+def _http_zip(url: str, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(url, dest / "download.zip")
+    extract_all(dest)
+
+
 def _hf(name: str, dest: Path, config: str | None = None) -> None:
     from datasets import load_dataset
 
@@ -66,6 +77,10 @@ SOURCES: dict[str, dict] = {
     "ruhsold": {
         "files": ["dataset_dict.json"],
         "fetch": lambda d: _hf("community-datasets/roman_urdu_hate_speech", d, "Fine_Grained"),
+    },
+    "urdu_abusive": {
+        "files": ["Urdu Abusive Dataset.csv"],
+        "fetch": lambda d: _http_zip(URDU_ABUSIVE_URL, d),
     },
     "jigsaw": {
         "files": ["train.csv"],
