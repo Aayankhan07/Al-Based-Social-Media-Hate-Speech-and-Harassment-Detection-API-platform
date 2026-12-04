@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
+from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
 from moderation_api.auth import ApiKeyContext, require_api_key
@@ -22,11 +22,12 @@ def usage(
 ) -> UsageResponse:
     to = to or datetime.now(UTC).date()
     from_ = from_ or (to - timedelta(days=30))
-    day = func.date(RequestRecord.created_at)
+    # Typed as Date so the bounds bind as DATE on Postgres (psycopg 3 does not cast VARCHAR).
+    day = func.date(RequestRecord.created_at, type_=Date)
     rows = (
         db.query(day, RequestRecord.endpoint, RequestRecord.label, func.count())
         .filter(RequestRecord.api_key_id == key.id)
-        .filter(day >= from_.isoformat(), day <= to.isoformat())
+        .filter(day >= from_, day <= to)
         .group_by(day, RequestRecord.endpoint, RequestRecord.label)
         .all()
     )
