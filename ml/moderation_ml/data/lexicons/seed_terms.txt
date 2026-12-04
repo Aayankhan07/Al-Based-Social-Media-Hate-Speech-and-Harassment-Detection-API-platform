@@ -1,0 +1,3 @@
+# Seed terms for over-sampling candidate comments (one per line; en, ur-Latn, ur).
+# The labelling team fills this from moderation_ml/label/guideline.md (target: >= 40 terms)
+# before the collector is run. Lines starting with # are ignored.
