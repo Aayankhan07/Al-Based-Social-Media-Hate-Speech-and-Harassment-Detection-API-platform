@@ -80,7 +80,7 @@ apps/api/
 **Interfaces:**
 - Produces: importable package `moderation_api` with `__version__ = "0.1.0"`; `make test`, `make lint`, `make fmt` from repo root.
 
-- [ ] **Step 1: Initialise git (repo root)**
+- [x] **Step 1: Initialise git (repo root)**
 
 ```bash
 git init -b main
@@ -88,7 +88,7 @@ git add .gitignore AGENTS.md docs proposal Project-Proposal.pdf
 git commit -m "docs: proposal, specs and agent instructions"
 ```
 
-- [ ] **Step 2: Write `apps/api/pyproject.toml`**
+- [x] **Step 2: Write `apps/api/pyproject.toml`**
 
 ```toml
 [project]
@@ -134,7 +134,7 @@ source = ["moderation_api"]
 omit = ["moderation_api/db/migrations/*"]
 ```
 
-- [ ] **Step 3: Write the package and a failing smoke test**
+- [x] **Step 3: Write the package and a failing smoke test**
 
 `apps/api/moderation_api/__init__.py`:
 ```python
@@ -152,7 +152,7 @@ def test_version():
     assert moderation_api.__version__ == "0.1.0"
 ```
 
-- [ ] **Step 4: Install and run**
+- [x] **Step 4: Install and run**
 
 ```bash
 cd apps/api
@@ -162,7 +162,7 @@ pytest
 ```
 Expected: `1 passed`.
 
-- [ ] **Step 5: Write `Makefile` (repo root)**
+- [x] **Step 5: Write `Makefile` (repo root)**
 
 ```makefile
 API=apps/api
@@ -195,7 +195,7 @@ migrate:
 	cd $(API) && alembic upgrade head
 ```
 
-- [ ] **Step 6: Write CI `.github/workflows/ci.yml`**
+- [x] **Step 6: Write CI `.github/workflows/ci.yml`**
 
 ```yaml
 name: ci
@@ -227,7 +227,7 @@ jobs:
         run: pytest -q
 ```
 
-- [ ] **Step 7: Lint and commit**
+- [x] **Step 7: Lint and commit**
 
 ```bash
 cd apps/api && ruff format . && ruff check .
@@ -245,7 +245,7 @@ cd ../.. && git add apps/api Makefile .github && git commit -m "chore: scaffold 
 **Interfaces:**
 - Produces: `Settings` fields exactly as listed in `docs/spec/11-infra-devops-observability.md`; `get_settings() -> Settings`; `create_app(settings: Settings | None = None) -> FastAPI`; `app.state.settings`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_settings.py`:
 ```python
@@ -299,14 +299,14 @@ def test_health_ok(client):
     assert "version" in body
 ```
 
-- [ ] **Step 2: Run, expect ImportError**
+- [x] **Step 2: Run, expect ImportError**
 
 ```bash
 pytest tests/test_settings.py tests/test_health.py
 ```
 Expected: FAIL `ModuleNotFoundError: moderation_api.settings`.
 
-- [ ] **Step 3: Implement settings**
+- [x] **Step 3: Implement settings**
 
 `moderation_api/settings.py`:
 ```python
@@ -372,7 +372,7 @@ CORS_ORIGINS=http://localhost:3000
 INPUT_RETENTION_DAYS=30
 ```
 
-- [ ] **Step 4: Implement app factory and health router**
+- [x] **Step 4: Implement app factory and health router**
 
 `moderation_api/routers/__init__.py`: empty.
 
@@ -414,11 +414,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 app = create_app()
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 `pytest tests/test_settings.py tests/test_health.py` → `test_health_ok` still FAILS (503, no registry). That is expected until Task 3. `test_settings` passes. Temporarily mark: add `@pytest.mark.xfail(reason="registry arrives in Task 3", strict=True)` to `test_health_ok`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 ruff format . && ruff check .
@@ -437,7 +437,7 @@ git add -A && git commit -m "feat(api): settings, app factory, /health"
 **Interfaces:**
 - Produces (exact, used by every later task): `Label`, `LABELS`, `TargetGroup`, `Span`, `Region`, `Explanation`, `DetectorInput`, `ThreadMessage`, `DetectorOutput`, `Detector` (Protocol) per `docs/spec/04-detector-interface.md`; `StubTextDetector()` with `version="text-stub-0.0.1"`; `DetectorRegistry(settings)` with `load_all()`, `get(name)`, `health()`, `validate_output(out)`; `run_with_timeout(detector, inp, timeout_s) -> DetectorOutput` raising `DetectorTimeout`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_detectors.py`:
 ```python
@@ -521,11 +521,11 @@ def test_run_with_timeout():
         run_with_timeout(Slow(), DetectorInput(text="x", normalized_text="x"), timeout_s=0.05)
 ```
 
-- [ ] **Step 2: Run, expect import errors**
+- [x] **Step 2: Run, expect import errors**
 
 `pytest tests/test_detectors.py` → FAIL `ModuleNotFoundError`.
 
-- [ ] **Step 3: Implement `detectors/base.py`**
+- [x] **Step 3: Implement `detectors/base.py`**
 
 ```python
 from typing import Literal, Protocol
@@ -607,7 +607,7 @@ class Detector(Protocol):
     def health(self) -> bool: ...
 ```
 
-- [ ] **Step 4: Implement `detectors/stub.py`**
+- [x] **Step 4: Implement `detectors/stub.py`**
 
 ```python
 import re
@@ -668,7 +668,7 @@ class StubTextDetector:
         return [self.predict(i) for i in inps]
 ```
 
-- [ ] **Step 5: Implement `detectors/registry.py`**
+- [x] **Step 5: Implement `detectors/registry.py`**
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
@@ -757,7 +757,7 @@ def run_with_timeout(
 
 `detectors/__init__.py`: empty.
 
-- [ ] **Step 6: Wire registry into `main.py`**
+- [x] **Step 6: Wire registry into `main.py`**
 
 Replace `create_app` body:
 ```python
@@ -780,7 +780,7 @@ def test_health_reports_detectors(client):
     assert client.get("/health").json()["detectors"]["text"] == "ok"
 ```
 
-- [ ] **Step 7: Run all tests → pass; commit**
+- [x] **Step 7: Run all tests → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -798,7 +798,7 @@ git add -A && git commit -m "feat(api): detector interface, stub detector, regis
 **Interfaces:**
 - Produces: `PolicyDecision(policy_category, severity, recommended_action, needs_review)` (pydantic) and `decide(label, scores, target_groups, normalized_text, *, sample_hit: bool = False) -> PolicyDecision` implementing the tables in `docs/spec/09-review-governance.md`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_policy.py`:
 ```python
@@ -857,9 +857,9 @@ def test_sampled_review():
     assert d.needs_review is True
 ```
 
-- [ ] **Step 2: Run → FAIL (module missing)**
+- [x] **Step 2: Run → FAIL (module missing)**
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `moderation_api/lexicons/threat.txt`:
 ```
@@ -985,7 +985,7 @@ Add to `pyproject.toml` so the lexicon ships in the package:
 moderation_api = ["lexicons/*.txt"]
 ```
 
-- [ ] **Step 4: Run → pass; commit**
+- [x] **Step 4: Run → pass; commit**
 
 ```bash
 pytest tests/test_policy.py && git add -A && git commit -m "feat(api): policy engine (category, severity, action, review)"
@@ -1002,7 +1002,7 @@ pytest tests/test_policy.py && git add -A && git commit -m "feat(api): policy en
 **Interfaces:**
 - Produces: `detect_language(text: str) -> Literal["en","ur","ur-Latn"]`; `normalize(text: str) -> str` (identity in Phase 0; Phase 2 replaces the body and adds `OffsetMap` without changing the signature used here); `new_id(prefix: str) -> str` returning `f"{prefix}_{ULID}"`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_langid.py`:
 ```python
@@ -1032,9 +1032,9 @@ def test_new_id_format():
     assert new_id("req") != rid
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `moderation_api/langid.py`:
 ```python
@@ -1081,7 +1081,7 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{ULID()}"
 ```
 
-- [ ] **Step 4: Run → pass; commit**
+- [x] **Step 4: Run → pass; commit**
 
 ```bash
 pytest && git add -A && git commit -m "feat(api): language heuristic, normaliser seam, ULID ids"
@@ -1100,7 +1100,7 @@ pytest && git add -A && git commit -m "feat(api): language heuristic, normaliser
 - Produces: `Decision`, `ExplanationOut`, `SpanOut` (`schemas/common.py`); `TextModerationRequest(text, language="auto", context=None)`, `TextModerationResponse(request_id, model_version, language_detected, decision, explanation, latency_ms, created_at)`; router `moderate.router` mounted at `/v1`.
 - Consumes: `DetectorRegistry.run`, `policy.decide`, `detect_language`, `normalize`, `new_id`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_moderate_text.py`:
 ```python
@@ -1136,9 +1136,9 @@ def test_language_passthrough(client):
     assert r.json()["language_detected"] == "ur-Latn"
 ```
 
-- [ ] **Step 2: Run → FAIL 404**
+- [x] **Step 2: Run → FAIL 404**
 
-- [ ] **Step 3: Implement schemas**
+- [x] **Step 3: Implement schemas**
 
 `schemas/__init__.py`: empty.
 
@@ -1208,7 +1208,7 @@ class TextModerationResponse(BaseModel):
     created_at: str
 ```
 
-- [ ] **Step 4: Implement the router**
+- [x] **Step 4: Implement the router**
 
 `routers/moderate.py`:
 ```python
@@ -1269,7 +1269,7 @@ def moderate_text(body: TextModerationRequest, request: Request) -> TextModerati
 
 In `main.py` add `from moderation_api.routers import health, moderate` and `app.include_router(moderate.router)`.
 
-- [ ] **Step 5: Run → pass; commit**
+- [x] **Step 5: Run → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -1288,7 +1288,7 @@ git add -A && git commit -m "feat(api): POST /v1/moderate/text with stub detecto
 **Interfaces:**
 - Produces: `class ApiError(Exception)` with `status: int`, `type: str`, `title: str`, `detail: str`, `headers: dict`; `register_error_handlers(app)`; every error response has content type `application/problem+json` and body `{type, title, status, detail, instance, request_id, errors?}`; `request.state.request_id` set by `RequestIdMiddleware` for every request.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_errors.py`:
 ```python
@@ -1341,11 +1341,11 @@ def test_unexpected_500(app, client, monkeypatch):
     assert "kaboom" not in b["detail"]
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
 `pytest tests/test_errors.py` → FAIL (`ModuleNotFoundError: moderation_api.errors`, 200 instead of 413, etc.).
 
-- [ ] **Step 3: Implement `errors.py`**
+- [x] **Step 3: Implement `errors.py`**
 
 ```python
 from fastapi import FastAPI, Request
@@ -1418,7 +1418,7 @@ def register_error_handlers(app: FastAPI) -> None:
         return problem(request, 500, "internal_error", "Unexpected error; quote request_id")
 ```
 
-- [ ] **Step 4: Request-id middleware and wiring**
+- [x] **Step 4: Request-id middleware and wiring**
 
 `main.py` additions:
 ```python
@@ -1446,7 +1446,7 @@ Inside `create_app`, after `app = FastAPI(...)`: `app.add_middleware(RequestIdMi
 ```
 Imports: `from moderation_api.errors import ApiError` and `LANGUAGES` from `moderation_api.schemas.moderate`.
 
-- [ ] **Step 5: Run → pass; commit**
+- [x] **Step 5: Run → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -1465,7 +1465,7 @@ git add -A && git commit -m "feat(api): problem+json errors, request ids, 413/42
 **Interfaces:**
 - Produces: ORM classes `User, ApiKey, RequestRecord, Feedback, ReviewItem, ModelVersion` matching `docs/spec/03-data-model.md` (Phase 0 subset); `make_engine(url)`, `make_session_factory(engine)`, `get_db` FastAPI dependency yielding a `Session`; `app.state.engine`, `app.state.session_factory`.
 
-- [ ] **Step 1: Failing test**
+- [x] **Step 1: Failing test**
 
 `tests/test_db_models.py`:
 ```python
@@ -1489,9 +1489,9 @@ def test_create_key_and_request(db):
     assert k.rate_limit_per_min == 60 and k.store_inputs is True
 ```
 
-- [ ] **Step 2: Run → FAIL** (`fixture 'db' not found`, then import errors).
+- [x] **Step 2: Run → FAIL** (`fixture 'db' not found`, then import errors).
 
-- [ ] **Step 3: Implement models and session**
+- [x] **Step 3: Implement models and session**
 
 `db/__init__.py`: empty.
 
@@ -1651,7 +1651,7 @@ def get_db(request: Request) -> Iterator[Session]:
     app.state.session_factory = make_session_factory(engine)
 ```
 
-- [ ] **Step 4: Test fixtures on SQLite (Postgres in CI via `TEST_DATABASE_URL`)**
+- [x] **Step 4: Test fixtures on SQLite (Postgres in CI via `TEST_DATABASE_URL`)**
 
 Replace `tests/conftest.py`:
 ```python
@@ -1694,7 +1694,7 @@ def client(app):
     return TestClient(app)
 ```
 
-- [ ] **Step 5: Alembic**
+- [ ] **Step 5: Alembic** <!-- Phase 0 run: migration generated on SQLite (no Docker); `alembic upgrade head` on Postgres 16 still to verify -->
 
 ```bash
 cd apps/api
@@ -1757,7 +1757,7 @@ docker exec modb psql -U postgres -d moderation -c "\dt"
 ```
 Expected tables: `users, api_keys, requests, feedback, review_items, model_versions, alembic_version`.
 
-- [ ] **Step 6: Run tests → pass; commit (include the generated migration)**
+- [x] **Step 6: Run tests → pass; commit (include the generated migration)**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -1777,7 +1777,7 @@ git add -A && git commit -m "feat(db): SQLAlchemy models, session, initial Alemb
 - Produces: `generate_key(environment) -> (full_key, prefix, sha256_hex)`; `hash_key(key) -> str`; `ApiKeyContext(id, prefix, rate_limit_per_min, store_inputs)` (frozen dataclass); dependency `require_api_key(request, db) -> ApiKeyContext` raising `ApiError(401, "unauthorized" | "key_revoked")`; CLI `python -m moderation_api.cli create-user --id U --email E [--role R]` and `create-key --user-id U --name N --env test|live` printing the key once.
 - Test fixtures `api_key` (plaintext key) and `auth` (headers dict).
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_auth.py`:
 ```python
@@ -1856,9 +1856,9 @@ def auth(api_key) -> dict:
 
 Update every `client.post("/v1/moderate/text", ...)` in `test_moderate_text.py` and `test_errors.py` to pass `headers=auth` (add `auth` to those test signatures). `test_validation_error` etc. now authenticate first; the 401 cases live only in `test_auth.py`.
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement `auth.py`**
+- [x] **Step 3: Implement `auth.py`**
 
 ```python
 import hashlib
@@ -1911,7 +1911,7 @@ def require_api_key(request: Request, db: Session = Depends(get_db)) -> ApiKeyCo
     return ApiKeyContext(row.id, row.prefix, row.rate_limit_per_min, row.store_inputs)
 ```
 
-- [ ] **Step 4: Implement `cli.py`**
+- [x] **Step 4: Implement `cli.py`**
 
 ```python
 import argparse
@@ -1966,7 +1966,7 @@ if __name__ == "__main__":
     main(sys.argv[1:])
 ```
 
-- [ ] **Step 5: Wire the dependency**
+- [x] **Step 5: Wire the dependency**
 
 `routers/moderate.py` signature becomes:
 ```python
@@ -1977,7 +1977,7 @@ def moderate_text(
 ) -> TextModerationResponse:
 ```
 
-- [ ] **Step 6: Run → pass; commit**
+- [x] **Step 6: Run → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -1996,7 +1996,7 @@ git add -A && git commit -m "feat(api): API key generation, CLI, bearer auth dep
 **Interfaces:**
 - Produces: `TokenBucketLimiter(clock=time.monotonic)` with `check(key_id, per_min) -> (allowed: bool, remaining: int, retry_after_s: int)`; dependency `rate_limit(request, response, key=Depends(require_api_key)) -> ApiKeyContext` raising `ApiError(429, "rate_limited", headers={"Retry-After": ...})`; success responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; `app.state.limiter`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_ratelimit.py`:
 ```python
@@ -2030,9 +2030,9 @@ def test_429_and_headers(client, auth, db):
     assert int(r3.headers["Retry-After"]) >= 1
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement `ratelimit.py`**
+- [x] **Step 3: Implement `ratelimit.py`**
 
 ```python
 import math
@@ -2092,7 +2092,7 @@ def rate_limit(
 `main.py`: `app.state.limiter = TokenBucketLimiter()`.
 `routers/moderate.py`: `key: ApiKeyContext = Depends(rate_limit)`.
 
-- [ ] **Step 4: Run → pass; commit**
+- [x] **Step 4: Run → pass; commit**
 
 ```bash
 pytest && git add -A && git commit -m "feat(api): per-key token bucket rate limiting with headers"
@@ -2110,7 +2110,7 @@ pytest && git add -A && git commit -m "feat(api): per-key token bucket rate limi
 **Interfaces:**
 - Produces: `sample_hit(request_id, rate) -> bool` (deterministic); `review_reason(decision, sampled) -> str | None` returning `severe | low_confidence | sampled | None`; `record_request(db, *, request_id, key, endpoint, language_requested, language_detected, out, decision, input_text, context, latency_ms, reason) -> None`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_logging.py`:
 ```python
@@ -2154,9 +2154,9 @@ def test_sample_hit_deterministic():
 
 Set `review_sample_rate=0.0` in the `settings` fixture so sampling never fires in tests.
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement `services/logging.py`** (`services/__init__.py` empty)
+- [x] **Step 3: Implement `services/logging.py`** (`services/__init__.py` empty)
 
 ```python
 import hashlib
@@ -2228,7 +2228,7 @@ def record_request(
     db.commit()
 ```
 
-- [ ] **Step 4: Final handler in `routers/moderate.py`** (replace the whole function)
+- [x] **Step 4: Final handler in `routers/moderate.py`** (replace the whole function)
 
 ```python
 @router.post("/moderate/text", response_model=TextModerationResponse)
@@ -2290,7 +2290,7 @@ def moderate_text(
     )
 ```
 
-- [ ] **Step 5: Run → pass; commit**
+- [x] **Step 5: Run → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -2309,7 +2309,7 @@ git add -A && git commit -m "feat(api): persist requests, create review items, d
 **Interfaces:**
 - Produces: `FeedbackRequest(request_id, correct_label: Label, correct_target_groups=None, note≤500=None)` → `202 {feedback_id, status: "received"}`, creating `ReviewItem(reason="feedback")` when none exists; `GET /v1/usage?from&to` → `{key_prefix, from, to, days: [{date, requests, by_endpoint, by_label}], total}`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 `tests/test_feedback.py`:
 ```python
@@ -2355,9 +2355,9 @@ def test_usage_requires_key(client):
     assert client.get("/v1/usage").status_code == 401
 ```
 
-- [ ] **Step 2: Run → FAIL**
+- [x] **Step 2: Run → FAIL**
 
-- [ ] **Step 3: Implement schemas**
+- [x] **Step 3: Implement schemas**
 
 `schemas/feedback.py`:
 ```python
@@ -2400,7 +2400,7 @@ class UsageResponse(BaseModel):
     total: int
 ```
 
-- [ ] **Step 4: Implement routers**
+- [x] **Step 4: Implement routers**
 
 `routers/feedback.py`:
 ```python
@@ -2496,7 +2496,7 @@ def usage(
 
 `main.py`: `app.include_router(feedback.router)` and `app.include_router(usage.router)`.
 
-- [ ] **Step 5: Run → pass; commit**
+- [x] **Step 5: Run → pass; commit**
 
 ```bash
 pytest && ruff format . && ruff check .
@@ -2511,7 +2511,7 @@ git add -A && git commit -m "feat(api): feedback endpoint and daily usage"
 - Create: `apps/api/Dockerfile`, `infra/docker-compose.yml`, `README.md`
 - Modify: `.github/workflows/ci.yml`, `moderation_api/main.py`
 
-- [ ] **Step 1: `apps/api/Dockerfile`**
+- [x] **Step 1: `apps/api/Dockerfile`**
 
 ```dockerfile
 FROM python:3.12-slim
@@ -2527,7 +2527,7 @@ HEALTHCHECK --interval=15s --timeout=3s CMD python -c "import urllib.request,sys
 CMD ["sh", "-c", "alembic upgrade head && uvicorn moderation_api.main:app --host 0.0.0.0 --port 8000"]
 ```
 
-- [ ] **Step 2: `infra/docker-compose.yml`**
+- [x] **Step 2: `infra/docker-compose.yml`**
 
 ```yaml
 services:
@@ -2558,7 +2558,7 @@ volumes:
   pgdata:
 ```
 
-- [ ] **Step 3: CORS in `main.py`**
+- [x] **Step 3: CORS in `main.py`**
 
 ```python
 from fastapi.middleware.cors import CORSMiddleware
@@ -2571,7 +2571,7 @@ from fastapi.middleware.cors import CORSMiddleware
     )
 ```
 
-- [ ] **Step 4: Verify locally**
+- [ ] **Step 4: Verify locally** <!-- Phase 0 run: verified with uvicorn + SQLite only; compose run pending Docker -->
 
 ```bash
 docker rm -f modb 2>/dev/null
@@ -2583,7 +2583,7 @@ curl -s -X POST localhost:8000/v1/moderate/text -H "Authorization: Bearer <key>"
 ```
 Expected: health 200 with `"text":"ok"`; moderation JSON with `"label":"hate"`.
 
-- [ ] **Step 5: CI docker job** — append to `.github/workflows/ci.yml`:
+- [x] **Step 5: CI docker job** — append to `.github/workflows/ci.yml`:
 
 ```yaml
   docker:
@@ -2599,7 +2599,7 @@ Expected: health 200 with `"text":"ok"`; moderation JSON with `"label":"hate"`.
         if: failure()
 ```
 
-- [ ] **Step 6: `README.md` (repo root)**
+- [x] **Step 6: `README.md` (repo root)**
 
 ```markdown
 # Moderation API — hate speech and harassment detection (en, ur, ur-Latn)
@@ -2638,7 +2638,7 @@ See `AGENTS.md`. Current phase and exit criteria: `docs/spec/14-roadmap-gates.md
 No datasets or user content are committed. See `docs/spec/13-privacy-security.md`.
 ```
 
-- [ ] **Step 7: Coverage gate and final commit**
+- [x] **Step 7: Coverage gate and final commit**
 
 ```bash
 make lint && make test
