@@ -3,12 +3,13 @@ from time import perf_counter
 
 from fastapi import APIRouter, Depends, Request
 
-from moderation_api.auth import ApiKeyContext, require_api_key
+from moderation_api.auth import ApiKeyContext
 from moderation_api.detectors.base import DetectorInput
 from moderation_api.errors import ApiError
 from moderation_api.langid import detect_language
 from moderation_api.normalize import normalize
 from moderation_api.policy import decide
+from moderation_api.ratelimit import rate_limit
 from moderation_api.schemas.common import Decision, ExplanationOut
 from moderation_api.schemas.moderate import (
     LANGUAGES,
@@ -27,7 +28,7 @@ def _now_iso() -> str:
 def moderate_text(
     body: TextModerationRequest,
     request: Request,
-    key: ApiKeyContext = Depends(require_api_key),
+    key: ApiKeyContext = Depends(rate_limit),
 ) -> TextModerationResponse:
     settings = request.app.state.settings
     registry = request.app.state.registry
