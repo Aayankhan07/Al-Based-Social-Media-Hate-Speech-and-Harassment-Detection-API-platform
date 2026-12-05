@@ -66,13 +66,21 @@ def load_predictor(kind: str, artifact: Path, model_file: str = "model.onnx") ->
     raise ValueError(kind)
 
 
-def _predict_all(pred: Predictor, recs: list[Record]) -> tuple[list[str], list[float]]:
-    preds, lat = [], []
-    for r in recs:
+def predict_batched(pred: Predictor, texts: list[str], batch_size: int = 64) -> list[str]:
+    out: list[str] = []
+    for i in range(0, len(texts), batch_size):
+        out += pred.predict_texts(texts[i : i + batch_size])
+    return out
+
+
+def measure_latency(pred: Predictor, texts: list[str], n: int = 500) -> list[float]:
+    """Single-text latency (the API's case) on the first n texts."""
+    lat = []
+    for t in texts[:n]:
         t0 = time.perf_counter()
-        preds.append(pred.predict_texts([r.text])[0])
+        pred.predict_texts([t])
         lat.append((time.perf_counter() - t0) * 1000)
-    return preds, lat
+    return lat
 
 
 def main(argv=None) -> None:
@@ -82,14 +90,17 @@ def main(argv=None) -> None:
     p.add_argument("--data", type=Path, default=Path("data/processed"))
     p.add_argument("--split", default="test")
     p.add_argument("--out", type=Path)
+    p.add_argument("--batch-size", type=int, default=64)
+    p.add_argument("--latency-sample", type=int, default=500)
     a = p.parse_args(argv)
     recs = [r for f in sorted(a.data.glob("*.jsonl")) for r in read_jsonl(f) if r.split == a.split]
-    preds, lat = _predict_all(load_predictor(a.predictor, a.artifact), recs)
-    m = compute_metrics(recs, preds, lat)
+    texts = [r.text for r in recs]
+    pred = load_predictor(a.predictor, a.artifact)
+    preds = predict_batched(pred, texts, a.batch_size)
+    m = compute_metrics(recs, preds, measure_latency(pred, texts, a.latency_sample))
     if a.predictor == "onnx" and (a.artifact / "model.fp32.onnx").exists():
-        fp32_preds, _ = _predict_all(
-            load_predictor("onnx", a.artifact, model_file="model.fp32.onnx"), recs
-        )
+        fp32 = load_predictor("onnx", a.artifact, model_file="model.fp32.onnx")
+        fp32_preds = predict_batched(fp32, texts, a.batch_size)
         fp32_f1 = compute_metrics(recs, fp32_preds)["overall"]["macro_f1"]
         m["quantized"] = True
         m["fp32_macro_f1"] = fp32_f1

@@ -20,3 +20,23 @@ def test_compute_metrics_shape():
     assert m["per_language"]["en"]["macro_f1"] == 1.0
     assert len(m["confusion"]) == 4 and sum(map(sum, m["confusion"])) == 4
     assert m["latency_cpu_ms"]["p95"] >= m["latency_cpu_ms"]["p50"]
+
+
+class CountingPredictor:
+    def __init__(self):
+        self.calls = []
+
+    def predict_texts(self, texts):
+        self.calls.append(len(texts))
+        return ["neutral" for _ in texts]
+
+
+def test_predict_batched_and_latency_sample():
+    from moderation_ml.eval.evaluate import measure_latency, predict_batched
+
+    p = CountingPredictor()
+    assert predict_batched(p, [f"t{i}" for i in range(10)], batch_size=4) == ["neutral"] * 10
+    assert p.calls == [4, 4, 2]
+    p.calls.clear()
+    lat = measure_latency(p, [f"t{i}" for i in range(10)], n=3)
+    assert len(lat) == 3 and p.calls == [1, 1, 1]
