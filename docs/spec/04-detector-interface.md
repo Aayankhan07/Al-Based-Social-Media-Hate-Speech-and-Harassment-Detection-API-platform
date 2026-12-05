@@ -74,6 +74,7 @@ class Detector(Protocol):
 - `explanation.spans` offsets refer to `DetectorInput.text` (the original), not the normalised text. Detectors that work on normalised text must map offsets back (helper in `normalize.py`: `OffsetMap`).
 - `predict_batch` default implementation may loop over `predict`; ONNX detectors should batch for real.
 - Detectors are stateless between calls; no per-request caching.
+- Optional: `explain(inp, out) -> Explanation`. A detector that defers expensive explanations returns `explanation.method == "pending"` from `predict()`; the API then calls `registry.explain(name, inp, out)` after the response is sent and stores the result. Detectors without `explain()` always return their explanation from `predict()`. <!-- added during Phase 1 -->
 
 ## Registry
 

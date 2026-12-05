@@ -24,10 +24,16 @@ class OnnxTextDetector:
     name = "text"
 
     def __init__(
-        self, path: str, threads: int = 2, model_file: str = "model.onnx", max_len: int = 256
+        self,
+        path: str,
+        threads: int = 2,
+        model_file: str = "model.onnx",
+        max_len: int = 256,
+        defer_explanations: bool = False,
     ) -> None:
         self.path = Path(path)
         self.threads, self.model_file, self.max_len = threads, model_file, max_len
+        self.defer_explanations = defer_explanations
         self.version = ""
         self._sess = None
 
@@ -71,11 +77,10 @@ class OnnxTextDetector:
             )
             if label == "neutral":
                 expl = Explanation(method="none", normalized_text=inp.normalized_text)
+            elif self.defer_explanations:
+                expl = Explanation(method="pending", normalized_text=inp.normalized_text)
             else:
-                spans = occlusion_spans(inp.text or "", label, self.labels, self._run)
-                expl = Explanation(
-                    method="occlusion", spans=spans, normalized_text=inp.normalized_text
-                )
+                expl = self._occlusion(inp, label)
             outs.append(
                 DetectorOutput(
                     label=label,
@@ -87,6 +92,16 @@ class OnnxTextDetector:
                 )
             )
         return outs
+
+    def _occlusion(self, inp: DetectorInput, label: str) -> Explanation:
+        spans = occlusion_spans(inp.text or "", label, self.labels, self._run)
+        return Explanation(method="occlusion", spans=spans, normalized_text=inp.normalized_text)
+
+    def explain(self, inp: DetectorInput, out: DetectorOutput) -> Explanation:
+        """Compute the explanation predict() deferred (occlusion over the original text)."""
+        if out.label == "neutral":
+            return Explanation(method="none", normalized_text=inp.normalized_text)
+        return self._occlusion(inp, out.label)
 
     def predict(self, inp: DetectorInput) -> DetectorOutput:
         return self.predict_batch([inp])[0]

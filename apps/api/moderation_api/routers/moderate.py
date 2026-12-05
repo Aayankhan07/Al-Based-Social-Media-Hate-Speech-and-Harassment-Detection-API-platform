@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from time import perf_counter
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from moderation_api.auth import ApiKeyContext
@@ -17,6 +17,7 @@ from moderation_api.schemas.moderate import (
     TextModerationRequest,
     TextModerationResponse,
 )
+from moderation_api.services.explanations import complete_explanation
 from moderation_api.services.logging import record_request, review_reason, sample_hit
 
 router = APIRouter(prefix="/v1")
@@ -30,6 +31,7 @@ def _now_iso() -> str:
 def moderate_text(
     body: TextModerationRequest,
     request: Request,
+    background: BackgroundTasks,
     key: ApiKeyContext = Depends(rate_limit),
     db: Session = Depends(get_db),
 ) -> TextModerationResponse:
@@ -47,11 +49,8 @@ def moderate_text(
 
     lang = body.language if body.language != "auto" else request.app.state.langid.detect(body.text)
     normalized = normalize(body.text)
-    out = registry.run(
-        "text",
-        DetectorInput(text=body.text, normalized_text=normalized, language=lang),
-        settings.detector_timeout_s,
-    )
+    inp = DetectorInput(text=body.text, normalized_text=normalized, language=lang)
+    out = registry.run("text", inp, settings.detector_timeout_s)
     sampled = sample_hit(request_id, settings.review_sample_rate)
     pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
     decision = Decision(
@@ -76,6 +75,9 @@ def moderate_text(
         latency_ms=latency_ms,
         reason=review_reason(decision, sampled),
     )
+    if out.explanation.method == "pending":
+        # Runs after the response is sent; the raw text stays in memory only.
+        background.add_task(complete_explanation, request.app, request_id, inp, out)
     return TextModerationResponse(
         request_id=request_id,
         model_version=out.model_version,

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     text_detector: str = "stub"
     text_model_path: str = "./artifacts/text"
     text_model_file: str = "model.onnx"
+    # "deferred": flagged texts get explanation.method="pending" and spans arrive via
+    # GET /v1/requests/{id}/explanation; "sync": spans are computed inside the request.
+    text_explanations: str = "deferred"
     image_detector: str = "none"
     image_model_path: str = "./artifacts/image"
     image_detector_url: str = ""

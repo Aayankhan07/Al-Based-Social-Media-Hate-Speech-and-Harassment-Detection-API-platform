@@ -91,6 +91,26 @@ Every moderation response includes:
 
 - `start`/`end` are character offsets into the **original** `text` (end exclusive).
 - `weight` in [0, 1]; spans sorted by weight descending; at most 10 spans.
+- `method`: `occlusion` (spans present), `none` (label is `neutral`, no spans), `pending` (spans are being computed; fetch them from `GET /v1/requests/{request_id}/explanation`), `failed` (computing them failed; the decision is unaffected).
+
+<!-- added during Phase 1: explanations are deferred by default (TEXT_EXPLANATIONS=deferred) because occlusion took ~1.7 s per flagged text on CPU, far over the 300 ms p95 target; the decision is returned immediately and spans follow. -->
+
+## GET /v1/requests/{request_id}/explanation
+
+Returns the explanation for one of the calling key's requests. Poll it after a moderation response whose `explanation.method` is `pending` (every 0.5–1 s; spans are typically ready within a few seconds). Authenticated with the API key; not counted against the rate limit.
+
+Response `200`:
+
+```json
+{
+  "request_id": "req_01J...",
+  "model_version": "text-xlmr-2026.12.05-a3f1",
+  "status": "pending | ready | failed",
+  "explanation": { ...Explanation }
+}
+```
+
+- `404 not_found` if the request does not exist or belongs to another key.
 
 ## POST /v1/moderate/text
 

@@ -1,7 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutTimeout
 
-from moderation_api.detectors.base import LABELS, Detector, DetectorInput, DetectorOutput
+from moderation_api.detectors.base import (
+    LABELS,
+    Detector,
+    DetectorInput,
+    DetectorOutput,
+    Explanation,
+)
 from moderation_api.settings import Settings
 
 _KNOWN = ("text", "image", "thread")
@@ -27,7 +33,10 @@ class DetectorRegistry:
             from moderation_api.detectors.text_onnx import OnnxTextDetector
 
             det = OnnxTextDetector(
-                s.text_model_path, threads=s.onnx_threads, model_file=s.text_model_file
+                s.text_model_path,
+                threads=s.onnx_threads,
+                model_file=s.text_model_file,
+                defer_explanations=s.text_explanations == "deferred",
             )
         else:
             raise ValueError(f"unknown TEXT_DETECTOR={s.text_detector!r}")
@@ -59,6 +68,11 @@ class DetectorRegistry:
             raise ValueError("scores must sum to 1")
         if max(out.scores, key=out.scores.get) != out.label:
             raise ValueError("label must be argmax of scores")
+
+    def explain(self, name: str, inp: DetectorInput, out: DetectorOutput) -> Explanation:
+        """Explanation for a deferred prediction; detectors without explain() already gave it."""
+        explain = getattr(self.get(name), "explain", None)
+        return explain(inp, out) if explain else out.explanation
 
     def run(self, name: str, inp: DetectorInput, timeout_s: float) -> DetectorOutput:
         out = run_with_timeout(self.get(name), inp, timeout_s, pool=self._pool)

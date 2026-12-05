@@ -8,7 +8,7 @@ from moderation_api.errors import register_error_handlers
 from moderation_api.ids import new_id
 from moderation_api.langid import build_langid
 from moderation_api.ratelimit import TokenBucketLimiter
-from moderation_api.routers import feedback, health, keys, moderate, usage
+from moderation_api.routers import feedback, health, keys, moderate, requests, usage
 from moderation_api.settings import Settings, get_settings
 
 
@@ -45,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feedback.router)
     app.include_router(usage.router)
     app.include_router(keys.router)
+    app.include_router(requests.router)
     return app
 
 

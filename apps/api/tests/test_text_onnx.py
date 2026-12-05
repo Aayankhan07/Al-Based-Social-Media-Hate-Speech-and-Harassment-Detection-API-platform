@@ -56,3 +56,43 @@ def test_missing_artifact_raises(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         OnnxTextDetector(str(tmp_path)).load()
+
+
+def test_deferred_predict_never_runs_occlusion():
+    d = _detector(defer_explanations=True)
+    texts = [f"sample text number {i} with several words" for i in range(8)]
+    for o in d.predict_batch([DetectorInput(text=t, normalized_text=t) for t in texts]):
+        assert o.explanation.method in ("none", "pending")
+        assert o.explanation.spans == []
+        assert (o.explanation.method == "none") == (o.label == "neutral")
+
+
+def test_explain_computes_occlusion_for_a_flagged_output():
+    from moderation_api.detectors.base import DetectorOutput, Explanation
+
+    d = _detector(defer_explanations=True)
+    text = "some words here"
+    out = DetectorOutput(
+        label="hate",
+        scores={"hate": 0.7, "offensive": 0.1, "harassment": 0.1, "neutral": 0.1},
+        explanation=Explanation(method="pending"),
+        model_version=d.version,
+    )
+    expl = d.explain(DetectorInput(text=text, normalized_text=text), out)
+    assert expl.method == "occlusion"
+    for s in expl.spans:
+        assert text[s.start : s.end] == s.text
+
+
+def test_registry_reads_text_explanations_setting():
+    from moderation_api.detectors.registry import DetectorRegistry
+    from moderation_api.settings import Settings
+
+    for mode, deferred in (("deferred", True), ("sync", False)):
+        reg = DetectorRegistry(
+            Settings(
+                _env_file=None, text_detector="onnx", text_model_path=ART, text_explanations=mode
+            )
+        )
+        reg.load_all()
+        assert reg.get("text").defer_explanations is deferred

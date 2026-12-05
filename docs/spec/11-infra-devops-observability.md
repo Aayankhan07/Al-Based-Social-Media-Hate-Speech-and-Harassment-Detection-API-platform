@@ -29,6 +29,8 @@
 | `REQUIRE_DETECTORS` | `text` | comma list; `/health` 503 if any missing |
 | `DETECTOR_TIMEOUT_S` / `IMAGE_DETECTOR_TIMEOUT_S` | `5` / `15` | |
 | `ONNX_THREADS` | `2` | |
+| `TEXT_MODEL_FILE` | `model.onnx` | `model.fp32.onnx` if int8 regressed |
+| `TEXT_EXPLANATIONS` | `deferred` | `deferred` (spans via `GET /v1/requests/{id}/explanation`) or `sync` <!-- added during Phase 1 --> |
 | `RATE_LIMIT_DEFAULT_PER_MIN` | `60` | |
 | `RATE_LIMIT_BACKEND` | `memory` | `memory` or `postgres` (Phase 6) |
 | `MAX_TEXT_CHARS` / `MAX_IMAGE_BYTES` / `MAX_THREAD_MESSAGES` | `10000` / `5242880` / `200` | |
