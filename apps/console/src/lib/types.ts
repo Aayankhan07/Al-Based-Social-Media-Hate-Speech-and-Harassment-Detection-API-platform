@@ -11,6 +11,12 @@ export type KeyCreated = { id: string; name: string; prefix: string; key: string
 
 export type Span = { start: number; end: number; text: string; weight: number };
 
+export type Explanation = {
+  method: "occlusion" | "none" | "pending" | "failed" | string;
+  spans: Span[];
+  normalized_text: string | null;
+};
+
 export type Decision = {
   label: "hate" | "offensive" | "harassment" | "neutral";
   scores: Record<string, number>;
@@ -27,7 +33,7 @@ export type TextModerationResponse = {
   model_version: string;
   language_detected: string;
   decision: Decision;
-  explanation: { method: string; spans: Span[]; normalized_text: string | null };
+  explanation: Explanation;
   latency_ms: number;
   created_at: string;
 };

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { API_BASE, ApiProblem, apiFetch } from "@/lib/api";
+import { waitForExplanation } from "@/lib/explanation";
 import type { TextModerationResponse } from "@/lib/types";
 
 const LANGS = [
@@ -37,6 +38,16 @@ export default function PlaygroundPage() {
         apiKey,
       );
       setResult({ text, res });
+      setBusy(false);
+      if (res.explanation.method === "pending") {
+        // Highlights are computed after the decision; fetch them when ready.
+        const done = await waitForExplanation(res.request_id, apiKey);
+        setResult((cur) =>
+          cur?.res.request_id === res.request_id
+            ? { ...cur, res: { ...cur.res, explanation: done.explanation } }
+            : cur,
+        );
+      }
     } catch (err) {
       toast.error(err instanceof ApiProblem ? `${err.problem.title}: ${err.problem.detail}` : String(err));
     } finally {
@@ -98,6 +109,14 @@ export default function PlaygroundPage() {
           <>
             <DecisionCard decision={result.res.decision} />
             <HighlightedText text={result.text} spans={result.res.explanation.spans} />
+            {result.res.explanation.method === "pending" && (
+              <p className="text-xs text-muted-foreground" data-testid="explanation-pending">
+                Finding the words behind this decision…
+              </p>
+            )}
+            {result.res.explanation.method === "failed" && (
+              <p className="text-xs text-muted-foreground">Word highlights are unavailable for this request.</p>
+            )}
             <p className="text-xs text-muted-foreground">
               {result.res.model_version} · {result.res.language_detected} · {result.res.latency_ms} ms ·{" "}
               <span className="font-mono">{result.res.request_id}</span>
