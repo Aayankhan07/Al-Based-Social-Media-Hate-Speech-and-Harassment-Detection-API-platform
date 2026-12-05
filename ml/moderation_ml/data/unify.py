@@ -236,7 +236,7 @@ def unify_urdu_abusive(raw: Path) -> list[Record]:
 
 def unify_hs_urdu(raw: Path) -> list[Record]:
     """HateInsights (PeerJ CS 2024), repo umairarshad786/XAIHate: Urdu-script, h/o/n labels.
-    The repo states no licence; see docs/phase-reports/phase1.md before using it."""
+    The repo states no licence; used for research with citation (decision 2026-12-05)."""
     return _excel_records(
         raw / "HS Urdu.xlsx",
         "hs_urdu",

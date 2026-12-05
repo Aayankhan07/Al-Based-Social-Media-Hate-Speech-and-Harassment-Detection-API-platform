@@ -11,6 +11,7 @@ def test_sources_known():
         "ruold",
         "ruhsold",
         "urdu_abusive",
+        "hs_urdu",
     }
 
 

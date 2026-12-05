@@ -45,6 +45,9 @@ URDU_ABUSIVE_URL = (
 )
 
 
+HS_URDU_URL = "https://github.com/umairarshad786/XAIHate/raw/main/HS%20Urdu.xlsx"
+
+
 def _http_zip(url: str, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     urllib.request.urlretrieve(url, dest / "download.zip")
@@ -81,6 +84,12 @@ SOURCES: dict[str, dict] = {
     "urdu_abusive": {
         "files": ["Urdu Abusive Dataset.csv"],
         "fetch": lambda d: _http_zip(URDU_ABUSIVE_URL, d),
+    },
+    # HateInsights (PeerJ CS 2024). No licence in the repo; used for research with citation
+    # (project decision 2026-12-05, see docs/phase-reports/phase1.md).
+    "hs_urdu": {
+        "files": ["HS Urdu.xlsx"],
+        "fetch": lambda d: _http(HS_URDU_URL, d / "HS Urdu.xlsx"),
     },
     "jigsaw": {
         "files": ["train.csv"],
