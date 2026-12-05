@@ -1,4 +1,7 @@
-"""Generate ml/notebooks/train_colab.ipynb and train_colab.md from one cell list."""
+"""Generate ml/notebooks/train_colab.ipynb and train_colab.md from one cell list.
+
+Run from the repo root, then format: `python ml/notebooks/make_notebook.py && ruff format ml`.
+"""
 
 from pathlib import Path
 
@@ -8,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 NB = ROOT / "ml" / "notebooks"
 
 CELLS: list[tuple[str, str]] = [
-    ("md", """# Train the XLM-R text detector on Colab (free T4 GPU)
+    (
+        "md",
+        """# Train the XLM-R text detector on Colab (free T4 GPU)
 
 Trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script), exports int8 ONNX, evaluates per language, trains the language identifier, and uploads the artifacts to a private Hugging Face model repo that the API downloads at start.
 
@@ -20,8 +25,11 @@ Trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script
    - `GITHUB_TOKEN`: a GitHub fine-grained token with read access to **Contents** of this repository (it is private).
 3. The prepared data must already be in the private dataset repo `HF_USER/moderation-data` (uploaded from the laptop, see `ml/notebooks/train_colab.md`).
 
-Training writes to your Google Drive, so a disconnect does not lose finished epochs. Expect roughly 1–2 hours in total; the free tier may disconnect after a few hours."""),
-    ("code", """import os
+Training writes to your Google Drive, so a disconnect does not lose finished epochs. Expect roughly 1–2 hours in total; the free tier may disconnect after a few hours.""",
+    ),
+    (
+        "code",
+        """import os
 from google.colab import drive, userdata
 
 HF_USER = "Aynkhn"                       # your Hugging Face username
@@ -34,14 +42,20 @@ GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
 drive.mount("/content/drive")
 OUT = "/content/drive/MyDrive/moderation"
 os.makedirs(OUT, exist_ok=True)
-!nvidia-smi --query-gpu=name,memory.total --format=csv"""),
+!nvidia-smi --query-gpu=name,memory.total --format=csv""",
+    ),
     ("md", "## 1. Code"),
-    ("code", """!git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo
+    (
+        "code",
+        """!git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo
 %cd /content/repo
 !git log --oneline -1
-!pip install -q -e ml"""),
+!pip install -q -e ml""",
+    ),
     ("md", "## 2. Data (checked against the committed manifests)"),
-    ("code", """import tempfile
+    (
+        "code",
+        """import tempfile
 from pathlib import Path
 
 from huggingface_hub import snapshot_download
@@ -54,17 +68,29 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
     recs = read_jsonl(f)
     expected = Path(f"ml/data/manifests/{f.stem}.sha256").read_text().split()[0]
     got = write_manifest(Path(tempfile.mkdtemp()) / "m", recs)
-    print(f"{f.stem:<14} {len(recs):>7} records  {'ok' if got == expected else 'MANIFEST MISMATCH'}")"""),
-    ("md", """## 3. Fine-tune XLM-R
+    print(f"{f.stem:<14} {len(recs):>7} records  {'ok' if got == expected else 'MANIFEST MISMATCH'}")""",
+    ),
+    (
+        "md",
+        """## 3. Fine-tune XLM-R
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). Dev macro-F1 is printed after each epoch; the best epoch is kept."""),
-    ("code", "!python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
-     " --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"),
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Dev macro-F1 is printed after each epoch; the best epoch is kept.""",
+    ),
+    (
+        "code",
+        "!python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
+        " --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128",
+    ),
     ("md", "## 4. Export to int8 ONNX and evaluate on the held-out test split"),
-    ("code", """!python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending
+    (
+        "code",
+        """!python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending
 !python -m moderation_ml.export.quantize artifacts/text
-!python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed"""),
-    ("code", """import json
+!python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed""",
+    ),
+    (
+        "code",
+        """import json
 
 from moderation_ml.export.register import make_version
 
@@ -83,11 +109,17 @@ for lang, block in m["per_language"].items():
 for ds, block in m["per_dataset"].items():
     print(f"  {ds:<14} macro-F1 {block['macro_f1']:.3f}")
 print("int8 vs fp32:", round(m["overall"]["macro_f1"], 4), "vs", round(m.get("fp32_macro_f1", float("nan")), 4),
-      "(regressed: serve TEXT_MODEL_FILE=model.fp32.onnx)" if m.get("quantization_regressed") else "")"""),
+      "(regressed: serve TEXT_MODEL_FILE=model.fp32.onnx)" if m.get("quantization_regressed") else "")""",
+    ),
     ("md", "## 5. Language identifier (char n-grams, CPU, a few minutes)"),
-    ("code", "!python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid"),
+    (
+        "code",
+        "!python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid",
+    ),
     ("md", "## 6. Upload artifacts to the private model repo and keep a copy on Drive"),
-    ("code", """import shutil
+    (
+        "code",
+        """import shutil
 
 from huggingface_hub import HfApi
 
@@ -96,10 +128,14 @@ api.create_repo(ARTIFACT_REPO, private=True, exist_ok=True)
 api.upload_folder(folder_path="artifacts", repo_id=ARTIFACT_REPO,
                   allow_patterns=["text/**", "langid/**"], commit_message=f"text model {version}")
 shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
-print("uploaded", version, "to", ARTIFACT_REPO, "and copied to Drive")"""),
-    ("md", """## 7. Report back
+print("uploaded", version, "to", ARTIFACT_REPO, "and copied to Drive")""",
+    ),
+    (
+        "md",
+        """## 7. Report back
 
-Paste the printed per-language macro-F1 lines and the version into `docs/phase-reports/phase1.md` (or send them to whoever maintains it). The API picks the model up from `ARTIFACT_REPO` on its next start (`TEXT_DETECTOR=onnx`, `HF_MODEL_REPO`, see `docs/deploy.md`)."""),
+Paste the printed per-language macro-F1 lines and the version into `docs/phase-reports/phase1.md` (or send them to whoever maintains it). The API picks the model up from `ARTIFACT_REPO` on its next start (`TEXT_DETECTOR=onnx`, `HF_MODEL_REPO`, see `docs/deploy.md`).""",
+    ),
 ]
 
 LAPTOP_UPLOAD = """## One-time: upload the prepared data from the laptop
@@ -127,15 +163,23 @@ def build() -> None:
         "colab": {"provenance": [], "gpuType": "T4"},
         "kernelspec": {"name": "python3", "display_name": "Python 3"},
     }
+    # Fixed cell ids keep regeneration reproducible (nbformat would pick random ones).
     nb.cells = [
-        nbformat.v4.new_markdown_cell(src) if kind == "md" else nbformat.v4.new_code_cell(src)
-        for kind, src in CELLS
+        nbformat.v4.new_markdown_cell(src, id=f"cell-{i}")
+        if kind == "md"
+        else nbformat.v4.new_code_cell(src, id=f"cell-{i}")
+        for i, (kind, src) in enumerate(CELLS)
     ]
     nbformat.write(nb, NB / "train_colab.ipynb")
 
-    md = ["# Train XLM-R on Colab or Kaggle (T4 GPU)", "",
-          "Open `ml/notebooks/train_colab.ipynb` in Colab (File → Upload notebook, or from GitHub),",
-          "or copy the cells below. The notebook is generated from the same cells.", "", LAPTOP_UPLOAD]
+    md = [
+        "# Train XLM-R on Colab or Kaggle (T4 GPU)",
+        "",
+        "Open `ml/notebooks/train_colab.ipynb` in Colab (File → Upload notebook, or from GitHub),",
+        "or copy the cells below. The notebook is generated from the same cells.",
+        "",
+        LAPTOP_UPLOAD,
+    ]
     for kind, src in CELLS[1:]:
         md += [src, ""] if kind == "md" else ["```python", src, "```", ""]
     (NB / "train_colab.md").write_text("\n".join(md), encoding="utf-8")
