@@ -1,0 +1,146 @@
+"""Generate ml/notebooks/train_colab.ipynb and train_colab.md from one cell list."""
+
+from pathlib import Path
+
+import nbformat
+
+ROOT = Path(__file__).resolve().parents[2]
+NB = ROOT / "ml" / "notebooks"
+
+CELLS: list[tuple[str, str]] = [
+    ("md", """# Train the XLM-R text detector on Colab (free T4 GPU)
+
+Trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script), exports int8 ONNX, evaluates per language, trains the language identifier, and uploads the artifacts to a private Hugging Face model repo that the API downloads at start.
+
+**Before you start (once):**
+
+1. Runtime → Change runtime type → **T4 GPU**.
+2. In the left sidebar open **Secrets** (key icon) and add, with notebook access on:
+   - `HF_TOKEN`: a Hugging Face token with **write** access.
+   - `GITHUB_TOKEN`: a GitHub fine-grained token with read access to **Contents** of this repository (it is private).
+3. The prepared data must already be in the private dataset repo `HF_USER/moderation-data` (uploaded from the laptop, see `ml/notebooks/train_colab.md`).
+
+Training writes to your Google Drive, so a disconnect does not lose finished epochs. Expect roughly 1–2 hours in total; the free tier may disconnect after a few hours."""),
+    ("code", """import os
+from google.colab import drive, userdata
+
+HF_USER = "Aynkhn"                       # your Hugging Face username
+DATA_REPO = f"{HF_USER}/moderation-data"  # private dataset repo with data/processed/*.jsonl
+ARTIFACT_REPO = f"{HF_USER}/moderation-artifacts"  # private model repo the API reads
+GITHUB_REPO = "Aayankhan07/Al-Based-Social-Media-Hate-Speech-and-Harassment-Detection-API-platform"
+
+os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
+drive.mount("/content/drive")
+OUT = "/content/drive/MyDrive/moderation"
+os.makedirs(OUT, exist_ok=True)
+!nvidia-smi --query-gpu=name,memory.total --format=csv"""),
+    ("md", "## 1. Code"),
+    ("code", """!git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo
+%cd /content/repo
+!git log --oneline -1
+!pip install -q -e ml"""),
+    ("md", "## 2. Data (checked against the committed manifests)"),
+    ("code", """import tempfile
+from pathlib import Path
+
+from huggingface_hub import snapshot_download
+
+from moderation_ml.data.split import write_manifest
+from moderation_ml.schema import read_jsonl
+
+snapshot_download(DATA_REPO, repo_type="dataset", local_dir="data/processed", allow_patterns=["*.jsonl"])
+for f in sorted(Path("data/processed").glob("*.jsonl")):
+    recs = read_jsonl(f)
+    expected = Path(f"ml/data/manifests/{f.stem}.sha256").read_text().split()[0]
+    got = write_manifest(Path(tempfile.mkdtemp()) / "m", recs)
+    print(f"{f.stem:<14} {len(recs):>7} records  {'ok' if got == expected else 'MANIFEST MISMATCH'}")"""),
+    ("md", """## 3. Fine-tune XLM-R
+
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Dev macro-F1 is printed after each epoch; the best epoch is kept."""),
+    ("code", "!python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
+     " --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"),
+    ("md", "## 4. Export to int8 ONNX and evaluate on the held-out test split"),
+    ("code", """!python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending
+!python -m moderation_ml.export.quantize artifacts/text
+!python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed"""),
+    ("code", """import json
+
+from moderation_ml.export.register import make_version
+
+metrics_path = Path("artifacts/text/metrics.json")
+version = make_version("xlm-roberta-base", metrics_path, Path("ml/data/manifests"))
+Path("artifacts/text/version.txt").write_text(version)
+m = json.loads(metrics_path.read_text())
+m["version"] = version
+metrics_path.write_text(json.dumps(m, indent=2))
+
+TARGETS = {"en": 0.75, "ur": 0.70, "ur-Latn": 0.65}
+print("version", version)
+for lang, block in m["per_language"].items():
+    t = TARGETS.get(lang)
+    print(f"{lang:<8} macro-F1 {block['macro_f1']:.3f}  n={block['n']:<6} target {t}  {'MET' if t and block['macro_f1'] >= t else ''}")
+for ds, block in m["per_dataset"].items():
+    print(f"  {ds:<14} macro-F1 {block['macro_f1']:.3f}")
+print("int8 vs fp32:", round(m["overall"]["macro_f1"], 4), "vs", round(m.get("fp32_macro_f1", float("nan")), 4),
+      "(regressed: serve TEXT_MODEL_FILE=model.fp32.onnx)" if m.get("quantization_regressed") else "")"""),
+    ("md", "## 5. Language identifier (char n-grams, CPU, a few minutes)"),
+    ("code", "!python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid"),
+    ("md", "## 6. Upload artifacts to the private model repo and keep a copy on Drive"),
+    ("code", """import shutil
+
+from huggingface_hub import HfApi
+
+api = HfApi()
+api.create_repo(ARTIFACT_REPO, private=True, exist_ok=True)
+api.upload_folder(folder_path="artifacts", repo_id=ARTIFACT_REPO,
+                  allow_patterns=["text/**", "langid/**"], commit_message=f"text model {version}")
+shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
+print("uploaded", version, "to", ARTIFACT_REPO, "and copied to Drive")"""),
+    ("md", """## 7. Report back
+
+Paste the printed per-language macro-F1 lines and the version into `docs/phase-reports/phase1.md` (or send them to whoever maintains it). The API picks the model up from `ARTIFACT_REPO` on its next start (`TEXT_DETECTOR=onnx`, `HF_MODEL_REPO`, see `docs/deploy.md`)."""),
+]
+
+LAPTOP_UPLOAD = """## One-time: upload the prepared data from the laptop
+
+Run from the repository root after `python -m moderation_ml.data.split ...` has produced `data/processed/*.jsonl`
+(the data stays private; never commit it):
+
+```python
+from huggingface_hub import HfApi
+
+api = HfApi()  # uses your `hf auth login` token
+api.create_repo("Aynkhn/moderation-data", repo_type="dataset", private=True, exist_ok=True)
+api.upload_folder(folder_path="data/processed", repo_id="Aynkhn/moderation-data",
+                  repo_type="dataset", allow_patterns=["*.jsonl"])
+```
+
+Re-run it whenever the data changes; the notebook checks every file against `ml/data/manifests/`.
+"""
+
+
+def build() -> None:
+    nb = nbformat.v4.new_notebook()
+    nb.metadata = {
+        "accelerator": "GPU",
+        "colab": {"provenance": [], "gpuType": "T4"},
+        "kernelspec": {"name": "python3", "display_name": "Python 3"},
+    }
+    nb.cells = [
+        nbformat.v4.new_markdown_cell(src) if kind == "md" else nbformat.v4.new_code_cell(src)
+        for kind, src in CELLS
+    ]
+    nbformat.write(nb, NB / "train_colab.ipynb")
+
+    md = ["# Train XLM-R on Colab or Kaggle (T4 GPU)", "",
+          "Open `ml/notebooks/train_colab.ipynb` in Colab (File → Upload notebook, or from GitHub),",
+          "or copy the cells below. The notebook is generated from the same cells.", "", LAPTOP_UPLOAD]
+    for kind, src in CELLS[1:]:
+        md += [src, ""] if kind == "md" else ["```python", src, "```", ""]
+    (NB / "train_colab.md").write_text("\n".join(md), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    build()
+    print("wrote", NB / "train_colab.ipynb", "and", NB / "train_colab.md")
