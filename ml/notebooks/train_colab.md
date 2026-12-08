@@ -36,6 +36,7 @@ os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
 drive.mount("/content/drive")
 OUT = "/content/drive/MyDrive/moderation"
+REPO_DIR = "/content/repo"
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -58,8 +59,9 @@ import shutil
 
 if shutil.which("nvidia-smi") is None:
     raise RuntimeError(
-        "No GPU in this runtime. Runtime > Change runtime type > T4 GPU > Save, then Run all again. "
-        "If T4 is unavailable, the free GPU quota is used up for now; try again later."
+        "No GPU in this runtime. Colab: Runtime > Change runtime type > T4 GPU. "
+        "Kaggle: Session options > Accelerator > GPU T4 x2. Then run again. "
+        "If the GPU option is greyed out, the free GPU quota is used up for now."
     )
 run("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ```
@@ -67,13 +69,13 @@ run("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ## 1. Code
 
 ```python
-if not os.path.isdir("/content/repo"):
+if not os.path.isdir(REPO_DIR):
     run(
-        f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo"
+        f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}"
     )
 else:
-    run("git -C /content/repo pull -q")
-os.chdir("/content/repo")
+    run(f"git -C {REPO_DIR} pull -q")
+os.chdir(REPO_DIR)
 run("git log --oneline -1")
 run("pip install -q -e ml")
 
@@ -81,7 +83,7 @@ run("pip install -q -e ml")
 import importlib
 import sys
 
-sys.path.insert(0, "/content/repo/ml")
+sys.path.insert(0, f"{REPO_DIR}/ml")
 importlib.invalidate_caches()
 import moderation_ml  # noqa: E402,F401  (fails here, not later, if the install broke)
 ```
@@ -111,7 +113,7 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
 
 ## 3. Fine-tune XLM-R
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept on Drive.
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept in `OUT`.
 
 ```python
 run(
@@ -168,7 +170,7 @@ print(
 run("python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid")
 ```
 
-## 6. Upload artifacts to the private model repo and keep a copy on Drive
+## 6. Upload artifacts to the private model repo and keep a copy in `OUT`
 
 ```python
 import shutil
@@ -184,7 +186,7 @@ api.upload_folder(
     commit_message=f"text model {version}",
 )
 shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
-print("uploaded", version, "to", ARTIFACT_REPO, "and copied to Drive")
+print("uploaded", version, "to", ARTIFACT_REPO, "and copied to", OUT)
 ```
 
 ## 7. Report back

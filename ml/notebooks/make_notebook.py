@@ -1,4 +1,4 @@
-"""Generate ml/notebooks/train_colab.ipynb and train_colab.md from one cell list.
+"""Generate the Colab and Kaggle training notebooks (and train_colab.md) from one cell list.
 
 Run from the repo root, then format: `python ml/notebooks/make_notebook.py && ruff format ml`.
 """
@@ -41,6 +41,7 @@ os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
 drive.mount("/content/drive")
 OUT = "/content/drive/MyDrive/moderation"
+REPO_DIR = "/content/repo"
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -61,19 +62,20 @@ import shutil
 
 if shutil.which("nvidia-smi") is None:
     raise RuntimeError(
-        "No GPU in this runtime. Runtime > Change runtime type > T4 GPU > Save, then Run all again. "
-        "If T4 is unavailable, the free GPU quota is used up for now; try again later."
+        "No GPU in this runtime. Colab: Runtime > Change runtime type > T4 GPU. "
+        "Kaggle: Session options > Accelerator > GPU T4 x2. Then run again. "
+        "If the GPU option is greyed out, the free GPU quota is used up for now."
     )
 run("nvidia-smi --query-gpu=name,memory.total --format=csv")""",
     ),
     ("md", "## 1. Code"),
     (
         "code",
-        """if not os.path.isdir("/content/repo"):
-    run(f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo")
+        """if not os.path.isdir(REPO_DIR):
+    run(f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}")
 else:
-    run("git -C /content/repo pull -q")
-os.chdir("/content/repo")
+    run(f"git -C {REPO_DIR} pull -q")
+os.chdir(REPO_DIR)
 run("git log --oneline -1")
 run("pip install -q -e ml")
 
@@ -81,7 +83,7 @@ run("pip install -q -e ml")
 import importlib
 import sys
 
-sys.path.insert(0, "/content/repo/ml")
+sys.path.insert(0, f"{REPO_DIR}/ml")
 importlib.invalidate_caches()
 import moderation_ml  # noqa: E402,F401  (fails here, not later, if the install broke)""",
     ),
@@ -107,7 +109,7 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
         "md",
         """## 3. Fine-tune XLM-R
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept on Drive.""",
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept in `OUT`.""",
     ),
     (
         "code",
@@ -151,7 +153,7 @@ print("int8 vs fp32:", round(m["overall"]["macro_f1"], 4), "vs", round(m.get("fp
         "code",
         'run("python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid")',
     ),
-    ("md", "## 6. Upload artifacts to the private model repo and keep a copy on Drive"),
+    ("md", "## 6. Upload artifacts to the private model repo and keep a copy in `OUT`"),
     (
         "code",
         """import shutil
@@ -163,7 +165,7 @@ api.create_repo(ARTIFACT_REPO, private=True, exist_ok=True)
 api.upload_folder(folder_path="artifacts", repo_id=ARTIFACT_REPO,
                   allow_patterns=["text/**", "langid/**"], commit_message=f"text model {version}")
 shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
-print("uploaded", version, "to", ARTIFACT_REPO, "and copied to Drive")""",
+print("uploaded", version, "to", ARTIFACT_REPO, "and copied to", OUT)""",
     ),
     (
         "md",
@@ -191,6 +193,39 @@ Re-run it whenever the data changes; the notebook checks every file against `ml/
 """
 
 
+KAGGLE_INTRO = """# Train the XLM-R text detector on Kaggle (free GPU, 30 h/week)
+
+Same steps as the Colab notebook: trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script), exports int8 ONNX, evaluates per language, trains the language identifier, and uploads the artifacts to the private Hugging Face model repo the API downloads at start.
+
+**Before you start (once):**
+
+1. Right panel → **Session options** → Accelerator: **GPU T4 x2** (or GPU P100).
+2. Right panel → **Internet: On**. Kaggle requires a verified phone number for this.
+3. Top menu **Add-ons → Secrets** → add, and tick both for this notebook:
+   - `HF_TOKEN`: a Hugging Face token with **write** access.
+   - `GITHUB_TOKEN`: a GitHub fine-grained token with read access to **Contents** of this repository (it is private).
+4. The prepared data must already be in the private dataset repo `HF_USER/moderation-data`.
+
+Output is written to `/kaggle/working`. Run it with **Save Version → Save & Run All (Commit)** so it keeps running after you close the tab (up to 12 hours); the files then appear under the version's **Output**. Expect roughly 1–2 hours."""
+
+KAGGLE_SETUP = """import os
+
+from kaggle_secrets import UserSecretsClient
+
+HF_USER = "Aynkhn"                       # your Hugging Face username
+DATA_REPO = f"{HF_USER}/moderation-data"  # private dataset repo with data/processed/*.jsonl
+ARTIFACT_REPO = f"{HF_USER}/moderation-artifacts"  # private model repo the API reads
+GITHUB_REPO = "Aayankhan07/Al-Based-Social-Media-Hate-Speech-and-Harassment-Detection-API-platform"
+
+secrets = UserSecretsClient()
+os.environ["HF_TOKEN"] = secrets.get_secret("HF_TOKEN")
+GITHUB_TOKEN = secrets.get_secret("GITHUB_TOKEN")
+OUT = "/kaggle/working/moderation"
+REPO_DIR = "/kaggle/working/repo"
+os.makedirs(OUT, exist_ok=True)
+"""
+
+
 def build() -> None:
     nb = nbformat.v4.new_notebook()
     nb.metadata = {
@@ -207,6 +242,19 @@ def build() -> None:
     ]
     nbformat.write(nb, NB / "train_colab.ipynb")
 
+    setup = CELLS[1][1]
+    helper = setup[setup.index("\n\ndef run(") :]
+    kaggle_cells = [("md", KAGGLE_INTRO), ("code", KAGGLE_SETUP + helper), *CELLS[2:]]
+    kb = nbformat.v4.new_notebook()
+    kb.metadata = {"kernelspec": {"name": "python3", "display_name": "Python 3"}}
+    kb.cells = [
+        nbformat.v4.new_markdown_cell(src, id=f"cell-{i}")
+        if kind == "md"
+        else nbformat.v4.new_code_cell(src, id=f"cell-{i}")
+        for i, (kind, src) in enumerate(kaggle_cells)
+    ]
+    nbformat.write(kb, NB / "train_kaggle.ipynb")
+
     md = [
         "# Train XLM-R on Colab or Kaggle (T4 GPU)",
         "",
@@ -222,4 +270,4 @@ def build() -> None:
 
 if __name__ == "__main__":
     build()
-    print("wrote", NB / "train_colab.ipynb", "and", NB / "train_colab.md")
+    print("wrote train_colab.ipynb, train_kaggle.ipynb and train_colab.md in", NB)
