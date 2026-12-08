@@ -36,3 +36,21 @@ def test_train_smoke(tmp_path: Path):
         )
     )
     assert (out / "labels.json").exists() and (out / "config.json").exists()
+
+
+def test_train_logs_progress(tmp_path: Path, capsys):
+    train(
+        TrainArgs(
+            backbone=TINY,
+            records=tiny_records(),
+            out_dir=tmp_path,
+            epochs=1,
+            batch_size=2,
+            max_len=32,
+            device="cpu",
+            log_every=1,
+        )
+    )
+    out = capsys.readouterr().out
+    assert "step 1/3" in out and "loss" in out and "eta" in out
+    assert "epoch 0 dev macro-F1" in out

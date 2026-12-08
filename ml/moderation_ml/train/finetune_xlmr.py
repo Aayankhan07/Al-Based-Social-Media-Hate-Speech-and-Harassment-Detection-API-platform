@@ -2,6 +2,7 @@ import argparse
 import json
 import math
 import random
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,9 @@ class TrainArgs:
     target_loss_weight: float = 0.5
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
     patience: int = 1
+    log_every: int = 200
+    # Mixed precision (fp16) on CUDA: about 2x faster on a T4; ignored on CPU.
+    amp: bool = True
 
 
 class TextClassifier(nn.Module):
@@ -124,20 +128,39 @@ def train(a: TrainArgs) -> Path:
     bce = nn.BCEWithLogitsLoss(reduction="none")
     best, bad = -1.0, 0
     a.out_dir.mkdir(parents=True, exist_ok=True)
+    use_amp = a.amp and a.device.startswith("cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    per_epoch = len(tl)
+    print(f"train {len(tr)} dev {len(dv)} | {per_epoch} steps/epoch | amp {use_amp}", flush=True)
     for epoch in range(a.epochs):
         model.train()
-        for b in tl:
-            logits, tlogits = model(b["input_ids"].to(a.device), b["attention_mask"].to(a.device))
-            loss = ce(logits, b["label"].to(a.device))
-            tloss = bce(tlogits, b["targets"].to(a.device)).mean(-1)
-            loss = loss + a.target_loss_weight * (tloss * b["has_targets"].to(a.device)).mean()
-            loss.backward()
+        t0, running = time.perf_counter(), 0.0
+        for step, b in enumerate(tl, start=1):
+            with torch.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                logits, tlogits = model(
+                    b["input_ids"].to(a.device), b["attention_mask"].to(a.device)
+                )
+                loss = ce(logits.float(), b["label"].to(a.device))
+                tloss = bce(tlogits.float(), b["targets"].to(a.device)).mean(-1)
+                loss = loss + a.target_loss_weight * (tloss * b["has_targets"].to(a.device)).mean()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             sched.step()
             opt.zero_grad()
+            running += loss.item()
+            if step % a.log_every == 0 or step == per_epoch:
+                rate = step / (time.perf_counter() - t0)
+                eta = (per_epoch - step) / rate / 60
+                print(
+                    f"epoch {epoch} step {step}/{per_epoch} loss {running / step:.4f} "
+                    f"{rate:.1f} it/s eta {eta:.1f} min",
+                    flush=True,
+                )
         f1 = evaluate_macro_f1(model, dl, a.device) if dv else 0.0
-        print(f"epoch {epoch} dev macro-F1 {f1:.4f}")
+        print(f"epoch {epoch} dev macro-F1 {f1:.4f}", flush=True)
         if f1 > best:
             best, bad = f1, 0
             model.encoder.save_pretrained(a.out_dir)
@@ -149,12 +172,13 @@ def train(a: TrainArgs) -> Path:
                 },
                 a.out_dir / "heads.pt",
             )
+            # Written with every kept epoch so an interrupted run still exports.
+            (a.out_dir / "labels.json").write_text(json.dumps(list(LABELS)))
+            (a.out_dir / "targets.json").write_text(json.dumps(list(TARGET_GROUPS)))
         else:
             bad += 1
             if bad > a.patience:
                 break
-    (a.out_dir / "labels.json").write_text(json.dumps(list(LABELS)))
-    (a.out_dir / "targets.json").write_text(json.dumps(list(TARGET_GROUPS)))
     args = {k: str(v) for k, v in a.__dict__.items() if k != "records"}
     (a.out_dir / "train_args.json").write_text(json.dumps(args | {"best_dev_macro_f1": best}))
     return a.out_dir

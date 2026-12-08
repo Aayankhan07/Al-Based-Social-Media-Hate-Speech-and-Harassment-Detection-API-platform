@@ -27,7 +27,7 @@ Re-run it whenever the data changes; the notebook checks every file against `ml/
 import os
 from google.colab import drive, userdata
 
-HF_USER = "Aynkhn"                       # your Hugging Face username
+HF_USER = "Aynkhn"  # your Hugging Face username
 DATA_REPO = f"{HF_USER}/moderation-data"  # private dataset repo with data/processed/*.jsonl
 ARTIFACT_REPO = f"{HF_USER}/moderation-artifacts"  # private model repo the API reads
 GITHUB_REPO = "Aayankhan07/Al-Based-Social-Media-Hate-Speech-and-Harassment-Detection-API-platform"
@@ -37,16 +37,38 @@ GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
 drive.mount("/content/drive")
 OUT = "/content/drive/MyDrive/moderation"
 os.makedirs(OUT, exist_ok=True)
-!nvidia-smi --query-gpu=name,memory.total --format=csv
+
+
+def run(cmd: str) -> None:
+    # Run a shell command, stream its output, and stop "Run all" if it fails.
+    import subprocess
+
+    shown = cmd.replace(GITHUB_TOKEN, "***") if GITHUB_TOKEN else cmd
+    print("$", shown, flush=True)
+    p = subprocess.Popen(
+        cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    for line in p.stdout:
+        print(line, end="", flush=True)
+    if p.wait():
+        raise RuntimeError(f"command failed with exit code {p.returncode}; see the output above")
+
+
+run("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ```
 
 ## 1. Code
 
 ```python
-!git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo
-%cd /content/repo
-!git log --oneline -1
-!pip install -q -e ml
+if not os.path.isdir("/content/repo"):
+    run(
+        f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo"
+    )
+else:
+    run("git -C /content/repo pull -q")
+os.chdir("/content/repo")
+run("git log --oneline -1")
+run("pip install -q -e ml")
 
 # An editable install is only picked up by new Python processes; make it importable here too.
 import importlib
@@ -82,18 +104,25 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
 
 ## 3. Fine-tune XLM-R
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). Dev macro-F1 is printed after each epoch; the best epoch is kept.
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept on Drive.
 
 ```python
-!python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128
+run(
+    f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
+    f" --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"
+)
 ```
 
 ## 4. Export to int8 ONNX and evaluate on the held-out test split
 
 ```python
-!python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending
-!python -m moderation_ml.export.quantize artifacts/text
-!python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed
+run(
+    f"python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending"
+)
+run("python -m moderation_ml.export.quantize artifacts/text")
+run(
+    "python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed"
+)
 ```
 
 ```python
@@ -129,7 +158,7 @@ print(
 ## 5. Language identifier (char n-grams, CPU, a few minutes)
 
 ```python
-!python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid
+run("python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid")
 ```
 
 ## 6. Upload artifacts to the private model repo and keep a copy on Drive
