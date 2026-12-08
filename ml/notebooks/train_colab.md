@@ -54,6 +54,13 @@ def run(cmd: str) -> None:
         raise RuntimeError(f"command failed with exit code {p.returncode}; see the output above")
 
 
+import shutil
+
+if shutil.which("nvidia-smi") is None:
+    raise RuntimeError(
+        "No GPU in this runtime. Runtime > Change runtime type > T4 GPU > Save, then Run all again. "
+        "If T4 is unavailable, the free GPU quota is used up for now; try again later."
+    )
 run("nvidia-smi --query-gpu=name,memory.total --format=csv")
 ```
 
