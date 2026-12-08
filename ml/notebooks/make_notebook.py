@@ -109,14 +109,29 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
         "md",
         """## 3. Fine-tune XLM-R
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept in `OUT`.""",
+`--max-len 128` keeps a T4 epoch short (social media comments are short). Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept in `OUT`. The trained model is then backed up to the private repo `HF_USER/moderation-xlmr-checkpoint`; later runs reuse that backup and skip training unless `TRAIN_AGAIN = True`.""",
     ),
     (
         "code",
-        """run(
-    f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
-    f" --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"
-)""",
+        """from huggingface_hub import HfApi, snapshot_download
+
+CKPT_REPO = f"{HF_USER}/moderation-xlmr-checkpoint"  # private backup of the trained model
+TRAIN_AGAIN = False  # set True to retrain even if a backup exists
+
+api = HfApi()
+backup = api.repo_exists(CKPT_REPO) and "heads.pt" in api.list_repo_files(CKPT_REPO)
+if backup and not TRAIN_AGAIN:
+    snapshot_download(CKPT_REPO, local_dir=f"{OUT}/xlmr")
+    print("reusing the trained model backed up in", CKPT_REPO, "(set TRAIN_AGAIN = True to retrain)")
+else:
+    run(
+        f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
+        f" --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"
+    )
+    # Back up right away: a later failure or a lost session must not cost another training run.
+    api.create_repo(CKPT_REPO, private=True, exist_ok=True)
+    api.upload_folder(folder_path=f"{OUT}/xlmr", repo_id=CKPT_REPO, commit_message="trained checkpoint")
+    print("trained model backed up to", CKPT_REPO)""",
     ),
     ("md", "## 4. Export to int8 ONNX and evaluate on the held-out test split"),
     (
