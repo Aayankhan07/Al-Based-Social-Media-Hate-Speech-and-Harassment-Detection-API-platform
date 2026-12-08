@@ -8,12 +8,15 @@ Working record of Phase 1 results. Numbers are copied from `metrics.json` files 
 | --- | --- | --- | --- |
 | davidson | en | 24,511 | `ml/data/manifests/davidson.sha256` |
 | hatexplain | en | 19,192 | `ml/data/manifests/hatexplain.sha256` |
-| jigsaw | en | not downloaded (needs Kaggle credentials) | — |
-| hocurdu | ur | not downloaded (manual step) | — |
-| ruold | ur-Latn | not downloaded (manual step) | — |
+| jigsaw | en | 159,290 | `ml/data/manifests/jigsaw.sha256` |
+| ruhsold | ur-Latn | 7,200 | `ml/data/manifests/ruhsold.sha256` |
+| urdu_abusive (Akhter et al. 2020) | ur | 2,168 | `ml/data/manifests/urdu_abusive.sha256` |
+| hs_urdu (HateInsights, PeerJ 2024) | ur | 7,815 | `ml/data/manifests/hs_urdu.sha256` |
+| hocurdu | ur | not public; request from the authors | — |
+| ruold | ur-Latn | public release not confirmed | — |
 | own | en/ur/ur-Latn | not collected (needs ethics approval, YouTube API key, annotators) | — |
 
-Neither available dataset has `harassment` examples, so every model trained on them is effectively three-class until Jigsaw or `own` data arrives.
+`harassment` examples come only from Jigsaw (English). Roman Urdu and Urdu sets have no harassment class. `hs_urdu` has no licence in its repository; used for research with citation (project decision 2026-12-05). Processed data is mirrored privately at the Hugging Face dataset `Aynkhn/moderation-data` for Colab training.
 
 ## Baseline (TF-IDF word 1–2 + char 2–5, logistic regression)
 
@@ -33,9 +36,21 @@ Latency (single text, CPU, Python): p50 2.0 ms, p95 5.1 ms.
 
 Macro-F1 averages over the labels present in each slice (see `evaluate.py`).
 
+### Baseline on all six datasets (2026-12-08)
+
+Trained on `train` of davidson, hatexplain, jigsaw, ruhsold, urdu_abusive, hs_urdu (n = 176,135); evaluated on `test` (n = 22,029).
+
+| language | n | macro-F1 | target | per class F1 |
+| --- | --- | --- | --- | --- |
+| en | 20,305 | 0.725 | 0.75 (not met) | hate 0.61, offensive 0.72, harassment 0.61, neutral 0.96 |
+| ur | 1,002 | 0.857 | 0.70 (met) | hate 0.85, offensive 0.89, neutral 0.83 |
+| ur-Latn | 722 | 0.757 | 0.65 (met) | hate 0.66, offensive 0.77, neutral 0.85 |
+
+Per dataset: davidson 0.503, hatexplain 0.452, jigsaw 0.580, ruhsold 0.757, urdu_abusive 0.625, hs_urdu 0.808. Overall macro-F1 0.746, accuracy 0.886. English fell from 0.758 (two datasets) because Jigsaw adds the harder `harassment` class. Latency (single text, CPU) p50 1.9 ms, p95 2.7 ms.
+
 ## Language identification
 
-`moderation_ml.train.langid_train` (char 1–4-gram TF-IDF + logistic regression) is implemented and tested on a toy set. It has not been trained on real data: only English datasets are available, so a three-way accuracy figure would be meaningless. The API keeps `LANGID_DETECTOR=heuristic` until Urdu and Roman Urdu data exist.
+`moderation_ml.train.langid_train` (char 1–4-gram TF-IDF + logistic regression), trained on the `train` split of all six datasets: **three-way test accuracy 0.9973** (target ≥ 0.97). Caveat: every dataset here is a single language, so the model can partly learn dataset style rather than language; the `own` comments (mixed, code-switched) will be the honest check.
 
 ## XLM-R
 

@@ -2148,7 +2148,7 @@ If p95 ≥ 300 ms on the laptop: set `ONNX_THREADS=4`, reduce `max_len` to 128 f
 
 - [ ] `own` labelled, κ ≥ 0.70 per label, `ml/data/manifests/own.sha256` committed
 - [ ] `metrics.json` for baseline and XLM-R; targets met on held-out (en ≥ 0.75, ur ≥ 0.70, ur-Latn ≥ 0.65); `own` reported in `docs/phase-reports/phase1.md`
-- [ ] langid ≥ 97 % three-way accuracy
+- [x] langid ≥ 97 % three-way accuracy <!-- 0.9973 on public data; see phase report caveat -->
 - [ ] API serves int8 ONNX with occlusion spans; k6: p95 < 300 ms at 50 req/s (or documented alternative)
 - [ ] Console: login, keys, playground (text), usage, docs; Vitest + Playwright green
 - [ ] Public API + console URLs; quickstart verified by one person outside the team in < 30 min
