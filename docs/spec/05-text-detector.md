@@ -77,7 +77,7 @@ Word 1–2-gram + char 2–5-gram TF-IDF, logistic regression with class weights
 
 ### Export (`ml/export/to_onnx.py`, `quantize.py`)
 
-- `torch.onnx.export` to ONNX opset 17, dynamic axes for batch and sequence. <!-- added during Phase 1: optimum dropped; it was unused by the export code and its transformers pin broke dependency resolution -->
+- `torch.onnx.export` to ONNX opset 18 with dynamic batch and sequence dimensions; the export is checked on batches of 1, 3 and 64 mixed-length texts and falls back to the TorchScript exporter if the dynamo graph fails that check. <!-- changed during Phase 1: opset 17 forced a lossy down-conversion and a one-sentence sample froze the batch size on Kaggle's PyTorch --> <!-- added during Phase 1: optimum dropped; it was unused by the export code and its transformers pin broke dependency resolution -->
 - Dynamic int8 quantisation with `onnxruntime.quantization.quantize_dynamic`.
 - Accuracy check: quantised vs fp32 macro-F1 drop must be < 1 point; otherwise keep fp32 and note it in `metrics.json`.
 - Layout per `04-detector-interface.md`.

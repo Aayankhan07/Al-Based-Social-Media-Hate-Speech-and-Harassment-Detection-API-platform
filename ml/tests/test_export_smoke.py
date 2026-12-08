@@ -39,3 +39,49 @@ def test_make_version(tmp_path: Path):
     v = make_version("xlm-roberta-base", tmp_path / "metrics.json", tmp_path / "m")
     parts = v.split("-")
     assert parts[:2] == ["text", "xlmr"] and len(parts[-1]) == 4
+
+
+def test_exported_model_accepts_any_batch_and_length(tmp_path: Path):
+    """Regression: torch.export specialised batch=1 from a one-sentence sample, so the
+    int8 model rejected a 64-text batch on Kaggle ('71 by 4544')."""
+    hf = train(
+        TrainArgs(
+            backbone=TINY,
+            records=tiny_records(),
+            out_dir=tmp_path / "hf",
+            epochs=1,
+            batch_size=4,
+            max_len=32,
+            device="cpu",
+        )
+    )
+    out = export(hf, tmp_path / "onnx", version="text-tiny-2026.12.09-0000")
+    quantize(out)
+    for model_file in ("model.onnx", "model.fp32.onnx"):
+        pred = OnnxPredictor(out, model_file=model_file)
+        for n in (1, 3, 64):
+            texts = [("word " * (1 + i % 37)).strip() for i in range(n)]
+            probs = pred.predict_proba(texts)
+            assert len(probs) == n and all(abs(sum(p.values()) - 1) < 1e-4 for p in probs)
+
+
+def test_export_falls_back_when_dynamo_graph_fails_the_check(tmp_path: Path, monkeypatch):
+    import moderation_ml.export.to_onnx as to_onnx
+
+    real = to_onnx._torch_export
+    used = []
+
+    def flaky(model, enc, path, opset, dynamo):
+        used.append(dynamo)
+        if dynamo:
+            raise RuntimeError("simulated: batch dimension specialised to 1")
+        real(model, enc, path, opset, dynamo)
+
+    monkeypatch.setattr(to_onnx, "_torch_export", flaky)
+    hf = train(
+        TrainArgs(backbone=TINY, records=tiny_records(), out_dir=tmp_path / "hf", epochs=1,
+                  batch_size=4, max_len=32, device="cpu")
+    )  # fmt: skip
+    out = to_onnx.export(hf, tmp_path / "onnx", version="v")
+    assert used == [True, False]
+    assert len(OnnxPredictor(out).predict_proba(["a", "b c d e f g"])) == 2
