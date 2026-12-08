@@ -50,7 +50,15 @@ os.makedirs(OUT, exist_ok=True)
         """!git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git /content/repo
 %cd /content/repo
 !git log --oneline -1
-!pip install -q -e ml""",
+!pip install -q -e ml
+
+# An editable install is only picked up by new Python processes; make it importable here too.
+import importlib
+import sys
+
+sys.path.insert(0, "/content/repo/ml")
+importlib.invalidate_caches()
+import moderation_ml  # noqa: E402,F401  (fails here, not later, if the install broke)""",
     ),
     ("md", "## 2. Data (checked against the committed manifests)"),
     (
