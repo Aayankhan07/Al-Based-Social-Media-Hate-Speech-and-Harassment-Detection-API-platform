@@ -1280,7 +1280,7 @@ if __name__ == "__main__":
 
 `ml/notebooks/train_colab.md`: cells — `!git clone <repo>`; `!pip install -e ml --extra-index-url https://download.pytorch.org/whl/cu121`; upload `data/processed/*.jsonl` (or `!kaggle`/HF download); `!python -m moderation_ml.train.finetune_xlmr --data data/processed --out ml/artifacts/text-hf/xlmr`; `!python -m moderation_ml.export.to_onnx --hf ml/artifacts/text-hf/xlmr --out artifacts/text`; zip and download `artifacts/text`.
 
-- [ ] **Step 3: Run smoke test → pass (CPU, < 1 min); commit; run the real training on Colab; record dev F1 per backbone in `docs/phase-reports/phase1.md`.** <!-- Phase 1 run: smoke test done; real training needs a Colab/Kaggle GPU -->
+- [ ] **Step 3: Run smoke test → pass (CPU, < 1 min); commit; run the real training on Colab; record dev F1 per backbone in `docs/phase-reports/phase1.md`.** <!-- Phase 1 run: trained on Kaggle T4, text-xlmr-2026.12.09-09a2 -->
 
 ---
 
@@ -1475,7 +1475,7 @@ if __name__ == "__main__":
 
 Add `quantized` and a quantised-vs-fp32 check to `evaluate.py`: when `model.fp32.onnx` exists, run both predictors and write `metrics["quantized"] = True` and `metrics["fp32_macro_f1"]`; if the drop ≥ 1 point, print a warning and set `metrics["quantization_regressed"] = True` (serving then uses `TEXT_MODEL_FILE=model.fp32.onnx`).
 
-- [ ] **Step 3: Run smoke test → pass; commit; run export on the real Colab model; evaluate; register the candidate.** <!-- Phase 1 run: smoke test done; waits for the trained model -->
+- [ ] **Step 3: Run smoke test → pass; commit; run export on the real Colab model; evaluate; register the candidate.** <!-- Phase 1 run: exported, evaluated and uploaded to Aynkhn/moderation-artifacts; registration in model_versions waits for the deployed database -->
 
 ```bash
 git add -A && git commit -m "feat(ml): ONNX export, int8 quantisation, ONNX predictor, model registration"
@@ -2147,7 +2147,7 @@ If p95 ≥ 300 ms on the laptop: set `ONNX_THREADS=4`, reduce `max_len` to 128 f
 ## Phase 1 exit checklist
 
 - [ ] `own` labelled, κ ≥ 0.70 per label, `ml/data/manifests/own.sha256` committed
-- [ ] `metrics.json` for baseline and XLM-R; targets met on held-out (en ≥ 0.75, ur ≥ 0.70, ur-Latn ≥ 0.65); `own` reported in `docs/phase-reports/phase1.md`
+- [ ] `metrics.json` for baseline and XLM-R; targets met on held-out (en ≥ 0.75, ur ≥ 0.70, ur-Latn ≥ 0.65); `own` reported in `docs/phase-reports/phase1.md` <!-- targets met by text-xlmr-2026.12.09-09a2 (en 0.772, ur 0.858, ur-Latn 0.774); open: `own` not collected -->
 - [x] langid ≥ 97 % three-way accuracy <!-- 0.9973 on public data; see phase report caveat -->
 - [ ] API serves int8 ONNX with occlusion spans; k6: p95 < 300 ms at 50 req/s (or documented alternative)
 - [ ] Console: login, keys, playground (text), usage, docs; Vitest + Playwright green

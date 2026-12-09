@@ -54,7 +54,19 @@ Per dataset: davidson 0.503, hatexplain 0.452, jigsaw 0.580, ruhsold 0.757, urdu
 
 ## XLM-R
 
-Fine-tuning, ONNX export, int8 quantisation and the API's `OnnxTextDetector` are implemented and tested end to end on a tiny model (`hf-internal-testing/tiny-xlm-roberta`). The real `xlm-roberta-base` run needs a GPU (Colab or Kaggle, see `ml/notebooks/train_colab.md`) and has not been done; there are no XLM-R accuracy numbers yet.
+Model `text-xlmr-2026.12.09-09a2`: `xlm-roberta-base` fine-tuned on Kaggle (Tesla T4, fp16) with `ml/notebooks/train_kaggle.ipynb` on the `train` split of all six datasets (n = 176,135), 2 epochs, batch 32, max length 128, about 26 minutes per epoch. Dev macro-F1 per epoch: 0.781, 0.787 (the run reproduced 0.7808 → 0.7872 on a first, lost session). Exported to ONNX opset 18 with the dynamo exporter, int8 dynamic quantisation. Artifacts: private Hugging Face model repo `Aynkhn/moderation-artifacts` (`text/`, `langid/`); training checkpoint: `Aynkhn/moderation-xlmr-checkpoint`.
+
+Held-out `test` split (n = 22,029), int8 model:
+
+| language | n | macro-F1 | baseline | target | per class F1 |
+| --- | --- | --- | --- | --- | --- |
+| en | 20,305 | **0.772** | 0.725 | 0.75 (met) | hate 0.69, offensive 0.76, harassment 0.67, neutral 0.97 |
+| ur | 1,002 | **0.858** | 0.857 | 0.70 (met) | hate 0.85, offensive 0.88, neutral 0.84 |
+| ur-Latn | 722 | **0.774** | 0.757 | 0.65 (met) | hate 0.73, offensive 0.72, neutral 0.87 |
+
+Per dataset: davidson 0.571, hatexplain 0.487, jigsaw 0.673, ruhsold 0.774, urdu_abusive 0.622, hs_urdu 0.811. Overall macro-F1 0.786, accuracy 0.905. int8 vs fp32 macro-F1: 0.786 vs 0.781 (no quantisation regression). Single-text latency on Kaggle's CPU: p50 26 ms, p95 47 ms.
+
+Not yet reported: the `own` dataset (not collected), so the exit criterion's "`own` reported" part is open. Urdu has no `harassment` examples in any source, so that class is only measured for English.
 
 ## Plan deviations (with reasons)
 
@@ -89,3 +101,25 @@ What this says:
 - **Occlusion is the bigger problem.** With the untrained heads every prediction was `neutral`, so occlusion never ran during k6. A real model flags part of the traffic, and each flagged text costs about 1.7 s of occlusion on this CPU. The plan's mitigations (4 threads, `max_len` 128, skip occlusion below 0.6 confidence) cannot close a 6× gap. Options to decide on: fewer occluded words, one shorter `max_len` for variants, moving explanations off the request path, or a cheaper attribution method.
 
 A first k6 run on SQLite crashed: file-backed SQLite shared one connection across threads (`StaticPool`). Fixed in `apps/api/moderation_api/db/session.py`; production uses Postgres and was not affected.
+
+## API smoke test on the trained model (laptop, 2026-12-09)
+
+`TEXT_DETECTOR=onnx` with `text-xlmr-2026.12.09-09a2`, `LANGID_DETECTOR=charngram`, `TEXT_EXPLANATIONS=deferred`, uvicorn on the i3-6100 laptop. Seven hand-written texts:
+
+| text | label (confidence) | language | explanation |
+| --- | --- | --- | --- |
+| "Thanks for the great video, very helpful explanation." | neutral (1.00) | en | none |
+| "You are a complete idiot and nobody wants you here." | harassment (0.98) | en | "idiot" 1.00 |
+| "I know where you live, watch yourself or you will regret it." | **neutral (0.86), missed threat** | en | none |
+| "tum bohat bewakoof ho, chup kar jao" | offensive (0.55), escalated | ur-Latn | "bewakoof" 1.00, "tum" 0.44 |
+| "kal ka match bohat zabardast tha" | neutral (0.99) | ur-Latn | none |
+| "تم بہت بیوقوف ہو، چپ ہو جاؤ" | **neutral (0.99), missed insult** | ur | none |
+| "آج موسم بہت اچھا ہے" | neutral (1.00) | ur | none |
+
+Request latency 34–54 ms after the first (153 ms, warm-up); deferred explanations ready within 1–2 s. Language detection correct for all seven.
+
+Findings for Phase 2:
+
+1. **Implicit threats are missed.** The threat lexicon only upgrades severity when the model already flags the text, so it cannot catch a threat the model calls neutral.
+2. **Urdu-script recall is weak** for everyday insults; Urdu data is about 10,000 texts from two sources.
+3. **Target groups on harassment are unreliable** (a plain insult got gender, sexual_orientation, other). The target head trains only on HateXplain rows (`has_targets`), never on harassment without a target. Candidate fix: report targets only for `hate`, or train the head on Jigsaw harassment rows as "no target".
