@@ -31,6 +31,8 @@ artifacts/image/
 
 Mapping: hateful/bullying → `hate` or `harassment` per annotator choice when available, else `hate`; not → `neutral`.
 
+<!-- added during Phase 5 --> `multibully_ex` is deferred: access needs a request to its authors and its file layout is not known yet. Its loader is added to `ml/moderation_ml/image/memes.py` once the data is in hand. Hateful Memes is read from the licensed release laid out as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`.
+
 ## Evaluation (`ml/eval/evaluate_image.py`)
 
 AUROC and macro-F1 on each dataset; OCR word accuracy on a 100-image hand-checked sample for Urdu script; latency p50/p95 on CPU.
