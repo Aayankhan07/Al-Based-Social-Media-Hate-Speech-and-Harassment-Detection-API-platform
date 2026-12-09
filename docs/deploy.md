@@ -29,6 +29,19 @@ Create a fine-grained Hugging Face token with **read** access to that repo (used
 3. Authentication → Providers → enable Email (magic link). Add the console URL to the redirect allow-list (`https://<console>.vercel.app/keys`).
 4. Project settings → API → copy the project URL and anon key (console) and the JWT secret (API, `SUPABASE_JWT_SECRET`).
 
+Lock the API tables away from Supabase's Data API. Only the API container (role `postgres`, which bypasses RLS) uses them, so enable RLS with no policies and revoke `anon`/`authenticated` on every table in `public`. Do this again after any Alembic migration that adds a table:
+
+```sql
+DO $$ DECLARE t text; BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated', t);
+  END LOOP;
+END $$;
+```
+
+The Supabase advisor then reports "RLS enabled, no policy" for each table; that is intended.
+
 The API verifies console sessions as HS256 tokens signed with the project's JWT secret. Projects that use asymmetric JWT signing keys are not supported yet; keep the legacy secret enabled or extend `apps/api/moderation_api/auth_console.py` first.
 
 ## 3. Hugging Face Space (API)
