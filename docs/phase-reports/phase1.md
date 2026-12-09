@@ -100,6 +100,23 @@ What this says:
 - **The 50 req/s, p95 < 300 ms target is not met on this laptop.** It saturates at about 19 req/s; at 50 concurrent users the extra latency is queueing. More ONNX threads do not help (the CPU is already full). The plan's fallback is a 2-vCPU container measurement; that has not been run.
 - **Occlusion is the bigger problem.** With the untrained heads every prediction was `neutral`, so occlusion never ran during k6. A real model flags part of the traffic, and each flagged text costs about 1.7 s of occlusion on this CPU. The plan's mitigations (4 threads, `max_len` 128, skip occlusion below 0.6 confidence) cannot close a 6× gap. Options to decide on: fewer occluded words, one shorter `max_len` for variants, moving explanations off the request path, or a cheaper attribution method.
 
+## Load test on the deployed API (2026-12-10)
+
+`infra/k6/text.js` (ramp to 50 VUs, hold 3 min) from a home connection in Karachi against the Hugging Face Space (CPU basic, 2 vCPU), with `text-xlmr-2026.12.09-09a2`, deferred explanations, and Postgres on Supabase free. Raw summary: `infra/k6/results/2026-12-10-hf-space-cpu-basic/text.json`. Server-side numbers are `requests.latency_ms` for the same window.
+
+| measurement | p50 | p95 | throughput |
+| --- | --- | --- | --- |
+| client round trip (k6) | 5,786 ms | 7,881 ms | 8.1 req/s, 0 % errors, 2,193 requests |
+| detector time inside the API (`latency_ms`) | 46 ms | 191 ms | — |
+| idle, one request: `/health` / `/v1/moderate/text` | ~0.8–1.0 s / ~1.9 s | — | — |
+
+What this says:
+
+- **Target not met: 8 req/s and p95 7.9 s against 50 req/s and 300 ms.** The model is not the bottleneck (p95 191 ms while loaded, with 192 deferred explanations computed during the run).
+- **The database is far from the API.** Even idle, a moderation request takes about 1 s longer than `/health`. The Supabase project resolves to an AWS ap-southeast-1 address; the Space very likely runs in the US. Each request makes about four database round trips (pre-ping, key lookup, insert, commit), and SQLAlchemy's default pool (15 connections) caps throughput at roughly 15 connections ÷ ~1.8 s ≈ 8 req/s, which matches the run.
+- **The client is also far away.** `/health` alone costs 0.8–1.0 s from Karachi (0.2 s connect, 0.4 s TLS, then the HF proxy); k6 reuses connections, so this matters less under load than for single calls.
+- Fix candidates (not done yet): put the database in the same region as the API (a new Supabase project in a US region, or a Space region near Supabase), cache key lookups for a few seconds, write the request log after the response, and size the pool for the expected concurrency. Re-run k6 from a machine near the API so client distance is not measured.
+
 A first k6 run on SQLite crashed: file-backed SQLite shared one connection across threads (`StaticPool`). Fixed in `apps/api/moderation_api/db/session.py`; production uses Postgres and was not affected.
 
 ## API smoke test on the trained model (laptop, 2026-12-09)
