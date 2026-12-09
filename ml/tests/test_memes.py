@@ -1,9 +1,17 @@
 import json
 
+import pytest
+
 from moderation_ml.image.memes import (
     MemeRecord,
+    meme_kappa,
+    merge_annotations,
+    read_adjudicated,
+    read_annotations,
     read_memes,
+    split_memes,
     unify_hateful_memes,
+    write_disagreements,
     write_meme_manifest,
     write_memes,
 )
@@ -42,3 +50,75 @@ def test_roundtrip_and_manifest(tmp_path):
     h1 = write_meme_manifest(tmp_path / "m.sha256", recs)
     recs[0].label = "neutral"
     assert write_meme_manifest(tmp_path / "m2.sha256", recs) != h1
+
+
+def _csv(path, header, rows):
+    path.write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_merge_annotations_with_adjudication(tmp_path):
+    _csv(
+        tmp_path / "a.csv",
+        "file,text,label,target_groups",
+        [
+            "img/1.jpg,they are dogs,hate,religion",
+            "img/2.jpg,good morning,neutral,",
+            "img/3.jpg,tu pagal hai,offensive,",
+        ],
+    )
+    _csv(
+        tmp_path / "b.csv",
+        "file,text,label,target_groups",
+        [
+            "img/1.jpg,,hate,religion",
+            "img/2.jpg,,neutral,",
+            "img/3.jpg,,harassment,",
+        ],
+    )
+    a, b = read_annotations(tmp_path / "a.csv"), read_annotations(tmp_path / "b.csv")
+    recs, unresolved = merge_annotations(a, b)
+    assert [r.id for r in recs] == ["own_memes:img/1.jpg", "own_memes:img/2.jpg"]
+    assert unresolved == ["img/3.jpg"]
+    assert recs[0].image == "own_memes/img/1.jpg"
+    assert recs[0].text == "they are dogs"
+    assert recs[0].target_groups == ["religion"]
+
+    write_disagreements(tmp_path / "d.csv", a, b, unresolved)
+    assert "img/3.jpg,offensive,harassment," in (tmp_path / "d.csv").read_text()
+    recs, unresolved = merge_annotations(a, b, adjudicated={"img/3.jpg": "harassment"})
+    assert unresolved == [] and recs[2].label == "harassment"
+
+
+def test_invalid_label_rejected(tmp_path):
+    _csv(tmp_path / "a.csv", "file,text,label,target_groups", ["img/1.jpg,x,rude,"])
+    with pytest.raises(ValueError, match="rude"):
+        read_annotations(tmp_path / "a.csv")
+
+
+def test_kappa_and_split():
+    a = {f"f{i}": {"label": lbl} for i, lbl in enumerate(["hate", "neutral"] * 10)}
+    assert meme_kappa(a, a)["hate"] == 1.0
+    recs = [
+        MemeRecord(
+            id=f"own_memes:{i}",
+            dataset="own_memes",
+            image=f"own_memes/{i}.jpg",
+            label="hate" if i % 2 else "neutral",
+        )
+        for i in range(50)
+    ]
+    out = split_memes(recs)
+    counts = {s: sum(r.split == s for r in out) for s in ("train", "dev", "test")}
+    assert counts == {"train": 30, "dev": 10, "test": 10}
+    assert split_memes(recs)[0].split == out[0].split  # deterministic
+
+
+def test_read_adjudicated_keeps_filled_finals(tmp_path):
+    assert read_adjudicated(tmp_path / "missing.csv") == {}
+    p = tmp_path / "d.csv"
+    p.write_text(
+        "file,label_a,label_b,final\nimg/3.jpg,offensive,harassment,harassment\n"
+        "img/4.jpg,hate,neutral,\n",
+        encoding="utf-8",
+    )
+    assert read_adjudicated(p) == {"img/3.jpg": "harassment"}
