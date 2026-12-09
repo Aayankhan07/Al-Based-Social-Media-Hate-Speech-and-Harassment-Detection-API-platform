@@ -117,6 +117,20 @@ What this says:
 - **The client is also far away.** `/health` alone costs 0.8–1.0 s from Karachi (0.2 s connect, 0.4 s TLS, then the HF proxy); k6 reuses connections, so this matters less under load than for single calls.
 - Fix candidates (not done yet): put the database in the same region as the API (a new Supabase project in a US region, or a Space region near Supabase), cache key lookups for a few seconds, write the request log after the response, and size the pool for the expected concurrency. Re-run k6 from a machine near the API so client distance is not measured.
 
+### Second run after fewer database round trips (2026-12-10)
+
+Commit `129c711`: API keys cached for 30 s, no pool pre-ping, pool 10 + 5 overflow (Supabase's session pooler allows about 15 connections per client). A request now makes two database round trips (insert, commit). Raw summary: `infra/k6/results/2026-12-10-hf-space-cpu-basic/text-after-key-cache.json`.
+
+| measurement | before | after |
+| --- | --- | --- |
+| idle `/v1/moderate/text` minus `/health` | ~1.05 s | ~0.65 s |
+| k6 throughput | 8.1 req/s | 11.9 req/s |
+| k6 round trip p50 / p95 | 5,786 / 7,881 ms | 3,494 / 6,096 ms |
+| detector time (`latency_ms`) p50 / p95 | 46 / 191 ms | 700 / 2,409 ms |
+| errors | 0 % | 0 % |
+
+The database is no longer the only limit: with more requests getting through, the 2 vCPUs are now busy, and the detector time rose from 46 ms to 700 ms (p50). Deferred occlusion explanations share those CPUs: each flagged text runs up to 32 extra model passes, and about a third of `samples.txt` is flagged, so explanations probably cost several times more CPU than the moderation itself. Next levers: cap or shed explanation work under load (fewer variants, a queue limit, or explanations only on request), and the same-region database.
+
 A first k6 run on SQLite crashed: file-backed SQLite shared one connection across threads (`StaticPool`). Fixed in `apps/api/moderation_api/db/session.py`; production uses Postgres and was not affected.
 
 ## API smoke test on the trained model (laptop, 2026-12-09)
