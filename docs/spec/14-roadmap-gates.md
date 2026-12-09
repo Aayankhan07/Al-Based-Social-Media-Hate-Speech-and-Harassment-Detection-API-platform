@@ -63,6 +63,10 @@ Exit criteria:
 
 ## Phase 5 — Images and memes
 
+Plan: `docs/superpowers/plans/2026-12-10-phase5-images-memes.md`
+
+<!-- added 2026-12-10 --> The project owner chose to run Phase 5 before Phases 2–4, with Phase 1 deployed but its `own` dataset, outside quickstart test and load target still open. Phase 5 needs only the Phase 1 text detector.
+
 Spec: `07-image-detector.md`.
 
 Exit criteria:
