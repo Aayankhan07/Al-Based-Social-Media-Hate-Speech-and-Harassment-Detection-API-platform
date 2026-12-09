@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -34,9 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {label}
               </Link>
             ))}
-            <Link href="/login" className="ml-auto text-muted-foreground hover:text-foreground">
-              Sign in
-            </Link>
+            <AccountMenu />
           </nav>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>

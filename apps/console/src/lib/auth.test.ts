@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { authErrorFromUrl, signInWithGoogle } from "./auth";
+import { authErrorFromUrl, emailFromToken, signInWithGoogle } from "./auth";
 
 it("starts Google sign-in and returns to the keys page", async () => {
   const signInWithOAuth = vi.fn().mockResolvedValue({ data: {}, error: null });
@@ -27,4 +27,12 @@ it("reads a sign-in error Supabase put in the redirect URL", () => {
   expect(authErrorFromUrl(url)).toBe("Email link is invalid or has expired");
   expect(authErrorFromUrl("https://c/keys#error_description=Bad+thing")).toBe("Bad thing");
   expect(authErrorFromUrl("https://c/keys?code=abc")).toBeNull();
+});
+
+const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+it("reads the email shown in the header from the session token", () => {
+  expect(emailFromToken(`h.${b64url({ email: "a@b.co", sub: "u" })}.s`)).toBe("a@b.co");
+  expect(emailFromToken(`h.${b64url({ sub: "u" })}.s`)).toBeNull();
+  expect(emailFromToken("not-a-jwt")).toBeNull();
 });
