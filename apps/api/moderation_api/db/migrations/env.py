@@ -10,7 +10,9 @@ from moderation_api.settings import get_settings
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# "%" must be doubled: alembic stores the URL in a ConfigParser, which treats it as
+# interpolation (URL-encoded passwords such as "%40" otherwise crash the upgrade).
+config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

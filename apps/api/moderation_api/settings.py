@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     supabase_url: str = ""
     supabase_jwt_secret: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        # DECISION: hosted Postgres (Supabase) hands out postgresql:// URLs; SQLAlchemy
+        # would pick psycopg2, which is not installed. Use psycopg (v3) unless a driver is set.
+        for plain in ("postgresql://", "postgres://"):
+            if v.startswith(plain):
+                return "postgresql+psycopg://" + v[len(plain) :]
+        return v
 
 
 @lru_cache
