@@ -42,7 +42,7 @@ END $$;
 
 The Supabase advisor then reports "RLS enabled, no policy" for each table; that is intended.
 
-The API verifies console sessions as HS256 tokens signed with the project's JWT secret. Projects that use asymmetric JWT signing keys are not supported yet; keep the legacy secret enabled or extend `apps/api/moderation_api/auth_console.py` first.
+The API verifies console sessions with whichever signing method the project uses: asymmetric signing keys (ES256/RS256, the default for new projects) are fetched from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, so the API needs `SUPABASE_URL`; tokens signed with the legacy HS256 secret need `SUPABASE_JWT_SECRET`. Setting both is fine.
 
 ## 3. Hugging Face Space (API)
 
@@ -52,7 +52,8 @@ The API verifies console sessions as HS256 tokens signed with the project's JWT 
 | name | kind | value |
 | --- | --- | --- |
 | `DATABASE_URL` | secret | from Supabase step 2 |
-| `SUPABASE_JWT_SECRET` | secret | from Supabase step 4 |
+| `SUPABASE_URL` | variable | Supabase project URL (verifies ES256/RS256 console sessions) |
+| `SUPABASE_JWT_SECRET` | secret | from Supabase step 4 (only for legacy HS256 sessions) |
 | `HF_TOKEN` | secret | read token for the artifacts repo |
 | `HF_MODEL_REPO` | variable | `<owner>/moderation-artifacts` |
 | `TEXT_DETECTOR` | variable | `onnx` |
