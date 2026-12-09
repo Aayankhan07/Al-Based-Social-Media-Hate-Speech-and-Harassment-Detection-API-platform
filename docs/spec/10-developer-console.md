@@ -6,14 +6,14 @@ Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui. Talks only to the pub
 
 ### Authentication
 
-Supabase Auth, email magic link. After sign-in the console holds a JWT; key-management endpoints accept it (see `02-api-contract.md`). The API verifies the JWT with the Supabase JWKS (`SUPABASE_JWT_SECRET` or JWKS URL) and upserts the `users` row.
+Supabase Auth: Google sign-in or email magic link. <!-- added during Phase 1: Google sign-in, because Supabase's built-in email sender allows only a few emails per hour --> After sign-in the console holds a JWT; key-management endpoints accept it (see `02-api-contract.md`). The API verifies the JWT with the Supabase JWKS (`SUPABASE_JWT_SECRET` or JWKS URL) and upserts the `users` row.
 
 ### Pages
 
 | route | purpose | API calls |
 | --- | --- | --- |
 | `/` | landing: what the API does, three code snippets (curl, Python, JS), link to docs | none |
-| `/login` | magic link | Supabase |
+| `/login` | Continue with Google, or magic link | Supabase |
 | `/keys` | list keys (name, prefix, created, last used), create key (modal shows secret once with copy button), revoke | `GET/POST/DELETE /v1/keys` |
 | `/playground` | tabs Text / Image / Thread; form → live request with the selected key → pretty response, highlighted spans over the input, region overlay on the image, thread graph (authors as nodes, edges weighted) | `/v1/moderate/*` |
 | `/usage` | daily requests chart, by endpoint and by label, date range | `GET /v1/usage` |

@@ -27,7 +27,12 @@ Create a fine-grained Hugging Face token with **read** access to that repo (used
 1. Create a project.
 2. Database → Connection string → use the **pooler** URI, add `?sslmode=require`, and change the scheme to `postgresql+psycopg://`. This is `DATABASE_URL`.
 3. Authentication → Providers → enable Email (magic link). Add the console URL to the redirect allow-list (`https://<console>.vercel.app/keys`).
-4. Project settings → API → copy the project URL and anon key (console) and the JWT secret (API, `SUPABASE_JWT_SECRET`).
+4. Google sign-in (recommended; the built-in email sender allows only a few emails per hour):
+   - Google Cloud Console → APIs & Services → OAuth consent screen: External, app name, support email; publish it (or add testers).
+   - Credentials → Create credentials → OAuth client ID → Web application. Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
+   - Supabase → Authentication → Sign In / Providers → Google: enable, paste the client ID and client secret.
+   - Authentication → URL Configuration: Site URL = the console URL; Redirect URLs include `https://<console>.vercel.app/**`.
+5. Project settings → API → copy the project URL and anon key (console) and the JWT secret (API, `SUPABASE_JWT_SECRET`).
 
 Lock the API tables away from Supabase's Data API. Only the API container (role `postgres`, which bypasses RLS) uses them, so enable RLS with no policies and revoke `anon`/`authenticated` on every table in `public`. Do this again after any Alembic migration that adds a table:
 

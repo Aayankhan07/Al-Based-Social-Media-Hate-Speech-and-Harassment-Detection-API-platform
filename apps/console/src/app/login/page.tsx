@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { signInWithGoogle } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -25,32 +26,55 @@ export default function LoginPage() {
     } else setState("sent");
   }
 
+  async function google() {
+    setState("sending");
+    const message = await signInWithGoogle(getSupabase(), window.location.origin);
+    if (message) {
+      setError(message);
+      setState("error");
+    }
+  }
+
   return (
     <Card className="mx-auto max-w-md">
       <CardHeader>
         <CardTitle>Sign in</CardTitle>
-        <CardDescription>We email you a one-time sign-in link. No password.</CardDescription>
+        <CardDescription>
+          Continue with Google, or get a one-time sign-in link by email.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {state === "sent" ? (
           <p className="text-sm">Check your email for the sign-in link.</p>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            {state === "error" && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={state === "sending"}>
-              {state === "sending" ? "Sending…" : "Send sign-in link"}
+          <div className="space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={google}
+              disabled={state === "sending"}
+            >
+              Continue with Google
             </Button>
-          </form>
+            <p className="text-center text-xs text-muted-foreground">or</p>
+            <form onSubmit={submit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              {state === "error" && <p className="text-sm text-destructive">{error}</p>}
+              <Button type="submit" disabled={state === "sending"}>
+                {state === "sending" ? "Sending…" : "Send sign-in link"}
+              </Button>
+            </form>
+          </div>
         )}
       </CardContent>
     </Card>
