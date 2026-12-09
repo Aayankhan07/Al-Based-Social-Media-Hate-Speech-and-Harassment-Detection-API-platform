@@ -11,3 +11,12 @@ def test_file_sqlite_gets_a_real_pool(tmp_path):
     # One shared connection across request threads corrupts reads under load.
     eng = make_engine(f"sqlite:///{tmp_path / 'x.db'}")
     assert not isinstance(eng.pool, StaticPool)
+
+
+def test_postgres_pool_sized_from_settings_without_pre_ping():
+    # Each pre-ping is an extra round trip to a possibly distant database.
+    eng = make_engine("postgresql+psycopg://u:p@db.invalid/x", pool_size=20, max_overflow=30)
+    assert eng.pool.size() == 20
+    assert eng.pool._max_overflow == 30
+    assert eng.pool._pre_ping is False
+    assert eng.pool._recycle == 300

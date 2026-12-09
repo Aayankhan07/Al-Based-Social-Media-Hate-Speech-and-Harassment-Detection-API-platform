@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from moderation_api.auth import KeyCache
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
@@ -32,13 +33,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(app)
     app.state.settings = settings
-    engine = make_engine(settings.database_url)
+    engine = make_engine(settings.database_url, settings.db_pool_size, settings.db_max_overflow)
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
     registry = DetectorRegistry(settings)
     registry.load_all()
     app.state.registry = registry
     app.state.limiter = TokenBucketLimiter()
+    app.state.key_cache = KeyCache()
     app.state.langid = build_langid(settings)
     app.include_router(health.router)
     app.include_router(moderate.router)

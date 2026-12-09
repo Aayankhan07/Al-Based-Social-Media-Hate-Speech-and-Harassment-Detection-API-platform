@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from moderation_api.auth import generate_key
@@ -60,6 +60,7 @@ def list_keys(user: User = Depends(require_console_user), db: Session = Depends(
 @router.delete("/{key_id}", status_code=204)
 def revoke(
     key_id: str,
+    request: Request,
     user: User = Depends(require_console_user),
     db: Session = Depends(get_db),
 ) -> Response:
@@ -68,4 +69,5 @@ def revoke(
         raise ApiError(404, "not_found", "key not found")
     row.revoked_at = datetime.now(UTC)
     db.commit()
+    request.app.state.key_cache.drop(row.prefix)
     return Response(status_code=204)

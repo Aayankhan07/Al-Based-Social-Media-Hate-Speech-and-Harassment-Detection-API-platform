@@ -37,6 +37,8 @@
 | `REVIEW_SAMPLE_RATE` | `0.01` | |
 | `ENFORCE_ACTIVE_VERSION` | `false` | `true` in prod |
 | `SUPABASE_URL` / `SUPABASE_JWT_SECRET` | `` | console auth |
+| `API_KEY_CACHE_SECONDS` | `30` | how long a valid API key is remembered per process (0 disables); revoking through the API clears it at once <!-- added during Phase 1 --> |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `20` / `30` | Postgres connection pool; no pre-ping, connections recycled after 300 s <!-- added during Phase 1 --> |
 | `INPUT_RETENTION_DAYS` | `30` | |
 | `CORS_ORIGINS` | `http://localhost:3000` | |
 

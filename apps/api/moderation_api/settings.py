@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     enforce_active_version: bool = False
     input_retention_days: int = 30
     cors_origins: str = "http://localhost:3000"
+    # Valid API keys are remembered this long per process (0 disables); revoking a key
+    # through the API clears it at once.
+    api_key_cache_seconds: int = 30
+    db_pool_size: int = 20
+    db_max_overflow: int = 30
     supabase_url: str = ""
     supabase_jwt_secret: str = ""
 
