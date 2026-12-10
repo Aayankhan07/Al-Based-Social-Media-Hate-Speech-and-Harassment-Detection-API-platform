@@ -10,7 +10,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -99,7 +101,13 @@ class ReviewItem(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     second_reviewer_id: Mapped[str | None] = mapped_column(String, nullable=True)
     second_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Phase 3: chosen for a blind second review when the first decision is made (spec 09).
+    needs_second_review: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (Index("ix_review_items_status_created", "status", "created_at"),)
 
 
 class ModelVersion(Base):
@@ -113,4 +121,36 @@ class ModelVersion(Base):
     status: Mapped[str] = mapped_column(String, default="candidate")
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        # Exactly one active version per detector (spec 03).
+        Index(
+            "uq_model_versions_one_active",
+            "detector",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
+
+
+class ShadowPrediction(Base):
+    __tablename__ = "shadow_predictions"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"))
+    model_version: Mapped[str] = mapped_column(String, index=True)
+    label: Mapped[str] = mapped_column(String)
+    scores: Mapped[dict] = mapped_column(JSON)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _ts()
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String)
+    action: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String, index=True)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = _ts()

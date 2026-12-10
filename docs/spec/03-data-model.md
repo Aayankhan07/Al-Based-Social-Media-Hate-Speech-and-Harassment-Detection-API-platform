@@ -1,6 +1,6 @@
 # 03 — Data model (Postgres)
 
-All tables use `created_at timestamptz NOT NULL DEFAULT now()`. Primary keys are text ULIDs with a type prefix (`key_`, `req_`, `fb_`, `rev_`, `mv_`, `shd_`) except where noted. JSON columns are `jsonb`.
+All tables use `created_at timestamptz NOT NULL DEFAULT now()`. Primary keys are text ULIDs with a type prefix (`key_`, `req_`, `fb_`, `rev_`, `mv_`, `shd_`, `aud_`) except where noted. <!-- changed during Phase 3 --> JSON columns are `jsonb`.
 
 ## users
 
@@ -83,6 +83,9 @@ Retention: `input_text` and `input_blob_uri` are nulled after 30 days by a sched
 | reviewed_at | timestamptz null | |
 | second_reviewer_id | text null | for agreement measurement |
 | second_label | text null | |
+| needs_second_review | boolean | default false; set when the first decision selects the item for a blind second review (09) <!-- added during Phase 3 --> |
+
+Index: (status, created_at).
 
 ## model_versions
 
@@ -110,6 +113,22 @@ Exactly one `active` row per detector at any time (enforced by a partial unique 
 | label | text | |
 | scores | jsonb | |
 | latency_ms | integer | |
+
+## audit_log
+
+<!-- added during Phase 3 -->
+
+| column | type | notes |
+| --- | --- | --- |
+| id | text PK | `aud_` + ULID (ml's `register.py` writes `aud_` + a UUID hex) |
+| actor_id | text | console user id, `key:<api key id>`, `cli:<os user>` or `system:purge` |
+| action | text | see `09-review-governance.md`, Audit log |
+| subject | text, indexed | the changed row: model version string, review item id, key id, user id, request id |
+| detail | jsonb | action-specific (`from`/`to`, label, counts) |
+
+Append-only: rows are never updated or deleted by the application.
+
+Row-level security: the Phase 3 migration enables RLS and revokes `anon`/`authenticated` on `shadow_predictions` and `audit_log` when those Supabase roles exist (see `docs/deploy.md`).
 
 ## usage_daily (materialised by a nightly job; also computable on the fly)
 
