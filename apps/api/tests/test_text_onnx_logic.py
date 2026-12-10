@@ -55,3 +55,5 @@ def test_targets_only_for_hate():
     assert _detector("hate").predict(_inp("woh kafir hai")).target_groups == TARGETS
     out = _detector("harassment").predict(_inp("woh kafir hai"))
     assert out.label == "harassment" and out.target_groups == []
+    assert _detector("offensive").predict(_inp("woh kafir hai")).target_groups == []
+    assert _detector("neutral").predict(_inp("woh acha hai")).target_groups == []
