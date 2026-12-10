@@ -96,3 +96,16 @@ Pending (Task 15).
 - The variant, implicit-threat and identity-term lexicons are starter lists awaiting the labelling team's review.
 - No new Urdu-script training data: the Phase 1 Urdu-script recall gap is measured (probes, `urdu_presentation`, `script_mix`) but not addressed with data.
 - Jigsaw subgroup AUCs use a 10,000-comment sample; small identities carry wider uncertainty.
+
+## Phase 1 model, test split, with the normaliser in front
+
+Not measured. The run `python -u -m moderation_ml.eval.evaluate --predictor onnx --artifact ../data/artifacts/text --data ../data/processed --suites "" --out ../data/eval/phase1-model-normalised.json` (laptop CPU, 4 cores, 22,029 test texts) did not finish within the 2 hour limit: started 19:13, stopped by hand at about 21:13 without writing an output file. So there is no macro-F1 under the Phase 2 normaliser to compare. The Phase 1 report values (`docs/phase-reports/phase1.md`, int8 model, raw text) are:
+
+| language | Phase 1 macro-F1 (raw text) | Phase 1 model with normaliser |
+| --- | --- | --- |
+| en | 0.772 | not measured |
+| ur | 0.858 | not measured |
+| ur-Latn | 0.774 | not measured |
+| overall | 0.786 | not measured |
+
+Follow-up: rerun with a smaller `--latency-sample` on a faster machine (or Kaggle) before deploying the normaliser ahead of the Task 14 retrain. Hold the deploy if any language drops by more than 1 point.
