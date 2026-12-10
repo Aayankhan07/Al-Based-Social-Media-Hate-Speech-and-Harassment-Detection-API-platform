@@ -23,6 +23,8 @@ Built from 500 items sampled from the test splits (balanced by label and languag
 
 Report per attack: accuracy on perturbed vs original, and the drop. Phase 2 exit: mean drop < 10 points, no single attack > 20 points.
 
+<!-- added during Phase 2: the 500 items are drawn round-robin over (language, label) cells of the test split (seed 20261205), so small cells are used up and larger ones fill the rest. An item an attack leaves unchanged is not counted for that attack. Drop = (accuracy on originals − accuracy on perturbed) × 100 against the gold label, over the items the attack changed. `metrics.json → robustness` also holds `label_kept` (share of predictions unchanged) and `suite_sha256` (hash of item ids and perturbed texts). -->
+
 Defence: the normaliser (`05-text-detector.md`, Normalisation) plus adversarial training augmentation in `finetune_xlmr.py` (`--augment adversarial`: apply a random attack to 30% of training items each epoch).
 
 ## Identity false-positive suite (`ml/eval/bias.py`)

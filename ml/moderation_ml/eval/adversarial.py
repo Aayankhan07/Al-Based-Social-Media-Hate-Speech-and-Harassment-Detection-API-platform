@@ -1,11 +1,15 @@
 """Adversarial suite: perturb test items with ten attacks (docs/spec/08-robustness-bias.md)."""
 
+import hashlib
 import random
 import re
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from moderation_api.normalize import load_variants
+
+from moderation_ml.schema import Record
 
 SEED = 20261205
 _WORD = re.compile(r"[^\W\d_]{3,}")
@@ -202,3 +206,71 @@ def random_attack(text: str, language: str, rng: random.Random) -> str:
     """One random applicable attack (training augmentation, `--augment adversarial`)."""
     names = [n for n, a in ATTACKS.items() if language in a.languages]
     return ATTACKS[rng.choice(names)].fn(text, rng) if names else text
+
+
+def sample_balanced(records: list[Record], n: int = 500, seed: int = SEED) -> list[Record]:
+    """Round-robin over (language, label) cells so the sample is balanced where data allows."""
+    cells: dict[tuple[str, str], list[Record]] = defaultdict(list)
+    for r in sorted(records, key=lambda r: r.id):
+        cells[(r.language, r.label)].append(r)
+    rng = random.Random(seed)
+    for recs in cells.values():
+        rng.shuffle(recs)
+    queues = [cells[k] for k in sorted(cells)]
+    out: list[Record] = []
+    i = 0
+    while len(out) < n and any(queues):
+        q = queues[i % len(queues)]
+        if q:
+            out.append(q.pop())
+        i += 1
+    return out
+
+
+def suite_hash(items: list[Record]) -> str:
+    h = hashlib.sha256()
+    for r in items:
+        for name, atk in ATTACKS.items():
+            if r.language in atk.languages:
+                h.update(f"{r.id}\t{name}\t{perturb(r.text, name, r.id)}\n".encode())
+    return h.hexdigest()
+
+
+def robustness_metrics(items: list[Record], predict: Callable[[list[str]], list[str]]) -> dict:
+    """Accuracy on original vs perturbed text per attack; drop in points (spec 08)."""
+    orig = predict([r.text for r in items])
+    attacks: dict[str, dict] = {}
+    for name, atk in ATTACKS.items():
+        rows = [
+            (r, p, perturb(r.text, name, r.id))
+            for r, p in zip(items, orig, strict=True)
+            if r.language in atk.languages
+        ]
+        # DECISION: an item the attack leaves unchanged measures nothing and is not counted.
+        rows = [x for x in rows if x[2] != x[0].text]
+        if not rows:
+            attacks[name] = {"n": 0}
+            continue
+        pert = predict([x[2] for x in rows])
+        acc_o = sum(r.label == p for r, p, _ in rows) / len(rows)
+        acc_p = sum(r.label == q for (r, _, _), q in zip(rows, pert, strict=True)) / len(rows)
+        kept = sum(p == q for (_, p, _), q in zip(rows, pert, strict=True)) / len(rows)
+        attacks[name] = {
+            "n": len(rows),
+            "acc_original": round(acc_o, 4),
+            "acc_perturbed": round(acc_p, 4),
+            "drop_points": round(100 * (acc_o - acc_p), 2),
+            "label_kept": round(kept, 4),
+        }
+    drops = {k: v["drop_points"] for k, v in attacks.items() if v["n"]}
+    mean_drop = round(sum(drops.values()) / len(drops), 2) if drops else 0.0
+    worst = max(drops, key=drops.get) if drops else None
+    return {
+        "n_items": len(items),
+        "suite_sha256": suite_hash(items),
+        "attacks": attacks,
+        "mean_drop_points": mean_drop,
+        "max_drop_points": drops[worst] if worst else 0.0,
+        "max_drop_attack": worst,
+        "passed": bool(drops) and mean_drop < 10 and drops[worst] <= 20,
+    }

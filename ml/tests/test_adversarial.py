@@ -3,7 +3,15 @@ import random
 import pytest
 from moderation_api.normalize import normalize
 
-from moderation_ml.eval.adversarial import ATTACKS, flagged_words, perturb, random_attack
+from moderation_ml.eval.adversarial import (
+    ATTACKS,
+    flagged_words,
+    perturb,
+    random_attack,
+    robustness_metrics,
+    sample_balanced,
+)
+from moderation_ml.schema import Record
 
 EN = "you are a stupid idiot person"
 UR_LATN = "tum bohat bewakoof ho kafir"
@@ -72,3 +80,32 @@ def test_random_attack_uses_language_attacks():
     outs = {random_attack(UR, "ur", rng) for _ in range(20)}
     assert all(any("؀" <= c <= "﻿" for c in o) for o in outs)
     assert random_attack("x", "xx", rng) == "x"
+
+
+def _rec(i, lang, label, text):
+    return Record(id=f"d:{i}", dataset="d", text=text, language=lang, label=label, split="test")
+
+
+def test_sample_balanced_round_robins_cells():
+    recs = [_rec(i, "en", "hate", "an idiot") for i in range(30)]
+    recs += [_rec(100 + i, "ur", "neutral", UR) for i in range(3)]
+    s = sample_balanced(recs, n=10)
+    assert len(s) == 10
+    assert sum(r.language == "ur" for r in s) == 3  # the small cell is used up, then the rest
+    assert [r.id for r in s] == [r.id for r in sample_balanced(recs, n=10)]
+
+
+def test_robustness_metrics_measures_drop():
+    items = [_rec(i, "en", "hate", "an idiot here") for i in range(4)]
+    items += [_rec(10 + i, "en", "neutral", "a lovely morning") for i in range(4)]
+
+    def predict(texts):  # only the exact word "idiot" is caught
+        return ["hate" if "idiot" in t else "neutral" for t in texts]
+
+    m = robustness_metrics(items, predict)
+    zw = m["attacks"]["zero_width"]
+    assert zw["n"] == 8 and zw["acc_original"] == 1.0 and zw["acc_perturbed"] == 0.5
+    assert zw["drop_points"] == 50.0
+    assert m["attacks"]["urdu_presentation"] == {"n": 0}
+    assert m["max_drop_points"] >= 50.0 and m["passed"] is False
+    assert len(m["suite_sha256"]) == 64
