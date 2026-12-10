@@ -40,6 +40,9 @@ def detector():
             "num_hidden_layers": 2,
             "num_attention_heads": 4,
             "max_position_embeddings": 77,
+            "bos_token_id": 1,
+            "eos_token_id": 2,
+            "pad_token_id": 0,
         },
         vision_config={
             "hidden_size": 32,
@@ -98,3 +101,24 @@ def test_explain_gives_spans_and_regions(detector):
 def test_corrupt_image_raises(detector):
     with pytest.raises(InvalidImage):
         detector.predict(DetectorInput(image=b"\x89PNG\r\n\x1a\nnot really"))
+
+
+def test_explain_leaves_no_param_grads(detector):
+    inp = DetectorInput(image=_png(), caption="look")
+    out = detector.predict(inp)
+    expl = detector.explain(inp, out)
+    assert expl.regions
+    for m in (detector.clip, detector.head):
+        assert all(p.grad is None for p in m.parameters())
+
+
+def test_features_rejects_unprojected_pooler_output(detector):
+    from types import SimpleNamespace
+
+    from moderation_api.detectors.image_clip import _features
+
+    bad = SimpleNamespace(pooler_output=torch.zeros(1, 32))  # hidden 32 != projection 16
+    with pytest.raises(TypeError):
+        _features(bad, detector.clip)
+    ok = SimpleNamespace(pooler_output=torch.zeros(1, 16))
+    assert _features(ok, detector.clip).shape[-1] == 16

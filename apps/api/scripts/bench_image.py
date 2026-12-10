@@ -22,6 +22,8 @@ def main() -> None:
     det = reg.get("image")
     exts = {".png", ".jpg", ".jpeg", ".webp"}
     files = sorted(p for p in folder.iterdir() if p.suffix.lower() in exts)[:n]
+    if not files:
+        sys.exit(f"no images in {folder}")
     det.predict(DetectorInput(image=files[0].read_bytes()))  # warm-up
     ms = []
     for f in files:

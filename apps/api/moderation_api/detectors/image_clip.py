@@ -105,6 +105,8 @@ class ImageClipDetector:
             cfg,
             version,
         )
+        d.clip.requires_grad_(False)
+        d.head.requires_grad_(False)
         return d
 
     def load(self) -> None:
@@ -123,6 +125,8 @@ class ImageClipDetector:
             torch.load(self.path / "fusion_head.pt", map_location="cpu", weights_only=True)
         )
         self.head.eval()
+        self.clip.requires_grad_(False)
+        self.head.requires_grad_(False)
         if self._ocr is None:
             import easyocr
 
@@ -133,6 +137,7 @@ class ImageClipDetector:
                 download_enabled=os.environ.get("EASYOCR_MODULE_PATH") is None,
             )
             self._ocr = reader.readtext
+        self._text_emb("")  # warm the fast tokenizer once (avoids a first-call race)
 
     def health(self) -> bool:
         return self.clip is not None
@@ -259,18 +264,17 @@ class ImageClipDetector:
         """Grad-CAM over the input of the last vision layer, for the head's label logit."""
         import torch
 
-        px = self._pixels(img).requires_grad_(True)  # forces a graph with frozen weights
+        # Params are frozen, so make the input require grad to force a graph.
+        px = self._pixels(img).requires_grad_(True)
         with torch.enable_grad():
             vis = self.clip.vision_model(pixel_values=px, output_hidden_states=True)
             acts = vis.hidden_states[-2]
-            acts.retain_grad()
             i_emb = torch.nn.functional.normalize(
                 self.clip.visual_projection(vis.pooler_output), dim=-1
             )
             logit = self.head(i_emb, self._text_emb(text))[0, label_idx]
-            self.clip.zero_grad(set_to_none=True)
-            logit.backward()
-        a, g = acts[0, 1:].detach(), acts.grad[0, 1:]
+            (grad,) = torch.autograd.grad(logit, acts)  # no param .grad is touched
+        a, g = acts[0, 1:].detach(), grad[0, 1:]
         cam = torch.relu((a * g.mean(0)).sum(-1)).numpy()
         side = int(round(len(cam) ** 0.5))
         return cam.reshape(side, side)
