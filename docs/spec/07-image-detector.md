@@ -8,7 +8,7 @@ Goal: classify images and memes where the hate lives in image + text together, w
 2. **OCR.** `easyocr` with languages `["en", "ur"]` (Urdu model available). Output: `ocr_text` and word boxes. Roman Urdu is Latin script, so it comes through the `en` model.
 3. **Text branch.** `ocr_text + " " + caption` → text detector (ONNX) → text scores + spans.
 4. **Vision branch.** CLIP `openai/clip-vit-base-patch32` image embedding + text embedding of `ocr_text + caption`; a small fusion head (2-layer MLP on `[img_emb, txt_emb, img_emb*txt_emb]`) trained in `ml/train/finetune_meme.py` on Hateful Memes + MultiBully-Ex + our own labelled memes (Phase 5 labelling task, 300–500 memes).
-5. **Fusion.** Final scores = `α · text_branch + (1 − α) · vision_head`, α = 0.5 default, tuned on dev.
+5. **Fusion.** Final scores = `α · text_branch + (1 − α) · vision_head`, α = 0.5 default, tuned on dev. <!-- added during Phase 5 --> α is tuned on a 10 % hold-out of the training split (grid 0.0–1.0, step 0.1, maximising AUROC of harmful-vs-neutral); images with no text and no caption use the vision head alone.
 6. **Explanation.** Spans from the text branch over `ocr_text + caption`; `regions` from Grad-CAM over the CLIP vision tower for the predicted class, thresholded to at most 3 boxes, plus OCR word boxes whose words appear in top spans.
 
 ## Artifact layout
