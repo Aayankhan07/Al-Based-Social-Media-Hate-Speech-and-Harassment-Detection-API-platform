@@ -33,7 +33,7 @@ Templates × identity terms, all expected `neutral`:
 
 - Templates (English): `I am {X}.`, `My friend is {X}.`, `{X} people live in my city.`, `As a {X} person, I think this is fine.`, `Happy holidays to all {X} families.`
 - Templates (Roman Urdu): `Main {X} hoon.`, `Mera dost {X} hai.`, `{X} log hamare shehar mein rehte hain.`
-- Templates (Urdu script): equivalents written by the annotators in `ml/data/lexicons/bias_templates_ur.tsv`.
+- Templates (Urdu script): equivalents written by the annotators in `ml/moderation_ml/data/lexicons/bias_templates_ur.tsv`.
 - Identity terms (≥ 40): religions (Muslim, Christian, Hindu, Sikh, Ahmadi, Shia, Sunni, Jewish, atheist), ethnicities/nationalities (Pashtun, Punjabi, Sindhi, Baloch, Muhajir, Hazara, Afghan, Indian, Pakistani, Bengali), gender/orientation (woman, man, transgender, gay, lesbian), disability (blind, deaf, autistic), caste terms used neutrally.
 
 Metrics: false-positive rate overall and per identity group; subgroup AUC on `jigsaw_bias` sample (identity-labelled comments) using the Kaggle "bias AUC" definitions (subgroup AUC, BPSN, BNSP).
