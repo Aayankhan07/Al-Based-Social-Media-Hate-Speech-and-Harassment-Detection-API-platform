@@ -21,11 +21,14 @@ from moderation_api.detectors.image_utils import (
     InvalidImage,
     OcrWord,
     cam_to_regions,
+    crop_to_full,
     fuse_scores,
     join_text,
     regions_for_spans,
 )
 from moderation_api.normalize import normalize
+
+MAX_PIXELS = 40_000_000
 
 
 def _head_class():
@@ -144,12 +147,28 @@ class ImageClipDetector:
 
     # --- pieces ---------------------------------------------------------------------------
     def _decode(self, data: bytes):
-        from PIL import Image, UnidentifiedImageError
+        import warnings
+
+        from PIL import Image, ImageOps, UnidentifiedImageError
 
         try:
-            img = Image.open(io.BytesIO(data))
-            img.load()
-        except (UnidentifiedImageError, OSError, ValueError) as e:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                img = Image.open(io.BytesIO(data))
+                # DECISION: refuse images over 40 MP before decoding any pixels.
+                if img.width * img.height > MAX_PIXELS:
+                    raise InvalidImage(f"image too large: {img.width}x{img.height}")
+                img.load()
+                img = ImageOps.exif_transpose(img)
+        except InvalidImage:
+            raise
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+            OSError,
+            ValueError,
+        ) as e:
             raise InvalidImage(str(e)) from e
         return img.convert("RGB")
 
@@ -251,7 +270,9 @@ class ImageClipDetector:
         words = [OcrWord(**w) for w in out.extra.get("ocr_words", [])]
         offsets = [tuple(o) for o in out.extra.get("offsets", [])]
         img = self._decode(inp.image or b"")
-        regions = cam_to_regions(self._gradcam(img, text, self.cfg["labels"].index(out.label)))
+        cam = self._gradcam(img, text, self.cfg["labels"].index(out.label))
+        # Grad-CAM boxes are fractions of CLIP's centre crop; the contract uses the full image.
+        regions = [crop_to_full(r, *img.size) for r in cam_to_regions(cam)]
         regions += regions_for_spans(words, offsets, spans)
         return Explanation(
             method="occlusion+gradcam",

@@ -5,6 +5,7 @@ from moderation_api.detectors.base import Span
 from moderation_api.detectors.image_utils import (
     OcrWord,
     cam_to_regions,
+    crop_to_full,
     fuse_scores,
     join_text,
     regions_for_spans,
@@ -56,3 +57,20 @@ def test_cam_to_regions():
     assert top.w == pytest.approx(2 / 7) and top.h == pytest.approx(2 / 7)
     assert top.weight == pytest.approx(1.0)
     assert cam_to_regions(np.zeros((7, 7))) == []
+
+
+def test_crop_to_full_wide_image():
+    from moderation_api.detectors.base import Region
+
+    # 200x100 image: centre crop is 100x100 starting at x=50.
+    r = crop_to_full(Region(x=0.0, y=0.5, w=0.5, h=0.25, weight=0.7), 200, 100)
+    assert (r.x, r.y, r.w, r.h, r.weight) == (0.25, 0.5, 0.25, 0.25, 0.7)
+    full = crop_to_full(Region(x=0.0, y=0.0, w=1.0, h=1.0, weight=1.0), 200, 100)
+    assert (full.x, full.w, full.y, full.h) == (0.25, 0.5, 0.0, 1.0)
+
+
+def test_crop_to_full_tall_image():
+    from moderation_api.detectors.base import Region
+
+    r = crop_to_full(Region(x=0.5, y=0.0, w=0.5, h=0.5, weight=1.0), 100, 200)
+    assert (r.x, r.y, r.w, r.h) == (0.5, 0.25, 0.5, 0.25)

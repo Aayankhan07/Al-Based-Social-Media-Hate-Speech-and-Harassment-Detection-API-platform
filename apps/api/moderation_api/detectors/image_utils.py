@@ -107,3 +107,15 @@ def cam_to_regions(cam: np.ndarray, threshold: float = 0.6, max_regions: int = 3
                 )
             )
     return sorted(regions, key=lambda r: -r.weight)[:max_regions]
+
+
+def crop_to_full(region: Region, width: int, height: int) -> Region:
+    """Map a box in CLIP's centre-square crop to fractions of the full image."""
+    s = min(width, height)
+    return Region(
+        x=(region.x * s + (width - s) / 2) / width,
+        y=(region.y * s + (height - s) / 2) / height,
+        w=region.w * s / width,
+        h=region.h * s / height,
+        weight=region.weight,
+    )

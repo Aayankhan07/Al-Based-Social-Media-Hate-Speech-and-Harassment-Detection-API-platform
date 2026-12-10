@@ -122,3 +122,29 @@ def test_features_rejects_unprojected_pooler_output(detector):
         _features(bad, detector.clip)
     ok = SimpleNamespace(pooler_output=torch.zeros(1, 16))
     assert _features(ok, detector.clip).shape[-1] == 16
+
+
+def test_oversized_image_is_invalid(detector):
+    buf = io.BytesIO()
+    PIL.new("1", (8000, 6000)).save(buf, format="PNG")  # 48 MP, a few KB
+    with pytest.raises(InvalidImage):
+        detector._decode(buf.getvalue())
+
+
+def test_decompression_bomb_is_invalid(detector, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    with pytest.raises(InvalidImage):
+        detector._decode(_png())  # 64x48 = 3072 px > 2 * 1000
+
+
+def test_exif_orientation_is_applied(detector):
+    from PIL import Image
+
+    im = PIL.new("RGB", (64, 32), "red")
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90 degrees
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", exif=exif)
+    assert detector._decode(buf.getvalue()).size == (32, 64)
