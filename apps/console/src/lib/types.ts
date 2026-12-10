@@ -11,10 +11,13 @@ export type KeyCreated = { id: string; name: string; prefix: string; key: string
 
 export type Span = { start: number; end: number; text: string; weight: number };
 
+export type Region = { x: number; y: number; w: number; h: number; weight: number };
+
 export type Explanation = {
   method: "occlusion" | "none" | "pending" | "failed" | string;
   spans: Span[];
   normalized_text: string | null;
+  regions: Region[];
 };
 
 export type Decision = {
@@ -37,6 +40,8 @@ export type TextModerationResponse = {
   latency_ms: number;
   created_at: string;
 };
+
+export type ImageModerationResponse = TextModerationResponse & { ocr_text: string };
 
 export type UsageDay = {
   date: string;

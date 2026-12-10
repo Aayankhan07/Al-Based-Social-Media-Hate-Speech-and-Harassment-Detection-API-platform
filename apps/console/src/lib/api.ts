@@ -16,8 +16,10 @@ export class ApiProblem extends Error {
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  // FormData bodies get no content-type so the browser sets the multipart boundary.
+  const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
   const headers: Record<string, string> = {
-    "content-type": "application/json",
+    ...(isForm ? {} : { "content-type": "application/json" }),
     ...(init.headers as Record<string, string>),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
