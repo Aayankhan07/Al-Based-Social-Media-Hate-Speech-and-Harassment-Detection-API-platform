@@ -21,3 +21,22 @@ Without k6 (Docker; `host.docker.internal` reaches the host's API):
       -e API_BASE_URL=http://host.docker.internal:8000 -e API_KEY=mk_test_... infra/k6/text.js
 
 Copy `results/latest.json` to `results/<date>-<setup>/text.json`, commit it, and record p50/p95 and RPS in `docs/phase-reports/phase1.md`.
+
+## Image endpoint — `POST /v1/moderate/image`
+
+`image.js` sends one image per request, one virtual user, sequentially, so it measures per-image latency rather than throughput. Thresholds: p95 < 2 s, error rate < 1 %. Each iteration picks a random image from `IMAGES`.
+
+Environment variables:
+
+- `API_BASE_URL` — API root (default `http://localhost:8000`).
+- `API_KEY` — API key sent as `Authorization: Bearer`.
+- `IMAGES` — comma-separated local image paths, e.g. `data/k6-images/a.jpg,data/k6-images/b.png`. Required; without it the script has nothing to send.
+- `ITERATIONS` — number of requests (default 100).
+- `SUMMARY_PATH` — optional output path for the summary JSON (default `infra/k6/results/latest-image.json`).
+
+Images come from git-ignored `data/` (synthetic images or Hateful Memes dev images). Never commit them, and never commit raw user content.
+
+    k6 run -e API_BASE_URL=http://localhost:8000 -e API_KEY=mk_test_... \
+      -e IMAGES=data/k6-images/a.jpg,data/k6-images/b.jpg -e ITERATIONS=100 infra/k6/image.js
+
+Check the result with `k6 inspect -e IMAGES= infra/k6/image.js` (parses the script without sending requests). Server-side `latency_ms` p50/p95 for `endpoint = 'image'` in the same window is the figure to record in `docs/phase-reports/phase5.md`.
