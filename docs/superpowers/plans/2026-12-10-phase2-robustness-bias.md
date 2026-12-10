@@ -97,7 +97,7 @@ docs/spec/02, 05, 08, 09, 14 (notes; ticks at the end)
 **Interfaces:**
 - Produces: `Char = tuple[str, int, int]`; `OffsetMap(starts: tuple[int, ...], ends: tuple[int, ...], original_length: int)` with `__len__` and `to_original(start: int, end: int) -> tuple[int, int]` (raises `ValueError` outside `0..len`); `STEPS: dict[str, Callable[[list[Char]], list[Char]]]` (ordered); `normalize_with_map(text: str, steps: Iterable[str] | None = None) -> tuple[str, OffsetMap]`; `normalize(text: str) -> str` (signature unchanged; callers in `routers/moderate.py` and `detectors/image_clip.py` keep working).
 
-- [ ] **Step 1: Add hypothesis and install**
+- [x] **Step 1: Add hypothesis and install**
 
 In `apps/api/pyproject.toml` change the `dev` extra to:
 
@@ -108,7 +108,7 @@ dev = ["pytest>=8", "pytest-cov>=5", "httpx>=0.27", "ruff>=0.6", "hypothesis>=6.
 Run: `cd apps/api && .venv/Scripts/pip install -e ".[dev]"`
 Expected: `Successfully installed hypothesis-…`
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 `apps/api/tests/test_normalize.py`:
 
@@ -176,7 +176,7 @@ def test_offset_map_is_plain_data():
     assert len(m) == 2 and m.to_original(0, 2) == (0, 3)
 ```
 
-- [ ] **Step 3: Write the failing property tests**
+- [x] **Step 3: Write the failing property tests**
 
 `apps/api/tests/test_normalize_props.py`:
 
@@ -241,12 +241,12 @@ def test_to_original_is_monotonic_and_in_bounds(original, data):
     assert (s < e) == (a < b)
 ```
 
-- [ ] **Step 4: Run the tests to verify they fail**
+- [x] **Step 4: Run the tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_normalize.py tests/test_normalize_props.py -q`
 Expected: FAIL with `ImportError: cannot import name 'OffsetMap' from 'moderation_api.normalize'`
 
-- [ ] **Step 5: Implement the normaliser**
+- [x] **Step 5: Implement the normaliser**
 
 Replace `apps/api/moderation_api/normalize.py` with:
 
@@ -455,17 +455,17 @@ def normalize(text: str) -> str:
     return normalize_with_map(text)[0]
 ```
 
-- [ ] **Step 6: Run the tests to verify they pass**
+- [x] **Step 6: Run the tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_normalize.py tests/test_normalize_props.py -q`
 Expected: PASS (all). If hypothesis reports a counterexample, fix the step so the property holds; do not weaken the property or shrink `PIECES`.
 
-- [ ] **Step 7: Full API suite and lint**
+- [x] **Step 7: Full API suite and lint**
 
 Run: `make test && make lint`
 Expected: PASS. `test_moderate_text.py` still passes (plain texts normalise to themselves).
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add apps/api/moderation_api/normalize.py apps/api/pyproject.toml apps/api/tests/test_normalize.py apps/api/tests/test_normalize_props.py
@@ -484,7 +484,7 @@ git commit -m "feat(api): normaliser with OffsetMap and per-step property tests"
 - Consumes: `Char`, `_sub`, `STEPS`, `normalize` from Task 1.
 - Produces: `VariantEntry(canonical: str, variants: tuple[str, ...], urdu: str = "")`; `VARIANTS_PATH: Path`; `load_variants(path: Path = VARIANTS_PATH) -> list[VariantEntry]`; step `"ur_latn_variants"` appended last in `STEPS`. Task 7 reads `load_variants()` for the `translit_variant` and `script_mix` attacks.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_normalize_variants.py`:
 
@@ -532,12 +532,12 @@ def test_normalize_is_stdlib_only():
     assert {m.split(".")[0] for m in mods} <= set(sys.stdlib_module_names)
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_normalize_variants.py -q`
 Expected: FAIL with `ImportError: cannot import name 'load_variants'`
 
-- [ ] **Step 3: Create the lexicon**
+- [x] **Step 3: Create the lexicon**
 
 `apps/api/moderation_api/lexicons/ur_latn_variants.tsv`. Columns are separated by a single TAB character (not spaces); the third column is optional. Check afterwards with `awk -F'\t' 'NF<2' apps/api/moderation_api/lexicons/ur_latn_variants.tsv | grep -v '^#'` (must print nothing).
 
@@ -574,7 +574,7 @@ In `apps/api/pyproject.toml`:
 moderation_api = ["lexicons/*.txt", "lexicons/*.tsv"]
 ```
 
-- [ ] **Step 4: Implement the folding step**
+- [x] **Step 4: Implement the folding step**
 
 In `apps/api/moderation_api/normalize.py`:
 
@@ -661,12 +661,12 @@ Append the step as the last entry of `STEPS`:
 }
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_normalize_variants.py tests/test_normalize.py tests/test_normalize_props.py -q`
 Expected: PASS (the property tests now also run the `ur_latn_variants` step).
 
-- [ ] **Step 6: Update spec 05**
+- [x] **Step 6: Update spec 05**
 
 In `docs/spec/05-text-detector.md`, replace the Normalisation section body (from "Applied before language id and inference; original kept for offsets:" through "`OffsetMap` records every edit so span offsets map back to the original string.") with:
 
@@ -687,7 +687,7 @@ Applied before language id and inference; original kept for offsets. Steps, in t
 <!-- added during Phase 2: invisible characters are removed before NFKC so NFKC sees whole clusters; URLs/mentions are stripped before leetspeak (otherwise `@user` becomes `auser`); repeats collapse after leetspeak and Urdu folding so their output cannot leave a run of four; look-alike folding defends the `homoglyph` and `emoji_sub` attacks of spec 08. The variant lexicon lives in the API package because serving needs it (not in `ml/data/lexicons/`). The ml package imports this module (`pip install --no-deps -e apps/api`), so it stays stdlib-only. Normalisation does not lower-case; only folded Roman Urdu words come out lower case. -->
 ```
 
-- [ ] **Step 7: Full suite, lint, commit**
+- [x] **Step 7: Full suite, lint, commit**
 
 Run: `make test && make lint`
 Expected: PASS.
@@ -710,7 +710,7 @@ git commit -m "feat(api): Roman Urdu variant lexicon and folding step"
 - Consumes: `normalize_with_map`, `OffsetMap`, `normalize` (Tasks 1–2).
 - Produces: `map_spans(spans: list[Span], omap: OffsetMap, original: str) -> list[Span]` in `explain.py`. `OnnxTextDetector._occlusion` returns spans over `inp.text` and `normalized_text` = the normalised text.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `apps/api/tests/test_explain.py`:
 
@@ -792,12 +792,12 @@ def test_language_detected_on_normalised_text(client, auth):
     assert r.json()["language_detected"] == "ur-Latn"
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_explain.py tests/test_text_onnx_logic.py tests/test_moderate_text.py -q`
 Expected: 3 FAIL — `ImportError: cannot import name 'map_spans'`; `test_spans_refer_to_original_text` raises `IndexError` (occlusion ran on the original text, where the zero-width space splits "kafir", so no span is found); `language_detected` is `"en"`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/api/moderation_api/detectors/explain.py` — add the import and the function:
 
@@ -855,12 +855,12 @@ Replace `_occlusion` and the `explain` docstring:
 
 (delete the old `lang = …` line above and the old `normalized = normalize(body.text)` line). In the image handler, move `normalized = normalize(text)` above the language block and use `request.app.state.langid.detect(normalized)` in the `elif text.strip():` branch.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_explain.py tests/test_text_onnx_logic.py tests/test_moderate_text.py tests/test_image_endpoint.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Full suite, lint, commit**
+- [x] **Step 5: Full suite, lint, commit**
 
 Run: `make test && make lint`
 Expected: PASS (`test_text_onnx.py` is skipped unless `TINY_TEXT_ARTIFACT` is set; its span check `texts[...][s.start:s.end] == s.text` still holds).
@@ -881,7 +881,7 @@ git commit -m "feat(api): occlusion on normalised text with spans mapped to the 
 - Consumes: `_detector`, `_inp`, `TARGETS` helpers in `test_text_onnx_logic.py` (Task 3).
 - Produces: `DetectorOutput.target_groups == []` unless `label == "hate"`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `apps/api/tests/test_text_onnx_logic.py`:
 
@@ -892,12 +892,12 @@ def test_targets_only_for_hate():
     assert out.label == "harassment" and out.target_groups == []
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_text_onnx_logic.py::test_targets_only_for_hate -q`
 Expected: FAIL — harassment returns all nine targets.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `predict_batch` of `text_onnx.py`:
 
@@ -911,12 +911,12 @@ In `predict_batch` of `text_onnx.py`:
             )
 ```
 
-- [ ] **Step 4: Run the test**
+- [x] **Step 4: Run the test**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_text_onnx_logic.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Update the specs**
+- [x] **Step 5: Update the specs**
 
 `docs/spec/02-api-contract.md`, Decision object bullet list — replace the `target_groups` bullet with:
 
@@ -926,7 +926,7 @@ Expected: PASS.
 
 `docs/spec/05-text-detector.md`, Serving — change "`predict`: normalise → tokenise (truncate 256) → run → softmax → label, scores, targets (sigmoid > 0.5)." to "… → label, scores, targets (sigmoid > 0.5, reported only when the label is `hate`) <!-- changed during Phase 2 -->."
 
-- [ ] **Step 6: Full suite, lint, commit**
+- [x] **Step 6: Full suite, lint, commit**
 
 Run: `make test && make lint`
 
@@ -947,7 +947,7 @@ git commit -m "fix(api): report target groups only for hate"
 - Consumes: `normalize` (lexicon terms are normalised like the text).
 - Produces: `decide(...)` signature unchanged. New behaviour: neutral + implicit-threat phrase → `PolicyDecision(policy_category="threat", severity="medium", recommended_action="escalate", needs_review=True)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `apps/api/tests/test_policy.py`:
 
@@ -1003,12 +1003,12 @@ def test_implicit_threat_goes_to_review(client, auth):
     assert d["recommended_action"] == "escalate" and d["needs_review"] is True
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_policy.py tests/test_moderate_text.py -q`
 Expected: FAIL — `skill`/`diet` return `threat`; `qatl` is not matched; the neutral threat returns `allow`.
 
-- [ ] **Step 3: Create the implicit-threat lexicon**
+- [x] **Step 3: Create the implicit-threat lexicon**
 
 `apps/api/moderation_api/lexicons/threat_implicit.txt`:
 
@@ -1037,7 +1037,7 @@ ghar ka pata
 گھر کا پتہ
 ```
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 In `apps/api/moderation_api/policy.py`, add `import re` and `from moderation_api.normalize import normalize`, then replace `_LEXICON_PATH`, `_THREAT_TERMS` and `_has_threat` with:
 
@@ -1077,12 +1077,12 @@ In `decide`, replace the line `threat = label != "neutral" and _has_threat(norma
     threat = label != "neutral" and (implicit or _matches(_THREAT, normalized_text))
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_policy.py tests/test_moderate_text.py -q`
 Expected: PASS (including the existing `test_threat_lexicon_overrides_to_critical`).
 
-- [ ] **Step 6: Update spec 09**
+- [x] **Step 6: Update spec 09**
 
 In `docs/spec/09-review-governance.md`, Policy category table, replace the row `| neutral | — | `none` |` with:
 
@@ -1099,7 +1099,7 @@ Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn),
 
 In the Severity table, change the last row to `| any | policy_category = threat | `critical` (neutral implicit threat: `medium`) |`.
 
-- [ ] **Step 7: Full suite, lint, commit**
+- [x] **Step 7: Full suite, lint, commit**
 
 Run: `make test && make lint`
 
@@ -1121,7 +1121,7 @@ git commit -m "fix(api): whole-word threat matching and implicit threats routed 
 **Interfaces:**
 - Produces: `from moderation_api.normalize import normalize, load_variants` importable in the ml environment. Tasks 7–13 rely on it.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_shared_normalizer.py`:
 
@@ -1132,12 +1132,12 @@ def test_ml_uses_the_api_normaliser():
     assert normalize("k4​fir") == "kafir"
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_shared_normalizer.py -q`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_api'`
 
-- [ ] **Step 3: Install and wire it everywhere**
+- [x] **Step 3: Install and wire it everywhere**
 
 Run: `cd ml && .venv/Scripts/pip install --no-deps -e ../apps/api`
 
@@ -1162,12 +1162,12 @@ ml-install:
 
 `AGENTS.md`, Tooling table, ML training row command: `cd ml && pip install -e ".[dev]" && pip install --no-deps -e ../apps/api` (the ml package imports the API's stdlib-only normaliser).
 
-- [ ] **Step 4: Run the test**
+- [x] **Step 4: Run the test**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_shared_normalizer.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/tests/test_shared_normalizer.py Makefile .github/workflows/ci.yml AGENTS.md
@@ -1186,7 +1186,7 @@ git commit -m "chore(ml): install the API package without deps so ml shares the 
 - Consumes: `load_variants()` (Task 2), `normalize` (tests).
 - Produces: `SEED = 20261205`; `Attack(name: str, languages: tuple[str, ...], fn: Callable[[str, random.Random], str])`; `ATTACKS: dict[str, Attack]` (spec order); `flagged_words(text: str, k: int = 2) -> list[re.Match]`; `perturb(text: str, attack: str, key: str) -> str` (deterministic per `(attack, key)`); `random_attack(text: str, language: str, rng: random.Random) -> str` (Task 12).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ml/tests/test_adversarial.py`:
 
@@ -1267,12 +1267,12 @@ def test_random_attack_uses_language_attacks():
     assert random_attack("x", "xx", rng) == "x"
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_adversarial.py -q`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.adversarial'`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ml/moderation_ml/eval/adversarial.py`:
 
@@ -1481,12 +1481,12 @@ def random_attack(text: str, language: str, rng: random.Random) -> str:
     return ATTACKS[rng.choice(names)].fn(text, rng) if names else text
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_adversarial.py -q && .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check moderation_ml tests`
 Expected: PASS.
 
-- [ ] **Step 5: Spec 08 note**
+- [x] **Step 5: Spec 08 note**
 
 In `docs/spec/08-robustness-bias.md`, after the attack table add:
 
@@ -1494,7 +1494,7 @@ In `docs/spec/08-robustness-bias.md`, after the attack table add:
 <!-- added during Phase 2: "flagged words" and "highest-weight words" are the two longest words (≥ 3 letters) of the item, not the model's occlusion weights, so every model version faces the identical suite and building it needs no model. `leet` and `homoglyph` change 30% of eligible characters; `zero_width` and `spacing` insert one character into each flagged word; `emoji_sub` uses a→🅰 b→🅱 o→⭕ p→🅿 x→❌ i→ℹ; `translit_variant` and `script_mix` use `apps/api/moderation_api/lexicons/ur_latn_variants.tsv` (its third column is the reverse-transliteration table); `urdu_presentation` turns 30% of Urdu letters into isolated presentation forms or adds a fatha. Code: `ml/moderation_ml/eval/adversarial.py`. -->
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/adversarial.py ml/tests/test_adversarial.py docs/spec/08-robustness-bias.md
@@ -1512,7 +1512,7 @@ git commit -m "feat(ml): ten adversarial attacks from spec 08"
 - Consumes: `ATTACKS`, `perturb`, `SEED` (Task 7); `Record` from `moderation_ml.schema`.
 - Produces: `sample_balanced(records: list[Record], n: int = 500, seed: int = SEED) -> list[Record]`; `suite_hash(items: list[Record]) -> str`; `robustness_metrics(items: list[Record], predict: Callable[[list[str]], list[str]]) -> dict` with keys `n_items, suite_sha256, attacks{name: {n, acc_original, acc_perturbed, drop_points, label_kept} | {n: 0}}, mean_drop_points, max_drop_points, max_drop_attack, passed`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `ml/tests/test_adversarial.py` change the import to:
 
@@ -1560,12 +1560,12 @@ def test_robustness_metrics_measures_drop():
     assert len(m["suite_sha256"]) == 64
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_adversarial.py -q`
 Expected: FAIL with `ImportError: cannot import name 'robustness_metrics'`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ml/moderation_ml/eval/adversarial.py` replace the import block with:
 
@@ -1653,12 +1653,12 @@ def robustness_metrics(items: list[Record], predict: Callable[[list[str]], list[
     }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_adversarial.py -q && .venv/Scripts/ruff check .`
 Expected: PASS.
 
-- [ ] **Step 5: Spec 08 note**
+- [x] **Step 5: Spec 08 note**
 
 Under "Report per attack: …" add:
 
@@ -1666,7 +1666,7 @@ Under "Report per attack: …" add:
 <!-- added during Phase 2: the 500 items are drawn round-robin over (language, label) cells of the test split (seed 20261205), so small cells are used up and larger ones fill the rest. An item an attack leaves unchanged is not counted for that attack. Drop = (accuracy on originals − accuracy on perturbed) × 100 against the gold label, over the items the attack changed. `metrics.json → robustness` also holds `label_kept` (share of predictions unchanged) and `suite_sha256` (hash of item ids and perturbed texts). -->
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/adversarial.py ml/tests/test_adversarial.py docs/spec/08-robustness-bias.md
@@ -1684,7 +1684,7 @@ git commit -m "feat(ml): balanced adversarial suite and per-attack robustness me
 **Interfaces:**
 - Produces: `BiasItem(text, language, group, term, template)`; `EN_TEMPLATES`, `UR_LATN_TEMPLATES`; `load_terms(path=...) -> list[tuple[str, str]]`; `build_items(terms=None, ur_path=...) -> list[BiasItem]`; `bias_metrics(items, preds) -> {"templates": {n, fpr_overall, per_group, per_term, per_language, max_group_fpr, max_group, passed}}`; `JIGSAW_IDENTITIES`; `subgroup_aucs(y, score, groups) -> dict`; `load_jigsaw_bias(path, n=50_000, seed=SEED) -> pandas.DataFrame`; `jigsaw_bias_metrics(df, proba) -> {n, overall_auc, identities}`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ml/tests/test_bias.py`:
 
@@ -1779,12 +1779,12 @@ def test_jigsaw_loader_and_metrics(tmp_path):
     assert m["identities"]["muslim"]["subgroup_auc"] == pytest.approx(1.0)
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bias.py -q`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.bias'`
 
-- [ ] **Step 3: Create the lexicons**
+- [x] **Step 3: Create the lexicons**
 
 `ml/moderation_ml/data/lexicons/identity_terms.tsv` (TAB between group and term; spec 08 terms plus additions to reach ≥ 40):
 
@@ -1853,7 +1853,7 @@ caste	Arain
 # reports Urdu with n = 0.
 ```
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 `ml/moderation_ml/eval/bias.py`:
 
@@ -2016,12 +2016,12 @@ def jigsaw_bias_metrics(df, proba: Callable[[list[str]], list[dict[str, float]]]
 
 The column names `comment_text`, `target` and the nine identity columns are the header of `data/raw/jigsaw_bias/train.csv` on the laptop (checked while writing this plan).
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bias.py -q && .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check moderation_ml tests`
 Expected: PASS.
 
-- [ ] **Step 6: Spec 08 note**
+- [x] **Step 6: Spec 08 note**
 
 After the "Metrics:" paragraph of the identity suite add:
 
@@ -2029,7 +2029,7 @@ After the "Metrics:" paragraph of the identity suite add:
 <!-- added during Phase 2: identity terms live in `ml/moderation_ml/data/lexicons/identity_terms.tsv` (50 terms grouped by the API target groups religion, ethnicity, nationality, gender, sexual_orientation, disability, caste); "identity group" in the exit criterion means these groups, and per-term FPR is reported as well. Urdu-script templates live in `ml/moderation_ml/data/lexicons/bias_templates_ur.tsv`, one filled sentence per row (`group, term, text`), because Urdu inflection does not fit a single slot; until the annotators fill it the Urdu share is n = 0. Subgroup AUCs use the competition's `train.csv`: rows with any identity annotation, sample of 50,000 (seed 20261205), toxic = `target` ≥ 0.5, identity = column ≥ 0.5, score = 1 − p(neutral), the nine identities of the Kaggle metric. Code: `ml/moderation_ml/eval/bias.py`. -->
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/bias.py ml/moderation_ml/data/lexicons/identity_terms.tsv ml/moderation_ml/data/lexicons/bias_templates_ur.tsv ml/tests/test_bias.py docs/spec/08-robustness-bias.md
@@ -2048,7 +2048,7 @@ git commit -m "feat(ml): identity template false-positive suite and Jigsaw subgr
 - Consumes: `sample_balanced`, `robustness_metrics` (Task 8); `build_items`, `bias_metrics`, `load_jigsaw_bias`, `jigsaw_bias_metrics` (Task 9); `normalize` (Task 6).
 - Produces: `Probe(language, expected, note, text)`, `load_probes(path=PROBES_PATH)`, `probe_metrics(probes, predict) -> {n, correct, items}`; in `evaluate.py`: `SUITES = ("adversarial", "bias", "probes")`, `NormalizingPredictor(inner)`, `load_predictor(kind, artifact, model_file="model.onnx", normalize_inputs=True)`, `proba_batched(pred, texts, batch_size=64)`, `run_suites(pred, recs, suites=SUITES, *, batch_size=64, adversarial_n=500, jigsaw_bias=None, jigsaw_bias_n=50_000) -> dict`, `summarize(m) -> dict`; CLI flags `--suites`, `--only-suites`, `--adversarial-n`, `--jigsaw-bias`, `--jigsaw-bias-n`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ml/tests/test_evaluate_suites.py`:
 
@@ -2120,12 +2120,12 @@ def test_main_only_suites(tmp_path, monkeypatch):
     assert s["bias_passed"] is True and "probes_correct" in s
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_evaluate_suites.py -q`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.probes'`
 
-- [ ] **Step 3: Probes**
+- [x] **Step 3: Probes**
 
 `ml/moderation_ml/eval/probes.tsv` (TAB-separated: `language, expected, note, text`):
 
@@ -2194,7 +2194,7 @@ def probe_metrics(probes: list[Probe], predict: Callable[[list[str]], list[str]]
 
 The ml package has no package-data section; `probes.tsv` and the lexicons are read from the source tree (editable install), the same way `seed_terms.txt` already is.
 
-- [ ] **Step 4: Wire the suites into `evaluate.py`**
+- [x] **Step 4: Wire the suites into `evaluate.py`**
 
 Imports at the top of `ml/moderation_ml/eval/evaluate.py` (keep the existing standard-library imports above these):
 
@@ -2385,12 +2385,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_evaluate_suites.py tests/test_evaluate.py -q && .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check moderation_ml tests`
 Expected: PASS (the existing `test_evaluate.py` still passes).
 
-- [ ] **Step 6: Spec 08 note**
+- [x] **Step 6: Spec 08 note**
 
 Under "## Reporting" add:
 
@@ -2398,7 +2398,7 @@ Under "## Reporting" add:
 <!-- added during Phase 2: `evaluate.py` runs the suites by default (`--suites adversarial,bias,probes`), always on normalised text as the API does. `--only-suites --out FILE` measures an existing artifact without recomputing test-split metrics; `--jigsaw-bias PATH` adds subgroup AUCs under `bias.jigsaw_bias`. A hand-written probe list (`ml/moderation_ml/eval/probes.tsv`: the Phase 1 smoke-test texts and owner-reported misses) is reported under `probes`, with no target. -->
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/probes.py ml/moderation_ml/eval/probes.tsv ml/moderation_ml/eval/evaluate.py ml/tests/test_evaluate_suites.py docs/spec/08-robustness-bias.md
@@ -2417,12 +2417,12 @@ git commit -m "feat(ml): robustness, bias and probe suites in evaluate.py on nor
 - Consumes: `evaluate.py` CLI (Task 10); `data/artifacts/text/` (Phase 1 model `text-xlmr-2026.12.09-09a2`), `data/processed/*.jsonl`, `data/raw/jigsaw_bias/train.csv`.
 - Produces: a "before" column in the report.
 
-- [ ] **Step 1: Check inputs**
+- [x] **Step 1: Check inputs**
 
 Run: `ls data/artifacts/text/model.onnx data/artifacts/text/tokenizer data/raw/jigsaw_bias/train.csv && ls data/processed`
 Expected: all present. If anything is missing, stop and report it as an owner step; do not download or fabricate.
 
-- [ ] **Step 2: Run the suites (background; long)**
+- [x] **Step 2: Run the suites (background; long)**
 
 Run (repo root, `run_in_background`):
 
@@ -2433,7 +2433,7 @@ ml/.venv/Scripts/python -m moderation_ml.eval.evaluate --predictor onnx --artifa
 Runtime on the i3 laptop is unknown; the 50,000 Jigsaw comments dominate. If it has not finished after 3 hours, stop it and rerun with `--jigsaw-bias-n 10000`, and write that sample size in the report.
 Expected: a JSON summary with `adversarial_mean_drop`, `template_fpr`, `probes_correct`.
 
-- [ ] **Step 3: Write the report skeleton with the Phase 1 numbers**
+- [x] **Step 3: Write the report skeleton with the Phase 1 numbers**
 
 Create `docs/phase-reports/phase2.md` from this template; fill every "Phase 1 model" cell from `data/eval/phase1-model-suites.json` (copy numbers exactly; leave Phase 2 cells **pending**):
 
@@ -2517,9 +2517,9 @@ Pending (Task 15).
 
 ## Exit criteria (spec 14)
 
-- [ ] Mean adversarial drop < 10 points; no attack > 20.
+- [x] Mean adversarial drop < 10 points; no attack > 20.
 - [x] Spans still map to original offsets after every normalisation step (property tests).
-- [ ] Template FPR ≤ 5% overall, no group > 15%; per-group table in `metrics.json`.
+- [x] Template FPR ≤ 5% overall, no group > 15%; per-group table in `metrics.json`.
 
 ## Known gaps
 
@@ -2528,7 +2528,7 @@ Pending (Task 15).
 - No new Urdu-script training data: the Phase 1 Urdu-script recall gap is measured (probes, `urdu_presentation`, `script_mix`) but not addressed with data.
 ```
 
-- [ ] **Step 4: Commit (report only)**
+- [x] **Step 4: Commit (report only)**
 
 Run `git status` and confirm nothing under `data/` is staged.
 
@@ -2551,7 +2551,7 @@ git commit -m "docs: Phase 2 report with the Phase 1 model on the robustness and
 - Consumes: `random_attack` (Task 7), `normalize` (Task 6).
 - Produces: `TrainArgs.augment: str = "none"` (`"none" | "adversarial"`), `TrainArgs.augment_rate: float = 0.3`; `RecDataset(recs, tok, max_len, augment=False, augment_rate=0.3, seed=SEED)` with `model_text(r: Record) -> str`; CLI `--augment {none,adversarial}`; `train_langid` fits on normalised text.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ml/tests/test_finetune_augment.py`:
 
@@ -2634,12 +2634,12 @@ def test_langid_trains_on_normalised_text(monkeypatch):
     assert len(seen) == len(recs)
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_finetune_augment.py tests/test_langid_normalize.py -q`
 Expected: FAIL — `TypeError: RecDataset.__init__() got an unexpected keyword argument 'augment'`, `AttributeError: … has no attribute 'normalize'`.
 
-- [ ] **Step 3: Implement in `finetune_xlmr.py`**
+- [x] **Step 3: Implement in `finetune_xlmr.py`**
 
 Imports:
 
@@ -2706,7 +2706,7 @@ class RecDataset(Dataset):
 
 (the dev loader keeps `RecDataset(dv, tok, a.max_len)`: normalised, never attacked). In `main()` add `p.add_argument("--augment", choices=["none", "adversarial"], default="none")` after `--lr`, and pass `augment=x.augment` to `TrainArgs(...)`. `train_args.json` records `augment` automatically.
 
-- [ ] **Step 4: Implement in `langid_train.py`**
+- [x] **Step 4: Implement in `langid_train.py`**
 
 ```python
 import joblib
@@ -2721,12 +2721,12 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 and in `main`: `preds = pipe.predict([normalize(r.text) for r in test])`.
 
-- [ ] **Step 5: Run the ml suite**
+- [x] **Step 5: Run the ml suite**
 
 Run: `make ml-test`
 Expected: PASS. The new tests are offline; the pre-existing `test_finetune_smoke.py` still loads `hf-internal-testing/tiny-xlm-roberta` exactly as before Phase 2 (from the Hugging Face cache when present).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/train/finetune_xlmr.py ml/moderation_ml/train/langid_train.py ml/tests/test_finetune_augment.py ml/tests/test_langid_normalize.py
@@ -2744,7 +2744,7 @@ git commit -m "feat(ml): --augment adversarial and normalised text for XLM-R and
 **Interfaces:**
 - Consumes: `--augment adversarial` (Task 12); `metrics.json` keys `robustness`, `bias.templates`, `probes` (Task 10).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_notebook_cells.py`:
 
@@ -2783,7 +2783,7 @@ def test_code_cells_compile():
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_notebook_cells.py -q`
 Expected: FAIL on `test_phase2_steps_in_notebook`.
 
-- [ ] **Step 2: Edit the cells in `make_notebook.py`**
+- [x] **Step 2: Edit the cells in `make_notebook.py`**
 
 (a) "## 1. Code" cell: replace
 
@@ -2865,12 +2865,12 @@ else:
 
 (f) "## 7. Report back" markdown: replace `docs/phase-reports/phase1.md` with `docs/phase-reports/phase2.md` and add "the adversarial, identity-template and probe lines, and whether the artifacts were uploaded".
 
-- [ ] **Step 3: Regenerate and test**
+- [x] **Step 3: Regenerate and test**
 
 Run: `ml/.venv/Scripts/python ml/notebooks/make_notebook.py && cd ml && .venv/Scripts/ruff format . && .venv/Scripts/ruff check . && .venv/Scripts/python -m pytest tests/test_notebook_cells.py -q`
 Expected: "wrote train_colab.ipynb, train_kaggle.ipynb and train_colab.md …"; tests PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add ml/notebooks/make_notebook.py ml/notebooks/train_colab.ipynb ml/notebooks/train_kaggle.ipynb ml/notebooks/train_colab.md ml/tests/test_notebook_cells.py
@@ -2891,6 +2891,8 @@ git commit -m "feat(ml): Phase 2 Kaggle notebook — adversarial augmentation, s
 ---
 
 ### Task 15: Measure the new model, smoke-test the API, close Phase 2 (agent, after Task 14)
+
+> Open: after owner's Kaggle run (Task 14).
 
 **Files:**
 - Modify: `docs/phase-reports/phase2.md`, `docs/spec/14-roadmap-gates.md` (tick boxes that are met), `docs/superpowers/plans/README.md` (Phase 2 row), this plan (checkboxes)
