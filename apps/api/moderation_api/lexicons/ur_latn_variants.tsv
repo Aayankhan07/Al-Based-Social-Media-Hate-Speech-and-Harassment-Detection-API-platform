@@ -1,0 +1,23 @@
+# Roman Urdu spelling variants, folded to the canonical form by moderation_api.normalize.
+# Format: canonical<TAB>comma-separated variants<TAB>Urdu-script form (optional, used by the
+# script_mix attack). Lower case. Starter list written during Phase 2; the labelling team
+# reviews and extends it (docs/spec/05-text-detector.md, Normalisation step 8).
+kafir	kaafir,kafirr,kaffir,kafeer	کافر
+chutiya	chutya,chootiya,chutia,chotiya	چوتیا
+bewakoof	bewaqoof,bewkoof,bewakuf,bevkoof	بیوقوف
+gadha	gadhaa,gaddha	گدھا
+kutta	kuta,kutaa,kuttaa	کتا
+kameena	kamina,kameenay	کمینہ
+harami	haraami,haramee,haramii	حرامی
+ullu	ulu,ulloo,uloo	الو
+jahil	jaahil,jahill	جاہل
+pagal	paagal,pagla	پاگل
+kanjar	kanjr,kanjjar	کنجر
+qatl	qatal,katal,katl	قتل
+nahi	nahin,nai,nhi,nahee	نہیں
+kya	kia,kyaa	کیا
+bohat	bahut,bohot,buht,bht	بہت
+tum	tm	تم
+yaar	yar	یار
+bhai	bhae,bhaii	بھائی
+acha	accha,achha	اچھا

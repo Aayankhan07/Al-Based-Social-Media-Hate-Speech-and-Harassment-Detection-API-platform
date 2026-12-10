@@ -9,9 +9,12 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 # One normalised character and the original range [start, end) it came from.
 Char = tuple[str, int, int]
+
+VARIANTS_PATH = Path(__file__).parent / "lexicons" / "ur_latn_variants.tsv"
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,28 @@ class OffsetMap:
             pos = self.starts[start] if start < len(self.starts) else self.original_length
             return pos, pos
         return self.starts[start], self.ends[end - 1]
+
+
+@dataclass(frozen=True)
+class VariantEntry:
+    canonical: str
+    variants: tuple[str, ...]
+    urdu: str = ""
+
+
+def load_variants(path: Path = VARIANTS_PATH) -> list[VariantEntry]:
+    out: list[VariantEntry] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("	")
+        variants = (
+            tuple(v.strip() for v in cols[1].split(",") if v.strip()) if len(cols) > 1 else ()
+        )
+        out.append(
+            VariantEntry(cols[0].strip(), variants, cols[2].strip() if len(cols) > 2 else "")
+        )
+    return out
 
 
 def _text(chars: list[Char]) -> str:
@@ -179,6 +204,47 @@ def collapse_repeats(chars: list[Char]) -> list[Char]:
     return _sub(chars, _REPEAT, lambda m: m.group(1) * 3)
 
 
+def _squeeze(w: str) -> str:
+    return re.sub(r"(.)\1+", r"\1", w)
+
+
+class _Folder:
+    def __init__(self, entries: Iterable[VariantEntry]) -> None:
+        exact: dict[str, set[str]] = {}
+        squeezed: dict[str, set[str]] = {}
+        for ent in entries:
+            for form in (ent.canonical, *ent.variants):
+                exact.setdefault(form.lower(), set()).add(ent.canonical)
+                squeezed.setdefault(_squeeze(form.lower()), set()).add(ent.canonical)
+        # An ambiguous key (two canonicals) is dropped rather than guessed.
+        self.exact = {k: next(iter(v)) for k, v in exact.items() if len(v) == 1}
+        self.squeezed = {k: next(iter(v)) for k, v in squeezed.items() if len(v) == 1}
+
+    def fold(self, word: str) -> str | None:
+        w = word.lower()
+        if w in self.exact:
+            return self.exact[w]
+        if "*" in w:
+            if sum(c != "*" for c in w) < 2:
+                return None
+            pat = re.compile(re.escape(w).replace(r"\*", "."))
+            hits = {c for k, c in self.exact.items() if len(k) == len(w) and pat.fullmatch(k)}
+            return hits.pop() if len(hits) == 1 else None
+        return self.squeezed.get(_squeeze(w))
+
+
+_FOLDER: _Folder | None = None
+_WORD = re.compile(r"(?<![A-Za-z*])[A-Za-z*]+(?![A-Za-z*])")
+
+
+def fold_ur_latn(chars: list[Char]) -> list[Char]:
+    global _FOLDER
+    if _FOLDER is None:
+        _FOLDER = _Folder(load_variants())
+    folder = _FOLDER
+    return _sub(chars, _WORD, lambda m: folder.fold(m.group(0)) or m.group(0))
+
+
 # Order matters (DECISION, see spec 05 note): invisible characters go first so NFKC sees whole
 # clusters; URLs and mentions go before leetspeak so "@user" is not read as "auser"; repeats
 # collapse after leetspeak and Urdu folding so their output cannot leave a run of 4.
@@ -190,6 +256,7 @@ STEPS: dict[str, Callable[[list[Char]], list[Char]]] = {
     "leet": fold_leet,
     "urdu_script": fold_urdu_script,
     "repeats": collapse_repeats,
+    "ur_latn_variants": fold_ur_latn,
 }
 
 

@@ -39,7 +39,7 @@ build-backend = "setuptools.build_meta"
 include = ["moderation_api*"]
 
 [tool.setuptools.package-data]
-moderation_api = ["lexicons/*.txt"]
+moderation_api = ["lexicons/*.txt", "lexicons/*.tsv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

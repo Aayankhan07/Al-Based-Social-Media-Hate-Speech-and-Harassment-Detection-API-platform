@@ -44,17 +44,20 @@ Process:
 
 ## Normalisation (`apps/api/moderation_api/normalize.py`, shared with `ml/` via copy-free import of the api package)
 
-Applied before language id and inference; original kept for offsets:
+Applied before language id and inference; original kept for offsets. Steps, in this order: <!-- changed during Phase 2: order and steps adjusted, see note -->
 
-1. Unicode NFKC.
-2. Remove zero-width and control characters (U+200B–U+200F, U+2060, U+FEFF, Cc category except newline).
-3. Collapse repeated characters beyond 3 (`soooooo` → `sooo`).
-4. Leetspeak map for Latin text: `0→o 1→i 3→e 4→a 5→s 7→t @→a $→s !→i` only inside alphabetic tokens.
-5. Strip URLs, @mentions (`@user`), keep hashtag words without `#`.
-6. Roman Urdu spelling folding (Phase 2): map common variants (`kafir/kaafir/kafirr`, `chutiya/ch*tiya/chutya`) using a lexicon `ml/data/lexicons/ur_latn_variants.tsv`.
-7. Urdu script: normalise Arabic/Urdu presentation forms (ی/ي, ک/ك, ہ/ه, remove tashkeel).
+1. Remove zero-width, BOM and control characters (U+200B–U+200F, U+2060, U+FEFF, variation selectors U+FE00–U+FE0F, Cc category except newline; tab and CR become a space).
+2. Look-alike letters to Latin: Cyrillic homoglyphs (а е о р с х у і and capitals) and letter emoji (🅰 🅱 🅾 🅿 ⭕ ❌).
+3. Unicode NFKC, per base character plus its combining marks.
+4. Strip URLs and @mentions at the start of a word (`@user`); keep hashtag words without `#`.
+5. Leetspeak map for Latin text: `0→o 1→i 3→e 4→a 5→s 7→t @→a $→s !→i` only inside tokens that contain an ASCII letter; a trailing run of `!` stays punctuation.
+6. Urdu script: Arabic letter forms to Urdu (ي/ى→ی, ك→ک, ه→ہ), remove tashkeel and tatweel. Presentation forms were already folded by NFKC (step 3).
+7. Collapse runs of the same visible character beyond 3 (`soooooo` → `sooo`); whitespace runs are kept.
+8. Roman Urdu spelling folding (Phase 2): map variants to a canonical form (`kafir/kaafir/kafirr`, `chutiya/ch*tiya/chutya`) using `apps/api/moderation_api/lexicons/ur_latn_variants.tsv` (`canonical<TAB>variants<TAB>Urdu form`): exact form first, then with repeated letters squeezed, then `*` as a one-letter wildcard when exactly one entry fits.
 
-`OffsetMap` records every edit so span offsets map back to the original string.
+`normalize_with_map(text) -> (normalized, OffsetMap)`: `OffsetMap` records, for every normalised character, the original range it came from, so span offsets map back to the original string. Every step is local to one whitespace-delimited word; `apps/api/tests/test_normalize_props.py` checks this after each step alone and after the full pipeline.
+
+<!-- added during Phase 2: invisible characters are removed before NFKC so NFKC sees whole clusters; URLs/mentions are stripped before leetspeak (otherwise `@user` becomes `auser`); repeats collapse after leetspeak and Urdu folding so their output cannot leave a run of four; look-alike folding defends the `homoglyph` and `emoji_sub` attacks of spec 08. The variant lexicon lives in the API package because serving needs it (not in `ml/data/lexicons/`). The ml package imports this module (`pip install --no-deps -e apps/api`), so it stays stdlib-only. Normalisation does not lower-case; only folded Roman Urdu words come out lower case. -->
 
 ## Language identification (`langid`)
 
