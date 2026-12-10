@@ -49,3 +49,9 @@ def test_spans_refer_to_original_text():
     span = out.explanation.spans[0]
     assert (span.start, span.end, span.text) == (4, 10, "ka\u200bfir")
     assert out.explanation.normalized_text == "tum kafir ho"
+
+
+def test_targets_only_for_hate():
+    assert _detector("hate").predict(_inp("woh kafir hai")).target_groups == TARGETS
+    out = _detector("harassment").predict(_inp("woh kafir hai"))
+    assert out.label == "harassment" and out.target_groups == []

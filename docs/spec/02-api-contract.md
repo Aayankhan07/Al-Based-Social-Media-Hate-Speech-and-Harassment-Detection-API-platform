@@ -71,7 +71,7 @@ Every moderation response includes:
 - `label`: `hate | offensive | harassment | neutral` (argmax of `scores`).
 - `scores`: all four, sum to 1.0 (±0.01).
 - `confidence`: equals `scores[label]`.
-- `target_groups`: subset of `religion, ethnicity, nationality, gender, sexual_orientation, disability, caste, political, other`; empty when label is `neutral` or `offensive`.
+- `target_groups`: subset of `religion, ethnicity, nationality, gender, sexual_orientation, disability, caste, political, other`; empty unless label is `hate`. <!-- changed during Phase 2: harassment no longer carries target groups; the target head trains only on hate rationales (HateXplain) and named gender/orientation groups for a plain insult in the Phase 1 smoke test. -->
 - `policy_category`: `threat | slur | dehumanisation | incitement | targeted_abuse | profanity | none` (see `09-review-governance.md`, Policy).
 - `severity`: `none | low | medium | high | critical`.
 - `recommended_action`: `allow | flag | limit | remove | escalate`.

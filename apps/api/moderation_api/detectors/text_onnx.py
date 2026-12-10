@@ -73,7 +73,9 @@ class OnnxTextDetector:
             label = max(scores, key=scores.get)
             targets = (
                 [t for t, v in zip(self.targets, tp, strict=True) if v > 0.5]
-                if label in ("hate", "harassment")
+                # DECISION (spec 02, Phase 2): target groups only for hate; the target head is
+                # trained on hate rationales and named groups on plain insults.
+                if label == "hate"
                 else []
             )
             if label == "neutral":

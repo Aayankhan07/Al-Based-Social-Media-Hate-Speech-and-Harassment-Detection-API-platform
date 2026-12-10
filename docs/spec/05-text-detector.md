@@ -88,7 +88,7 @@ Word 1–2-gram + char 2–5-gram TF-IDF, logistic regression with class weights
 ### Serving (`apps/api/moderation_api/detectors/text_onnx.py`)
 
 - Loads tokenizer + ONNX session (`onnxruntime` CPU, intra-op threads = `ONNX_THREADS`, default 2).
-- `predict`: normalise → tokenise (truncate 256) → run → softmax → label, scores, targets (sigmoid > 0.5).
+- `predict`: normalise → tokenise (truncate 256) → run → softmax → label, scores, targets (sigmoid > 0.5, reported only when the label is `hate`) <!-- changed during Phase 2 -->.
 - Explanation: occlusion (`explain.py`): split the normalised text into word tokens; build up to 32 variants each with one word replaced by the mask token; batch-run; weight = max(0, p_label(original) − p_label(masked)); normalise to [0,1]; keep top 10; map back via `OffsetMap`. Skip occlusion when `label == neutral` (spans empty, method `"none"`) to save latency. With `TEXT_EXPLANATIONS=deferred` (default) `predict()` returns method `"pending"` for flagged texts and occlusion runs in `explain()` after the response; `sync` computes it inside the request. <!-- added during Phase 1 -->
 
 ## Evaluation (`ml/eval/evaluate.py`)
