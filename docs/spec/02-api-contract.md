@@ -163,6 +163,12 @@ Response `200`:
 
 `regions` use fractions of image width/height.
 
+<!-- added during Phase 5 -->
+- `explanation.method` is `"pending"` for flagged images; spans and regions arrive via `GET /v1/requests/{id}/explanation` (method `occlusion+gradcam`), as for text.
+- `language_detected` is `"und"` when the image has no readable text and no caption.
+- Images are not stored; `input_hash` is the SHA-256 of the image bytes.
+- A file with a valid header that cannot be decoded is `415 unsupported_media_type`.
+
 ## POST /v1/moderate/thread
 
 Request:

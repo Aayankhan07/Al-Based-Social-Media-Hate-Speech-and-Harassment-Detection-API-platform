@@ -19,3 +19,13 @@ class TextModerationResponse(BaseModel):
     explanation: ExplanationOut
     latency_ms: int
     created_at: str
+
+
+class ImageModerationJson(BaseModel):
+    image_base64: str
+    caption: str | None = Field(default=None, max_length=2000)
+    language: str = "auto"
+
+
+class ImageModerationResponse(TextModerationResponse):
+    ocr_text: str

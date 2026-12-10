@@ -9,11 +9,15 @@ log = logging.getLogger(__name__)
 
 
 def complete_explanation(
-    app: FastAPI, request_id: str, inp: DetectorInput, out: DetectorOutput
+    app: FastAPI,
+    request_id: str,
+    inp: DetectorInput,
+    out: DetectorOutput,
+    detector: str = "text",
 ) -> None:
     """Compute a deferred explanation and store it on the request row."""
     try:
-        expl = app.state.registry.explain("text", inp, out)
+        expl = app.state.registry.explain(detector, inp, out)
     except Exception:
         log.exception("explanation failed for %s", request_id)
         expl = Explanation(method="failed", normalized_text=inp.normalized_text)
