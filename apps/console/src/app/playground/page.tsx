@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { DecisionCard } from "@/components/decision-card";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HighlightedText } from "@/components/highlighted-text";
+import { ImagePlayground } from "@/components/image-playground";
 import { KeyPicker } from "@/components/key-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { API_BASE, ApiProblem, apiFetch } from "@/lib/api";
 import { waitForExplanation } from "@/lib/explanation";
@@ -49,7 +51,9 @@ export default function PlaygroundPage() {
         );
       }
     } catch (err) {
-      toast.error(err instanceof ApiProblem ? `${err.problem.title}: ${err.problem.detail}` : String(err));
+      toast.error(
+        err instanceof ApiProblem ? `${err.problem.title}: ${err.problem.detail}` : String(err),
+      );
     } finally {
       setBusy(false);
     }
@@ -64,79 +68,97 @@ export default function PlaygroundPage() {
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
-      <form onSubmit={submit} className="space-y-4">
-        <h1 className="text-xl font-semibold">Playground</h1>
+    <div className="space-y-6">
+      <h1 className="text-xl font-semibold">Playground</h1>
+      <div className="max-w-md">
         <KeyPicker value={apiKey} onChange={setApiKey} />
-        <div className="space-y-2">
-          <Label htmlFor="text">Text</Label>
-          <Textarea
-            id="text"
-            rows={6}
-            required
-            maxLength={10000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="lang">Language</Label>
-          <select
-            id="lang"
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            {LANGS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-2">
-          <Button type="submit" disabled={busy || !apiKey || !text}>
-            {busy ? "Checking…" : "Moderate"}
-          </Button>
-          <Button type="button" variant="outline" onClick={copyCurl} disabled={!text}>
-            Copy as curl
-          </Button>
-        </div>
-      </form>
+      </div>
+      <Tabs defaultValue="text">
+        <TabsList>
+          <TabsTrigger value="text">Text</TabsTrigger>
+          <TabsTrigger value="image">Image</TabsTrigger>
+        </TabsList>
+        <TabsContent value="text">
+          <div className="grid gap-8 md:grid-cols-2">
+            <form onSubmit={submit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="text">Text</Label>
+                <Textarea
+                  id="text"
+                  rows={6}
+                  required
+                  maxLength={10000}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="lang">Language</Label>
+                <select
+                  id="lang"
+                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                >
+                  {LANGS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={busy || !apiKey || !text}>
+                  {busy ? "Checking…" : "Moderate"}
+                </Button>
+                <Button type="button" variant="outline" onClick={copyCurl} disabled={!text}>
+                  Copy as curl
+                </Button>
+              </div>
+            </form>
 
-      <section className="space-y-4" aria-live="polite">
-        {result ? (
-          <>
-            <DecisionCard decision={result.res.decision} />
-            <HighlightedText text={result.text} spans={result.res.explanation.spans} />
-            {result.res.explanation.method === "pending" && (
-              <p className="text-xs text-muted-foreground" data-testid="explanation-pending">
-                Finding the words behind this decision…
-              </p>
-            )}
-            {result.res.explanation.method === "failed" && (
-              <p className="text-xs text-muted-foreground">Word highlights are unavailable for this request.</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {result.res.model_version} · {result.res.language_detected} · {result.res.latency_ms} ms ·{" "}
-              <span className="font-mono">{result.res.request_id}</span>
-            </p>
-            <div className="flex gap-2">
-              <FeedbackDialog requestId={result.res.request_id} apiKey={apiKey} />
-              <Button variant="ghost" size="sm" onClick={() => setShowRaw((v) => !v)}>
-                {showRaw ? "Hide JSON" : "Show JSON"}
-              </Button>
-            </div>
-            {showRaw && (
-              <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
-                {JSON.stringify(result.res, null, 2)}
-              </pre>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Results appear here.</p>
-        )}
-      </section>
+            <section className="space-y-4" aria-live="polite">
+              {result ? (
+                <>
+                  <DecisionCard decision={result.res.decision} />
+                  <HighlightedText text={result.text} spans={result.res.explanation.spans} />
+                  {result.res.explanation.method === "pending" && (
+                    <p className="text-xs text-muted-foreground" data-testid="explanation-pending">
+                      Finding the words behind this decision…
+                    </p>
+                  )}
+                  {result.res.explanation.method === "failed" && (
+                    <p className="text-xs text-muted-foreground">
+                      Word highlights are unavailable for this request.
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {result.res.model_version} · {result.res.language_detected} ·{" "}
+                    {result.res.latency_ms} ms ·{" "}
+                    <span className="font-mono">{result.res.request_id}</span>
+                  </p>
+                  <div className="flex gap-2">
+                    <FeedbackDialog requestId={result.res.request_id} apiKey={apiKey} />
+                    <Button variant="ghost" size="sm" onClick={() => setShowRaw((v) => !v)}>
+                      {showRaw ? "Hide JSON" : "Show JSON"}
+                    </Button>
+                  </div>
+                  {showRaw && (
+                    <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
+                      {JSON.stringify(result.res, null, 2)}
+                    </pre>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">Results appear here.</p>
+              )}
+            </section>
+          </div>
+        </TabsContent>
+        <TabsContent value="image">
+          <ImagePlayground apiKey={apiKey} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

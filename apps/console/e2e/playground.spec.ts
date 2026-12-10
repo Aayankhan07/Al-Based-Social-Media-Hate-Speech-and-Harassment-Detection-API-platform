@@ -11,7 +11,7 @@ test("moderate text in the playground and see the highlighted span", async ({ pa
 
   await page.goto("/playground");
   await page.getByLabel("API key").fill(key);
-  await page.getByLabel("Text").fill("you stubhate people");
+  await page.getByRole("textbox", { name: "Text" }).fill("you stubhate people");
   await page.getByRole("button", { name: "Moderate" }).click();
   await expect(page.getByTestId("label-badge")).toHaveText("hate");
   await expect(page.getByTestId("highlighted").locator("mark")).toHaveText("stubhate");

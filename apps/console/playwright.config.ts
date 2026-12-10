@@ -19,6 +19,7 @@ export default defineConfig({
       env: {
         DATABASE_URL: `sqlite:///${dbFile}`,
         TEXT_DETECTOR: "stub",
+        IMAGE_DETECTOR: "stub",
         SUPABASE_JWT_SECRET: "test-secret",
         CORS_ORIGINS: "http://localhost:3100",
         REVIEW_SAMPLE_RATE: "0",
