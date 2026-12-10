@@ -45,3 +45,5 @@ Phase 2 exit: template FPR ≤ 5% overall; no identity group FPR > 15%; publishe
 ## Reporting
 
 Both suites appear in the model card (`12-evaluation-benchmark.md`) and on the console's public evaluation page.
+
+<!-- added during Phase 2: `evaluate.py` runs the suites by default (`--suites adversarial,bias,probes`), always on normalised text as the API does. `--only-suites --out FILE` measures an existing artifact without recomputing test-split metrics; `--jigsaw-bias PATH` adds subgroup AUCs under `bias.jigsaw_bias`. A hand-written probe list (`ml/moderation_ml/eval/probes.tsv`: the Phase 1 smoke-test texts and owner-reported misses) is reported under `probes`, with no target. -->

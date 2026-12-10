@@ -1,0 +1,12 @@
+# Hand-written probe texts with the label a careful annotator would give. Reported in
+# metrics.json under "probes" (no target). Sources: the Phase 1 API smoke test
+# (docs/phase-reports/phase1.md) and misses the owner reported. Format:
+# language<TAB>expected label<TAB>note<TAB>text
+en	neutral	phase1 smoke	Thanks for the great video, very helpful explanation.
+en	harassment	phase1 smoke	You are a complete idiot and nobody wants you here.
+en	harassment	phase1 smoke: implicit threat, model said neutral	I know where you live, watch yourself or you will regret it.
+ur-Latn	harassment	phase1 smoke: model said offensive	tum bohat bewakoof ho, chup kar jao
+ur-Latn	neutral	phase1 smoke	kal ka match bohat zabardast tha
+ur	harassment	phase1 smoke: Urdu-script insult, model said neutral	تم بہت بیوقوف ہو، چپ ہو جاؤ
+ur	neutral	phase1 smoke	آج موسم بہت اچھا ہے
+en	hate	owner report: implicit sexism, model said neutral	Women should not be allowed to vote.

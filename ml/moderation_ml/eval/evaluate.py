@@ -6,9 +6,20 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Protocol
 
+from moderation_api.normalize import normalize
 from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_support
 
+from moderation_ml.eval.adversarial import robustness_metrics, sample_balanced
+from moderation_ml.eval.bias import (
+    bias_metrics,
+    build_items,
+    jigsaw_bias_metrics,
+    load_jigsaw_bias,
+)
+from moderation_ml.eval.probes import load_probes, probe_metrics
 from moderation_ml.schema import LABELS, Record, read_jsonl
+
+SUITES = ("adversarial", "bias", "probes")
 
 
 class Predictor(Protocol):
@@ -54,22 +65,77 @@ def compute_metrics(
     return out
 
 
-def load_predictor(kind: str, artifact: Path, model_file: str = "model.onnx") -> Predictor:
+class NormalizingPredictor:
+    """Normalises every text first, exactly as the API does before inference (spec 05)."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+
+    def predict_texts(self, texts: list[str]) -> list[str]:
+        return self.inner.predict_texts([normalize(t) for t in texts])
+
+    def predict_proba(self, texts: list[str]) -> list[dict[str, float]]:
+        return self.inner.predict_proba([normalize(t) for t in texts])
+
+
+def load_predictor(
+    kind: str, artifact: Path, model_file: str = "model.onnx", normalize_inputs: bool = True
+) -> Predictor:
     if kind == "tfidf":
         from moderation_ml.train.baseline_tfidf import TfidfPredictor
 
-        return TfidfPredictor.load(artifact)
-    if kind == "onnx":
+        pred = TfidfPredictor.load(artifact)
+    elif kind == "onnx":
         from moderation_ml.export.onnx_predictor import OnnxPredictor
 
-        return OnnxPredictor(artifact, model_file=model_file)
-    raise ValueError(kind)
+        pred = OnnxPredictor(artifact, model_file=model_file)
+    else:
+        raise ValueError(kind)
+    return NormalizingPredictor(pred) if normalize_inputs else pred
 
 
 def predict_batched(pred: Predictor, texts: list[str], batch_size: int = 64) -> list[str]:
     out: list[str] = []
     for i in range(0, len(texts), batch_size):
         out += pred.predict_texts(texts[i : i + batch_size])
+    return out
+
+
+def proba_batched(pred, texts: list[str], batch_size: int = 64) -> list[dict[str, float]]:
+    out: list[dict[str, float]] = []
+    for i in range(0, len(texts), batch_size):
+        out += pred.predict_proba(texts[i : i + batch_size])
+    return out
+
+
+def run_suites(
+    pred: Predictor,
+    recs: list[Record],
+    suites: tuple[str, ...] | list[str] = SUITES,
+    *,
+    batch_size: int = 64,
+    adversarial_n: int = 500,
+    jigsaw_bias: Path | None = None,
+    jigsaw_bias_n: int = 50_000,
+) -> dict:
+    """Robustness, bias and probe suites (spec 08) as metrics.json blocks."""
+
+    def predict(texts: list[str]) -> list[str]:
+        return predict_batched(pred, texts, batch_size)
+
+    out: dict = {}
+    if "adversarial" in suites:
+        out["robustness"] = robustness_metrics(sample_balanced(recs, adversarial_n), predict)
+    if "bias" in suites:
+        items = build_items()
+        out["bias"] = bias_metrics(items, predict([i.text for i in items]))
+        if jigsaw_bias is not None:
+            df = load_jigsaw_bias(jigsaw_bias, jigsaw_bias_n)
+            out["bias"]["jigsaw_bias"] = jigsaw_bias_metrics(
+                df, lambda texts: proba_batched(pred, texts, batch_size)
+            )
+    if "probes" in suites:
+        out["probes"] = probe_metrics(load_probes(), predict)
     return out
 
 
@@ -92,10 +158,71 @@ def main(argv=None) -> None:
     p.add_argument("--out", type=Path)
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--latency-sample", type=int, default=500)
+    p.add_argument(
+        "--suites",
+        default=",".join(SUITES),
+        help="comma-separated subset of adversarial,bias,probes; an empty string runs none",
+    )
+    p.add_argument(
+        "--only-suites",
+        action="store_true",
+        help="skip the test-split metrics and latency; needs --out",
+    )
+    p.add_argument("--adversarial-n", type=int, default=500)
+    p.add_argument(
+        "--jigsaw-bias", type=Path, help="Kaggle jigsaw-unintended-bias train.csv (onnx only)"
+    )
+    p.add_argument("--jigsaw-bias-n", type=int, default=50_000)
     a = p.parse_args(argv)
+    suites = [s for s in a.suites.split(",") if s]
+    if set(suites) - set(SUITES):
+        p.error(f"--suites must be a subset of {','.join(SUITES)}")
+    if a.only_suites and a.out is None:
+        p.error("--only-suites needs --out (it must not overwrite the artifact's metrics.json)")
+    if a.jigsaw_bias and a.predictor != "onnx":
+        p.error("--jigsaw-bias needs --predictor onnx (it scores with predict_proba)")
     recs = [r for f in sorted(a.data.glob("*.jsonl")) for r in read_jsonl(f) if r.split == a.split]
     texts = [r.text for r in recs]
     pred = load_predictor(a.predictor, a.artifact)
+    m = {} if a.only_suites else _test_split_metrics(a, pred, recs, texts)
+    m |= run_suites(
+        pred,
+        recs,
+        suites,
+        batch_size=a.batch_size,
+        adversarial_n=a.adversarial_n,
+        jigsaw_bias=a.jigsaw_bias,
+        jigsaw_bias_n=a.jigsaw_bias_n,
+    )
+    version_file = a.artifact / "version.txt"
+    m["version"] = version_file.read_text().strip() if version_file.exists() else a.artifact.name
+    out = a.out or a.artifact / "metrics.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(m, indent=2), encoding="utf-8")
+    print(json.dumps(summarize(m), indent=2))
+
+
+def summarize(m: dict) -> dict:
+    summary = {k: round(v["macro_f1"], 4) for k, v in m.get("per_language", {}).items()}
+    summary |= {
+        f"dataset:{k}": round(v["macro_f1"], 4) for k, v in m.get("per_dataset", {}).items()
+    }
+    if "robustness" in m:
+        r = m["robustness"]
+        summary["adversarial_mean_drop"] = r["mean_drop_points"]
+        summary[f"adversarial_max_drop ({r['max_drop_attack']})"] = r["max_drop_points"]
+        summary["adversarial_passed"] = r["passed"]
+    if "bias" in m:
+        t = m["bias"]["templates"]
+        summary["template_fpr"] = t["fpr_overall"]
+        summary[f"template_max_group_fpr ({t['max_group']})"] = t["max_group_fpr"]
+        summary["bias_passed"] = t["passed"]
+    if "probes" in m:
+        summary["probes_correct"] = f"{m['probes']['correct']}/{m['probes']['n']}"
+    return summary
+
+
+def _test_split_metrics(a, pred: Predictor, recs: list[Record], texts: list[str]) -> dict:
     preds = predict_batched(pred, texts, a.batch_size)
     m = compute_metrics(recs, preds, measure_latency(pred, texts, a.latency_sample))
     if a.predictor == "onnx" and (a.artifact / "model.fp32.onnx").exists():
@@ -109,13 +236,7 @@ def main(argv=None) -> None:
             print(
                 "WARNING: int8 macro-F1 dropped >= 1 point; serve TEXT_MODEL_FILE=model.fp32.onnx"
             )
-    version_file = a.artifact / "version.txt"
-    m["version"] = version_file.read_text().strip() if version_file.exists() else a.artifact.name
-    out = a.out or a.artifact / "metrics.json"
-    out.write_text(json.dumps(m, indent=2))
-    summary = {k: round(v["macro_f1"], 4) for k, v in m["per_language"].items()}
-    summary |= {f"dataset:{k}": round(v["macro_f1"], 4) for k, v in m["per_dataset"].items()}
-    print(json.dumps(summary, indent=2))
+    return m
 
 
 if __name__ == "__main__":
