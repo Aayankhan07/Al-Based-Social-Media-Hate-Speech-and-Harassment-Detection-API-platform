@@ -63,3 +63,35 @@ def test_detector_missing_is_503(client, auth, app):
     r = _post(client, auth)
     assert r.status_code == 503
     assert r.json()["type"].endswith("detector_unavailable")
+
+
+def test_oversized_content_length_rejected_early(client, auth, settings):
+    settings.max_image_bytes = 1000
+    limit = 1000 * 4 // 3 + 64 * 1024
+    r = _post(client, auth, data=PNG + b"\x00" * (limit + 10))
+    assert r.status_code == 413
+    assert r.json()["type"].endswith("payload_too_large")
+
+
+def test_multipart_caption_must_be_text(client, auth):
+    files = {
+        "image": ("m.png", PNG, "image/png"),
+        "caption": ("c.txt", b"hi", "text/plain"),
+    }
+    r = client.post("/v1/moderate/image", files=files, headers=auth)
+    assert r.status_code == 400
+    assert r.json()["type"].endswith("validation_error")
+
+
+def test_corrupt_image_is_415(client, auth, app, monkeypatch):
+    from moderation_api.detectors.image_utils import InvalidImage
+
+    det = app.state.registry.get("image")
+
+    def boom(*a, **k):
+        raise InvalidImage("bad")
+
+    monkeypatch.setattr(det, "predict", boom)
+    r = _post(client, auth)
+    assert r.status_code == 415
+    assert r.json()["type"].endswith("unsupported_media_type")

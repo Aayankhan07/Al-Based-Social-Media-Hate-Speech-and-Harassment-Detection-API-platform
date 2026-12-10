@@ -105,8 +105,12 @@ async def _read_image_request(request: Request) -> tuple[bytes, str | None, str]
         if upload is None or isinstance(upload, str):
             raise ApiError(400, "validation_error", "multipart field 'image' is required")
         data = await upload.read()
-        caption = form.get("caption") or None
-        language = form.get("language") or "auto"
+        caption = form.get("caption")
+        language = form.get("language")
+        if not all(v is None or isinstance(v, str) for v in (caption, language)):
+            raise ApiError(400, "validation_error", "'caption' and 'language' must be text fields")
+        caption = caption or None
+        language = language or "auto"
     else:
         try:
             body = ImageModerationJson.model_validate(await request.json())
@@ -131,6 +135,10 @@ async def moderate_image(
     key: ApiKeyContext = Depends(rate_limit),
     db: Session = Depends(get_db),
 ) -> ImageModerationResponse:
+    limit = request.app.state.settings.max_image_bytes * 4 // 3 + 64 * 1024
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > limit:
+        raise ApiError(413, "payload_too_large", "request body is too large")
     data, caption, language = await _read_image_request(request)
     return await run_in_threadpool(
         _moderate_image, request, background, key, db, data, caption, language
