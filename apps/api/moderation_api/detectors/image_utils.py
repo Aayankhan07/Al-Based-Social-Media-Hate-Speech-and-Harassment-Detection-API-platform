@@ -1,0 +1,109 @@
+"""Image helpers with no torch/PIL dependency, so the API and its tests run without them."""
+
+from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
+
+from moderation_api.detectors.base import LABELS, Region, Span
+
+
+class InvalidImage(ValueError):
+    pass
+
+
+def sniff_image_type(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def fuse_scores(text: dict | None, head: dict, alpha: float) -> dict[str, float]:
+    if text is None:
+        mixed = {k: float(head[k]) for k in LABELS}
+    else:
+        mixed = {k: alpha * float(text[k]) + (1 - alpha) * float(head[k]) for k in LABELS}
+    total = sum(mixed.values()) or 1.0
+    return {k: v / total for k, v in mixed.items()}
+
+
+@dataclass
+class OcrWord:
+    text: str
+    x: float
+    y: float
+    w: float
+    h: float
+    conf: float
+
+
+def join_text(words: list[OcrWord], caption: str | None) -> tuple[str, list[tuple[int, int]]]:
+    """Text the text detector sees: OCR words, then the caption; offsets of each OCR word."""
+    parts: list[str] = []
+    offsets: list[tuple[int, int]] = []
+    pos = 0
+    for w in words:
+        if parts:
+            pos += 1
+        offsets.append((pos, pos + len(w.text)))
+        parts.append(w.text)
+        pos += len(w.text)
+    text = " ".join(parts)
+    if caption:
+        text = f"{text} {caption}" if text else caption
+    return text, offsets
+
+
+def regions_for_spans(
+    words: list[OcrWord],
+    offsets: list[tuple[int, int]],
+    spans: list[Span],
+    max_regions: int = 3,
+) -> list[Region]:
+    found: list[Region] = []
+    for w, (s, e) in zip(words, offsets, strict=True):
+        weight = max((sp.weight for sp in spans if sp.start < e and s < sp.end), default=None)
+        if weight is not None:
+            found.append(Region(x=w.x, y=w.y, w=w.w, h=w.h, weight=weight))
+    return sorted(found, key=lambda r: -r.weight)[:max_regions]
+
+
+def cam_to_regions(cam: np.ndarray, threshold: float = 0.6, max_regions: int = 3) -> list[Region]:
+    cam = np.asarray(cam, dtype=float)
+    peak = cam.max()
+    if peak <= 0:
+        return []
+    cam = cam / peak
+    rows, cols = cam.shape
+    seen = np.zeros_like(cam, dtype=bool)
+    regions: list[Region] = []
+    for r0 in range(rows):
+        for c0 in range(cols):
+            if seen[r0, c0] or cam[r0, c0] < threshold:
+                continue
+            cells, queue = [], deque([(r0, c0)])
+            seen[r0, c0] = True
+            while queue:
+                r, c = queue.popleft()
+                cells.append((r, c))
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and not seen[nr, nc]:
+                        if cam[nr, nc] >= threshold:
+                            seen[nr, nc] = True
+                            queue.append((nr, nc))
+            rs, cs = [p[0] for p in cells], [p[1] for p in cells]
+            regions.append(
+                Region(
+                    x=min(cs) / cols,
+                    y=min(rs) / rows,
+                    w=(max(cs) - min(cs) + 1) / cols,
+                    h=(max(rs) - min(rs) + 1) / rows,
+                    weight=float(np.mean([cam[p] for p in cells])),
+                )
+            )
+    return sorted(regions, key=lambda r: -r.weight)[:max_regions]
