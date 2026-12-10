@@ -32,3 +32,9 @@ def test_language_passthrough(client, auth):
         "/v1/moderate/text", json={"text": "salam", "language": "ur-Latn"}, headers=auth
     )
     assert r.json()["language_detected"] == "ur-Latn"
+
+
+def test_language_detected_on_normalised_text(client, auth):
+    # "nahin" folds to "nahi": two Roman Urdu stop words appear only after normalisation.
+    r = client.post("/v1/moderate/text", json={"text": "woh nahin"}, headers=auth)
+    assert r.json()["language_detected"] == "ur-Latn"

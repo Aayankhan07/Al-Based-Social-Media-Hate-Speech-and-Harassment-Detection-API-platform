@@ -55,8 +55,8 @@ def moderate_text(
     if body.language not in LANGUAGES:
         raise ApiError(422, "unsupported_language", "language must be one of auto, en, ur, ur-Latn")
 
-    lang = body.language if body.language != "auto" else request.app.state.langid.detect(body.text)
     normalized = normalize(body.text)
+    lang = body.language if body.language != "auto" else request.app.state.langid.detect(normalized)
     inp = DetectorInput(text=body.text, normalized_text=normalized, language=lang)
     out = registry.run("text", inp, settings.detector_timeout_s)
     sampled = sample_hit(request_id, settings.review_sample_rate)
@@ -168,13 +168,13 @@ def _moderate_image(request, background, key, db, data, caption, language):
         raise ApiError(415, "unsupported_media_type", "could not decode the image") from e
     ocr_text = out.extra.get("ocr_text", "")
     text = " ".join(p for p in (ocr_text, caption) if p)
+    normalized = normalize(text)
     if language != "auto":
         lang = language
     elif text.strip():
-        lang = request.app.state.langid.detect(text)
+        lang = request.app.state.langid.detect(normalized)
     else:
         lang = "und"  # DECISION: nothing readable to identify
-    normalized = normalize(text)
     sampled = sample_hit(request_id, settings.review_sample_rate)
     pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
     decision = Decision(

@@ -26,3 +26,15 @@ def test_occlusion_empty_when_no_drop():
 
 def test_occlusion_empty_text():
     assert occlusion_spans("   ", "hate", LABELS, fake_run) == []
+
+
+def test_map_spans_back_to_original_text():
+    from moderation_api.detectors.explain import map_spans
+    from moderation_api.normalize import normalize_with_map
+
+    original = "you are b\u200bad people"
+    text, omap = normalize_with_map(original)
+    assert text == "you are bad people"
+    spans = map_spans(occlusion_spans(text, "hate", LABELS, fake_run), omap, original)
+    assert spans[0].text == "b\u200bad"
+    assert original[spans[0].start : spans[0].end] == spans[0].text

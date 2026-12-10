@@ -4,6 +4,7 @@ from collections.abc import Callable
 import numpy as np
 
 from moderation_api.detectors.base import Span
+from moderation_api.normalize import OffsetMap
 
 _WORD = re.compile(r"\S+")
 
@@ -39,3 +40,13 @@ def occlusion_spans(
         for i in order
         if weights[i] > 0
     ]
+
+
+def map_spans(spans: list[Span], omap: OffsetMap, original: str) -> list[Span]:
+    """Move spans found in normalised text onto the original text (spec 04: offsets refer to
+    DetectorInput.text)."""
+    out = []
+    for sp in spans:
+        start, end = omap.to_original(sp.start, sp.end)
+        out.append(Span(start=start, end=end, text=original[start:end], weight=sp.weight))
+    return out

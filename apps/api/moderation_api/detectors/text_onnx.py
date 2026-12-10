@@ -12,7 +12,8 @@ from moderation_api.detectors.base import (
     Label,
     TargetGroup,
 )
-from moderation_api.detectors.explain import occlusion_spans
+from moderation_api.detectors.explain import map_spans, occlusion_spans
+from moderation_api.normalize import normalize_with_map
 
 
 def _softmax(x: np.ndarray) -> np.ndarray:
@@ -94,11 +95,19 @@ class OnnxTextDetector:
         return outs
 
     def _occlusion(self, inp: DetectorInput, label: str) -> Explanation:
-        spans = occlusion_spans(inp.text or "", label, self.labels, self._run)
-        return Explanation(method="occlusion", spans=spans, normalized_text=inp.normalized_text)
+        """Occlude words of the normalised text (what the model saw), then map the spans back
+        to the original text through the OffsetMap."""
+        original = inp.text or ""
+        normalized, omap = normalize_with_map(original)
+        spans = occlusion_spans(normalized, label, self.labels, self._run)
+        return Explanation(
+            method="occlusion",
+            spans=map_spans(spans, omap, original),
+            normalized_text=normalized,
+        )
 
     def explain(self, inp: DetectorInput, out: DetectorOutput) -> Explanation:
-        """Compute the explanation predict() deferred (occlusion over the original text)."""
+        """Compute the explanation predict() deferred (spans refer to the original text)."""
         if out.label == "neutral":
             return Explanation(method="none", normalized_text=inp.normalized_text)
         return self._occlusion(inp, out.label)
