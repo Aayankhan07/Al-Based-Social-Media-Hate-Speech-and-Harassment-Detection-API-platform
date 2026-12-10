@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DecisionCard } from "@/components/decision-card";
 import { FeedbackDialog } from "@/components/feedback-dialog";
@@ -16,27 +16,42 @@ import type { ImageModerationResponse } from "@/lib/types";
 
 export function ImagePlayground({ apiKey }: { apiKey: string }) {
   const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ caption: string; res: ImageModerationResponse } | null>(
-    null,
+  const [result, setResult] = useState<{
+    caption: string;
+    res: ImageModerationResponse;
+    preview: string;
+  } | null>(null);
+
+  // DECISION: object URLs are created in the change handler, kept in state, and revoked when
+  // replaced or on unmount, so a displayed result's preview is never revoked under it.
+  const urlRef = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    [],
   );
 
-  // DECISION: derive the object URL with useMemo (no setState in an effect); revoke on change.
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
+  function onFile(f: File | null) {
+    if (!f) return; // dialog cancelled: keep the current file and result
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    const url = URL.createObjectURL(f);
+    urlRef.current = url;
+    setFile(f);
+    setPreview(url);
+    setResult(null);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (!file || !preview) return;
     setBusy(true);
     try {
       const res = await moderateImage(file, caption, "auto", apiKey);
-      setResult({ caption, res });
+      setResult({ caption, res, preview: preview! });
       setBusy(false);
       if (res.explanation.method === "pending") {
         const done = await waitForExplanation(res.request_id, apiKey);
@@ -64,7 +79,7 @@ export function ImagePlayground({ apiKey }: { apiKey: string }) {
             id="image-file"
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
           />
           <p className="text-xs text-muted-foreground">PNG, JPEG or WEBP, up to 5 MB.</p>
         </div>
@@ -83,10 +98,10 @@ export function ImagePlayground({ apiKey }: { apiKey: string }) {
       </form>
 
       <section className="space-y-4" aria-live="polite">
-        {result && preview ? (
+        {result ? (
           <>
             <DecisionCard decision={result.res.decision} />
-            <RegionOverlay src={preview} regions={result.res.explanation.regions ?? []} />
+            <RegionOverlay src={result.preview} regions={result.res.explanation.regions ?? []} />
             <HighlightedText
               text={spanText(result.res.ocr_text, result.caption)}
               spans={result.res.explanation.spans}

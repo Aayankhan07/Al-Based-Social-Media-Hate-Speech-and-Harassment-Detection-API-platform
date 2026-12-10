@@ -10,6 +10,7 @@ export function RegionOverlay({ src, regions }: { src: string; regions: Region[]
         <div
           key={i}
           data-testid="region"
+          aria-label={`Region weight ${r.weight.toFixed(2)}`}
           title={`weight ${r.weight.toFixed(2)}`}
           className="absolute rounded-sm border-2 border-red-600"
           style={{

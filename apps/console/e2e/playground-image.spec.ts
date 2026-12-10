@@ -26,4 +26,12 @@ test("moderate an image and see the region overlay", async ({ page }) => {
   await expect(page.getByTestId("label-badge")).toHaveText("hate");
   await expect(page.getByTestId("region")).toHaveCount(1);
   await expect(page.getByTestId("highlighted").locator("mark")).toHaveText("stubhate");
+
+  // choosing another file clears the stale result until Moderate is pressed again
+  await page
+    .getByLabel("Image file")
+    .setInputFiles({ name: "n.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("region")).toHaveCount(0);
+  await page.getByRole("button", { name: "Moderate image" }).click();
+  await expect(page.getByTestId("region")).toHaveCount(1);
 });
