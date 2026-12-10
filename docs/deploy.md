@@ -73,7 +73,13 @@ The API verifies console sessions with whichever signing method the project uses
 
 At start the container runs `scripts/fetch_artifacts.py` (downloads `text/` and `langid/` from `HF_MODEL_REPO` when `artifacts/text/model.onnx` is missing), then `alembic upgrade head`, then uvicorn on port 8000.
 
-The Space image is built with `WITH_IMAGE=1` by the deploy workflow; artifacts `image/` are fetched from `HF_MODEL_REPO` at start.
+The deploy workflow builds the Space without the image stack by default. To serve images:
+
+1. Build once locally first: `docker build --build-arg WITH_IMAGE=1 apps/api`.
+2. Enable image builds for the Space by re-adding `sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` to the workflow's prepare step in `.github/workflows/deploy-api.yml`.
+3. Upload `image/` (including `version.txt`) to `HF_MODEL_REPO`, and only then set `IMAGE_DETECTOR=clip` on the Space; otherwise startup fails for all detectors. `image/` is fetched from `HF_MODEL_REPO` at start.
+
+`TEXT_EXPLANATIONS` also controls whether image explanations are deferred (`deferred`) or computed inline (`sync`).
 
 3. In GitHub → Settings → Secrets and variables → Actions:
    - secret `HF_TOKEN`: write token for the Space

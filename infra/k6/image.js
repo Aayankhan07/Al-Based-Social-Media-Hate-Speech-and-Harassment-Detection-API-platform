@@ -9,7 +9,11 @@ export const options = {
 };
 const BASE = __ENV.API_BASE_URL || "http://localhost:8000";
 const KEY = __ENV.API_KEY;
-const files = (__ENV.IMAGES || "").split(",").filter(Boolean).map((p) => open(p, "b"));
+const paths = (__ENV.IMAGES || "").split(",").filter(Boolean);
+if (paths.length === 0) {
+  throw new Error("set IMAGES=comma,separated,paths (absolute, or relative to infra/k6/)");
+}
+const files = paths.map((p) => open(p, "b"));
 
 export default function () {
   const data = files[Math.floor(Math.random() * files.length)];

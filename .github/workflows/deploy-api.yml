@@ -23,8 +23,8 @@ jobs:
           cp -r apps/api/. space/
           rm -rf space/tests space/.venv
           cp infra/hf-space/README.md space/README.md
-          # The Space serves images too; build with torch/easyocr.
-          sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile
+          # To build the Space with torch/easyocr (image detector), re-add after a local check:
+          #   sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile
       - name: push to the Space
         env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
         run: |
