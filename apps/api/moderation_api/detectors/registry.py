@@ -46,6 +46,15 @@ class DetectorRegistry:
             from moderation_api.detectors.image_stub import StubImageDetector
 
             img: Detector | None = StubImageDetector()
+        elif s.image_detector == "clip":
+            from moderation_api.detectors.image_clip import ImageClipDetector
+
+            img = ImageClipDetector(
+                s.image_model_path,
+                text_detector=self._detectors["text"],
+                threads=s.onnx_threads,
+                defer_explanations=s.text_explanations == "deferred",
+            )
         elif s.image_detector == "none":
             img = None
         else:

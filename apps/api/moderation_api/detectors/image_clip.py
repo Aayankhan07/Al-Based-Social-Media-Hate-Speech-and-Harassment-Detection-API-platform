@@ -1,0 +1,276 @@
+"""Image/meme detector: easyocr text + CLIP fusion head, fused with the text detector.
+
+torch, transformers, easyocr and PIL are imported lazily so the API runs without them
+when IMAGE_DETECTOR is not "clip".
+"""
+
+import io
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+
+from moderation_api.detectors.base import (
+    LABELS,
+    DetectorInput,
+    DetectorOutput,
+    Explanation,
+)
+from moderation_api.detectors.image_utils import (
+    InvalidImage,
+    OcrWord,
+    cam_to_regions,
+    fuse_scores,
+    join_text,
+    regions_for_spans,
+)
+from moderation_api.normalize import normalize
+
+
+def _head_class():
+    from torch import nn
+
+    class Head(nn.Module):
+        # Same layout as ml/moderation_ml/image/fusion.py FusionHead, so state dicts load.
+        def __init__(self, dim: int, hidden: int = 512, n_labels: int = 4):
+            super().__init__()
+            self.net = nn.Sequential(
+                nn.Linear(3 * dim, hidden), nn.ReLU(), nn.Dropout(0.2), nn.Linear(hidden, n_labels)
+            )
+
+        def forward(self, img, txt):
+            import torch
+
+            return self.net(torch.cat([img, txt, img * txt], dim=-1))
+
+    return Head
+
+
+def _Head(dim: int, hidden: int = 512):  # noqa: N802  (factory used by tests)
+    return _head_class()(dim, hidden)
+
+
+def _features(out, clip=None):
+    import torch
+
+    if isinstance(out, torch.Tensor):
+        return out
+    for name in ("image_embeds", "text_embeds"):
+        v = getattr(out, name, None)
+        if v is not None:
+            return v
+    v = getattr(out, "pooler_output", None)
+    if v is not None:
+        # Newer transformers may return the unprojected pooled output; refuse to use it silently.
+        dim = clip.config.projection_dim if clip is not None else None
+        if dim is None or v.shape[-1] != dim:
+            raise TypeError("CLIP returned an unprojected pooler_output")
+        return v
+    raise TypeError(f"unexpected CLIP output {type(out).__name__}")
+
+
+class ImageClipDetector:
+    name = "image"
+
+    def __init__(self, path, text_detector, threads=2, defer_explanations=True, ocr=None):
+        self.path = Path(path)
+        self.text = text_detector
+        self.threads = threads
+        self.defer = defer_explanations
+        self._ocr = ocr
+        self.version = ""
+        self.clip = None
+
+    @classmethod
+    def from_components(
+        cls,
+        *,
+        text_detector,
+        clip,
+        image_processor,
+        tokenizer,
+        head,
+        cfg,
+        version,
+        ocr,
+        defer_explanations=True,
+    ):
+        d = cls(".", text_detector, defer_explanations=defer_explanations, ocr=ocr)
+        d.clip, d.proc, d.tok, d.head, d.cfg, d.version = (
+            clip,
+            image_processor,
+            tokenizer,
+            head,
+            cfg,
+            version,
+        )
+        return d
+
+    def load(self) -> None:
+        import torch
+        from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
+
+        torch.set_num_threads(self.threads)
+        self.cfg = json.loads((self.path / "config.json").read_text())
+        self.version = (self.path / "version.txt").read_text().strip()
+        clip_dir = self.path / "clip"
+        self.clip = CLIPModel.from_pretrained(clip_dir).eval()
+        self.proc = CLIPImageProcessor.from_pretrained(clip_dir)
+        self.tok = CLIPTokenizerFast.from_pretrained(clip_dir)
+        self.head = _Head(self.cfg["dim"], self.cfg["hidden"])
+        self.head.load_state_dict(
+            torch.load(self.path / "fusion_head.pt", map_location="cpu", weights_only=True)
+        )
+        self.head.eval()
+        if self._ocr is None:
+            import easyocr
+
+            reader = easyocr.Reader(
+                self.cfg["ocr_langs"],
+                gpu=False,
+                model_storage_directory=os.environ.get("EASYOCR_MODULE_PATH"),
+                download_enabled=os.environ.get("EASYOCR_MODULE_PATH") is None,
+            )
+            self._ocr = reader.readtext
+
+    def health(self) -> bool:
+        return self.clip is not None
+
+    # --- pieces ---------------------------------------------------------------------------
+    def _decode(self, data: bytes):
+        from PIL import Image, UnidentifiedImageError
+
+        try:
+            img = Image.open(io.BytesIO(data))
+            img.load()
+        except (UnidentifiedImageError, OSError, ValueError) as e:
+            raise InvalidImage(str(e)) from e
+        return img.convert("RGB")
+
+    def _ocr_words(self, img) -> list[OcrWord]:
+        side = self.cfg.get("ocr_max_side", 1024)
+        scale = min(1.0, side / max(img.size))
+        small = (
+            img.resize((round(img.width * scale), round(img.height * scale))) if scale < 1 else img
+        )
+        w, h = small.size
+        words: list[OcrWord] = []
+        for box, text, conf in self._ocr(np.array(small)):
+            xs, ys = [p[0] for p in box], [p[1] for p in box]
+            for token in str(text).split():
+                words.append(
+                    OcrWord(
+                        token,
+                        min(xs) / w,
+                        min(ys) / h,
+                        (max(xs) - min(xs)) / w,
+                        (max(ys) - min(ys)) / h,
+                        float(conf),
+                    )
+                )
+        return words
+
+    def _text_emb(self, text: str):
+        import torch
+
+        enc = self.tok([text], padding=True, truncation=True, max_length=77, return_tensors="pt")
+        with torch.no_grad():
+            t = _features(
+                self.clip.get_text_features(
+                    input_ids=enc["input_ids"], attention_mask=enc["attention_mask"]
+                ),
+                self.clip,
+            )
+        return torch.nn.functional.normalize(t, dim=-1)
+
+    def _pixels(self, img):
+        return self.proc(images=[img], return_tensors="pt")["pixel_values"]
+
+    # --- Detector -------------------------------------------------------------------------
+    def predict(self, inp: DetectorInput) -> DetectorOutput:
+        import torch
+
+        img = self._decode(inp.image or b"")
+        words = self._ocr_words(img)
+        ocr_text = " ".join(w.text for w in words)
+        text, offsets = join_text(words, inp.caption)
+        with torch.no_grad():
+            i_emb = torch.nn.functional.normalize(
+                _features(self.clip.get_image_features(pixel_values=self._pixels(img)), self.clip),
+                dim=-1,
+            )
+            head_p = torch.softmax(self.head(i_emb, self._text_emb(text)), dim=-1)[0].tolist()
+        head_scores = dict(zip(self.cfg["labels"], head_p, strict=True))
+        text_out = None
+        if text.strip():
+            text_out = self.text.predict(
+                DetectorInput(text=text, normalized_text=normalize(text), language=inp.language)
+            )
+        scores = fuse_scores(text_out.scores if text_out else None, head_scores, self.cfg["alpha"])
+        label = max(LABELS, key=lambda k: scores[k])
+        targets = text_out.target_groups if (text_out and label != "neutral") else []
+        out = DetectorOutput(
+            label=label,
+            scores=scores,
+            target_groups=targets,
+            explanation=Explanation(method="none", normalized_text=normalize(text)),
+            model_version=self.version,
+            language=inp.language,
+            extra={
+                "ocr_text": ocr_text,
+                "text": text,
+                "ocr_words": [w.__dict__ for w in words],
+                "offsets": offsets,
+            },
+        )
+        if label != "neutral":
+            if self.defer:
+                out.explanation = Explanation(method="pending", normalized_text=normalize(text))
+            else:
+                out.explanation = self.explain(inp, out)
+        return out
+
+    def predict_batch(self, inps: list[DetectorInput]) -> list[DetectorOutput]:
+        return [self.predict(i) for i in inps]
+
+    def explain(self, inp: DetectorInput, out: DetectorOutput) -> Explanation:
+        text = out.extra.get("text", "")
+        if out.label == "neutral":
+            return Explanation(method="none", normalized_text=normalize(text))
+        spans = []
+        if text.strip():
+            t_inp = DetectorInput(text=text, normalized_text=normalize(text), language=inp.language)
+            explain = getattr(self.text, "explain", None)
+            spans = (explain(t_inp, out) if explain else self.text.predict(t_inp).explanation).spans
+        words = [OcrWord(**w) for w in out.extra.get("ocr_words", [])]
+        offsets = [tuple(o) for o in out.extra.get("offsets", [])]
+        img = self._decode(inp.image or b"")
+        regions = cam_to_regions(self._gradcam(img, text, self.cfg["labels"].index(out.label)))
+        regions += regions_for_spans(words, offsets, spans)
+        return Explanation(
+            method="occlusion+gradcam",
+            spans=spans,
+            regions=regions,
+            normalized_text=normalize(text),
+        )
+
+    def _gradcam(self, img, text: str, label_idx: int) -> np.ndarray:
+        """Grad-CAM over the input of the last vision layer, for the head's label logit."""
+        import torch
+
+        px = self._pixels(img).requires_grad_(True)  # forces a graph with frozen weights
+        with torch.enable_grad():
+            vis = self.clip.vision_model(pixel_values=px, output_hidden_states=True)
+            acts = vis.hidden_states[-2]
+            acts.retain_grad()
+            i_emb = torch.nn.functional.normalize(
+                self.clip.visual_projection(vis.pooler_output), dim=-1
+            )
+            logit = self.head(i_emb, self._text_emb(text))[0, label_idx]
+            self.clip.zero_grad(set_to_none=True)
+            logit.backward()
+        a, g = acts[0, 1:].detach(), acts.grad[0, 1:]
+        cam = torch.relu((a * g.mean(0)).sum(-1)).numpy()
+        side = int(round(len(cam) ** 0.5))
+        return cam.reshape(side, side)
