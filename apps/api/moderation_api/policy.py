@@ -1,9 +1,11 @@
+import re
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
 from moderation_api.detectors.base import Label, TargetGroup
+from moderation_api.normalize import normalize
 
 Severity = Literal["none", "low", "medium", "high", "critical"]
 Action = Literal["allow", "flag", "limit", "remove", "escalate"]
@@ -11,12 +13,19 @@ Category = Literal[
     "threat", "slur", "dehumanisation", "incitement", "targeted_abuse", "profanity", "none"
 ]
 
-_LEXICON_PATH = Path(__file__).parent / "lexicons" / "threat.txt"
-_THREAT_TERMS: tuple[str, ...] = tuple(
-    line.strip().lower()
-    for line in _LEXICON_PATH.read_text(encoding="utf-8").splitlines()
-    if line.strip()
-)
+_LEXICONS = Path(__file__).parent / "lexicons"
+
+
+def _load_patterns(name: str) -> tuple[re.Pattern, ...]:
+    """Whole-word, case-insensitive patterns. Terms pass through the same normaliser as the
+    text, so a folded spelling ("qatal" -> "qatl") still matches."""
+    lines = (_LEXICONS / name).read_text(encoding="utf-8").splitlines()
+    terms = {normalize(t.strip()).lower() for t in lines if t.strip() and not t.startswith("#")}
+    return tuple(re.compile(rf"(?<!\w){re.escape(t)}(?!\w)", re.IGNORECASE) for t in sorted(terms))
+
+
+_THREAT = _load_patterns("threat.txt")
+_IMPLICIT_THREAT = _load_patterns("threat_implicit.txt")
 
 
 class PolicyDecision(BaseModel):
@@ -26,9 +35,9 @@ class PolicyDecision(BaseModel):
     needs_review: bool
 
 
-def _has_threat(text: str) -> bool:
-    t = text.lower()
-    return any(term in t for term in _THREAT_TERMS)
+def _matches(patterns: tuple[re.Pattern, ...], text: str) -> bool:
+    t = text.replace("’", "'")
+    return any(p.search(t) for p in patterns)
 
 
 def _category(label: Label, conf: float, targets: list[TargetGroup], threat: bool) -> Category:
@@ -79,7 +88,16 @@ def decide(
     sample_hit: bool = False,
 ) -> PolicyDecision:
     conf = scores[label]
-    threat = label != "neutral" and _has_threat(normalized_text)
+    implicit = _matches(_IMPLICIT_THREAT, normalized_text)
+    if label == "neutral" and implicit:
+        # DECISION: the model saw no abuse but the wording is a known threat; a reviewer decides.
+        return PolicyDecision(
+            policy_category="threat",
+            severity="medium",
+            recommended_action="escalate",
+            needs_review=True,
+        )
+    threat = label != "neutral" and (implicit or _matches(_THREAT, normalized_text))
     category = _category(label, conf, target_groups, threat)
     severity = _severity(label, conf, category)
     action: Action = _ACTION[severity]

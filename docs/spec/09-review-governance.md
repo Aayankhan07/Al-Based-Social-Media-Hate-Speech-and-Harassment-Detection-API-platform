@@ -14,9 +14,10 @@ Pure function: `decide(label, scores, target_groups) -> PolicyDecision(policy_ca
 | harassment | threat lexicon match | `threat` |
 | harassment | otherwise | `targeted_abuse` |
 | offensive | — | `profanity` |
-| neutral | — | `none` |
+| neutral | implicit-threat phrase match (`threat_implicit.txt`) | `threat` (severity `medium`, action `escalate`, needs_review) <!-- added during Phase 2 --> |
+| neutral | otherwise | `none` |
 
-Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn), one term per line, matched on normalised text.
+Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn), one term per line, matched on normalised text as whole words, case-insensitive; the terms are normalised the same way. Implicit-threat phrases (`lexicons/threat_implicit.txt`: "i know where you live", "dekh lunga", …) count as a threat match for hate and harassment and route a neutral text to review. <!-- added during Phase 2: substring matching read "skill" as "kill" and "diet" as "die"; the Phase 1 smoke test showed "I know where you live, watch yourself…" classified neutral. -->
 
 ### Severity
 
@@ -30,7 +31,7 @@ Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn),
 | hate | < 0.6 | `medium` |
 | hate | 0.6–0.85 | `high` |
 | hate | ≥ 0.85 | `critical` |
-| any | policy_category = threat | `critical` |
+| any | policy_category = threat | `critical` (neutral implicit threat: `medium`) |
 
 ### Recommended action
 

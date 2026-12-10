@@ -1,0 +1,22 @@
+# Implicit-threat phrases (docs/spec/09-review-governance.md, Policy). Unlike threat.txt these
+# also act when the model says neutral: the text is escalated to a reviewer, never removed.
+# One phrase per line, matched as whole words on normalised text, case-insensitive.
+# Starter list written during Phase 2; the labelling team reviews and extends it.
+i know where you live
+watch your back
+watch yourself
+you will regret
+you'll regret
+you will pay for this
+you'll pay for this
+your days are numbered
+sleep with one eye open
+dekh lunga
+dekh lena
+bach ke rehna
+anjaam bura hoga
+ghar ka pata
+دیکھ لوں گا
+بچ کے رہنا
+انجام برا ہوگا
+گھر کا پتہ

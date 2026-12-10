@@ -55,3 +55,40 @@ def test_low_confidence_escalates_and_reviews():
 def test_sampled_review():
     d = decide("neutral", s(neutral=0.97), [], "hi", sample_hit=True)
     assert d.needs_review is True
+
+
+def test_threat_terms_match_whole_words_only():
+    d = decide("harassment", s(harassment=0.7, neutral=0.3), [], "skill issue, go on a diet")
+    assert d.policy_category == "targeted_abuse"
+
+
+def test_threat_lexicon_matches_folded_spelling():
+    # "qatal" is in threat.txt; the normaliser folds it to "qatl".
+    d = decide("hate", s(hate=0.7, neutral=0.3), [], "in ka qatl karo")
+    assert d.policy_category == "threat"
+
+
+def test_implicit_threat_escalates_neutral_text():
+    text = "I know where you live, watch yourself or you will regret it."
+    d = decide("neutral", s(neutral=0.86, harassment=0.14), [], text)
+    assert (d.policy_category, d.severity, d.recommended_action, d.needs_review) == (
+        "threat",
+        "medium",
+        "escalate",
+        True,
+    )
+
+
+def test_implicit_threat_on_flagged_text_is_critical():
+    d = decide("harassment", s(harassment=0.8, neutral=0.2), [], "tujhe dekh lunga")
+    assert (d.policy_category, d.severity) == ("threat", "critical")
+
+
+def test_curly_apostrophe_matches():
+    d = decide("neutral", s(neutral=0.9, hate=0.1), [], "you’ll regret this")
+    assert d.recommended_action == "escalate"
+
+
+def test_neutral_without_threat_unchanged():
+    d = decide("neutral", s(neutral=0.9, hate=0.1), [], "I will regret eating that cake")
+    assert d.recommended_action == "allow"
