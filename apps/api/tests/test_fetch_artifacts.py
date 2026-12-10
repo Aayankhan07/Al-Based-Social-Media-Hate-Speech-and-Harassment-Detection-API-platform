@@ -48,3 +48,19 @@ def test_missing_repo_fails_loudly(tmp_path):
         assert "HF_MODEL_REPO" in str(e)
     else:
         raise AssertionError("expected SystemExit")
+
+
+def test_fetches_image_artifacts_when_clip(tmp_path):
+    calls = []
+    env = {
+        "TEXT_DETECTOR": "stub",
+        "IMAGE_DETECTOR": "clip",
+        "IMAGE_MODEL_PATH": str(tmp_path / "image"),
+        "HF_MODEL_REPO": "org/repo",
+    }
+    assert fa.fetch(env, download=lambda **kw: calls.append(kw)) == "downloaded"
+    assert "image/*" in calls[0]["allow_patterns"]
+    assert "text/*" not in calls[0]["allow_patterns"]
+    (tmp_path / "image").mkdir()
+    (tmp_path / "image" / "fusion_head.pt").write_bytes(b"x")
+    assert fa.fetch(env, download=lambda **kw: calls.append(kw)) == "present"

@@ -62,6 +62,8 @@ The API verifies console sessions with whichever signing method the project uses
 | `HF_TOKEN` | secret | read token for the artifacts repo |
 | `HF_MODEL_REPO` | variable | `<owner>/moderation-artifacts` |
 | `TEXT_DETECTOR` | variable | `onnx` |
+| `IMAGE_DETECTOR` | variable | `clip` |
+| `REQUIRE_DETECTORS` | variable | `text,image` |
 | `LANGID_DETECTOR` | variable | `charngram` once `langid/` is uploaded, else `heuristic` |
 | `LANGID_MODEL_PATH` | variable | `./artifacts/langid` |
 | `ENV` | variable | `prod` |
@@ -70,6 +72,8 @@ The API verifies console sessions with whichever signing method the project uses
 | `ONNX_THREADS` | variable | `2` |
 
 At start the container runs `scripts/fetch_artifacts.py` (downloads `text/` and `langid/` from `HF_MODEL_REPO` when `artifacts/text/model.onnx` is missing), then `alembic upgrade head`, then uvicorn on port 8000.
+
+The Space image is built with `WITH_IMAGE=1` by the deploy workflow; artifacts `image/` are fetched from `HF_MODEL_REPO` at start.
 
 3. In GitHub → Settings → Secrets and variables → Actions:
    - secret `HF_TOKEN`: write token for the Space

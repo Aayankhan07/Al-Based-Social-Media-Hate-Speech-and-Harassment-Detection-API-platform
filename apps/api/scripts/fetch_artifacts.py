@@ -1,10 +1,12 @@
 """Download model artifacts from a private Hugging Face model repo at container start.
 
-Runs before migrations and the server. Does nothing unless TEXT_DETECTOR=onnx and the
-artifact directory has no model.onnx. The repo holds `text/` (and optionally `langid/`)
-laid out as in docs/spec/04-detector-interface.md.
+Runs before migrations and the server. Does nothing unless TEXT_DETECTOR=onnx (and the
+artifact directory has no model.onnx) or IMAGE_DETECTOR=clip (and no fusion_head.pt). The repo
+holds `text/` (and optionally `langid/`) and `image/` laid out as in
+docs/spec/04-detector-interface.md.
 
-Env: TEXT_DETECTOR, TEXT_MODEL_PATH (default ./artifacts/text), HF_MODEL_REPO, HF_TOKEN.
+Env: TEXT_DETECTOR, TEXT_MODEL_PATH (default ./artifacts/text), IMAGE_DETECTOR,
+IMAGE_MODEL_PATH (default ./artifacts/image), HF_MODEL_REPO, HF_TOKEN.
 """
 
 import os
@@ -14,22 +16,30 @@ from pathlib import Path
 
 
 def fetch(env: Mapping[str, str], download: Callable | None = None) -> str:
-    if env.get("TEXT_DETECTOR", "stub") != "onnx":
-        return "not-needed"
+    patterns: list[str] = []
     text_dir = Path(env.get("TEXT_MODEL_PATH") or "./artifacts/text")
-    if (text_dir / "model.onnx").exists():
+    image_dir = Path(env.get("IMAGE_MODEL_PATH") or "./artifacts/image")
+    if env.get("TEXT_DETECTOR", "stub") == "onnx" and not (text_dir / "model.onnx").exists():
+        patterns += ["text/*", "text/**", "langid/*"]
+    if env.get("IMAGE_DETECTOR", "none") == "clip" and not (image_dir / "fusion_head.pt").exists():
+        patterns += ["image/*", "image/**"]
+    needed = env.get("TEXT_DETECTOR", "stub") == "onnx" or env.get("IMAGE_DETECTOR") == "clip"
+    if not needed:
+        return "not-needed"
+    if not patterns:
         return "present"
     repo = env.get("HF_MODEL_REPO")
     if not repo:
-        sys.exit(f"{text_dir}/model.onnx is missing and HF_MODEL_REPO is not set")
+        sys.exit("model artifacts are missing and HF_MODEL_REPO is not set")
     if download is None:
         from huggingface_hub import snapshot_download as download
+    root = text_dir.parent if any(p.startswith("text") for p in patterns) else image_dir.parent
     download(
         repo_id=repo,
         repo_type="model",
         token=env.get("HF_TOKEN") or None,
-        local_dir=str(text_dir.parent),
-        allow_patterns=["text/*", "text/**", "langid/*"],
+        local_dir=str(root),
+        allow_patterns=patterns,
     )
     return "downloaded"
 
