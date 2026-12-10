@@ -83,7 +83,7 @@ docs/phase-reports/phase5.md
 **Interfaces:**
 - Produces: `MemeRecord` (pydantic: `id, dataset, image, text, label, target_groups, split, source_label`; `image` is a path relative to `data/raw`); `read_memes(path) -> list[MemeRecord]`; `write_memes(path, recs)`; `unify_hateful_memes(root: Path) -> list[MemeRecord]`; `write_meme_manifest(path, recs) -> str`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_memes.py`:
 
@@ -131,12 +131,12 @@ def test_roundtrip_and_manifest(tmp_path):
     assert write_meme_manifest(tmp_path / "m2.sha256", recs) != h1
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_memes.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.image'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/image/memes.py`:
 
@@ -234,12 +234,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && pytest tests/test_memes.py -v`
 Expected: PASS (2 tests)
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/07-image-detector.md`, under the datasets table, add:
 
@@ -247,7 +247,7 @@ In `docs/spec/07-image-detector.md`, under the datasets table, add:
 <!-- added during Phase 5 --> `multibully_ex` is deferred: access needs a request to its authors and its file layout is not known yet. Its loader is added to `ml/moderation_ml/image/memes.py` once the data is in hand. Hateful Memes is read from the licensed release laid out as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`.
 ```
 
-- [ ] **Step 6: Lint and commit**
+- [x] **Step 6: Lint and commit**
 
 ```bash
 cd ml && ruff check . && ruff format --check . && cd ..
@@ -276,7 +276,7 @@ Annotation CSV format (UTF-8, one row per image in `data/raw/own_memes/img/`):
 
 Disagreements go to `data/raw/own_memes/disagreements.csv` (`file,label_a,label_b,final`); a third person fills `final`.
 
-- [ ] **Step 1: Write the failing test** (append to `ml/tests/test_memes.py`)
+- [x] **Step 1: Write the failing test** (append to `ml/tests/test_memes.py`)
 
 ```python
 import pytest
@@ -339,12 +339,12 @@ def test_kappa_and_split():
     assert split_memes(recs)[0].split == out[0].split  # deterministic
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_memes.py -v`
 Expected: FAIL with `ImportError: cannot import name 'meme_kappa'`
 
-- [ ] **Step 3: Implement** (add to `ml/moderation_ml/image/memes.py`; add `import csv`, `import random`, `from collections import defaultdict` at the top)
+- [x] **Step 3: Implement** (add to `ml/moderation_ml/image/memes.py`; add `import csv`, `import random`, `from collections import defaultdict` at the top)
 
 ```python
 from moderation_ml.data.split import SEED
@@ -464,7 +464,7 @@ and in the dispatch:
         print(f"{len(recs)} records, manifest {write_meme_manifest(a.manifest, recs)[:12]}")
 ```
 
-- [ ] **Step 4: Write the guideline** `ml/moderation_ml/label/meme_guideline.md`:
+- [x] **Step 4: Write the guideline** `ml/moderation_ml/label/meme_guideline.md`:
 
 ```markdown
 # Labelling own memes
@@ -486,7 +486,7 @@ Labels and target groups follow `guideline.md` (text). These rules add what is s
 - Agreement goal: Cohen's κ ≥ 0.70 per label (printed by `python -m moderation_ml.image.memes own`).
 ```
 
-- [ ] **Step 5: Run tests, lint, commit**
+- [x] **Step 5: Run tests, lint, commit**
 
 Run: `cd ml && pytest tests/test_memes.py -v && ruff check . && ruff format --check .`
 Expected: PASS (5 tests)
@@ -506,7 +506,7 @@ git commit -m "feat(ml): own-meme annotation merge, agreement, split and guideli
 **Interfaces:**
 - Produces: `LABELS = ("hate","offensive","harassment","neutral")`, `NEUTRAL = 3`; `FusionHead(dim, hidden=512, n_labels=4, dropout=0.2)` with `forward(img, txt) -> logits` and attribute `net` (`nn.Sequential`: Linear(3·dim, hidden), ReLU, Dropout, Linear(hidden, n_labels)); `train_head(img, txt, y, *, epochs=30, lr=1e-3, batch=64, seed=SEED, hidden=512) -> FusionHead`; `head_proba(head, img, txt) -> np.ndarray (N,4)`; `fuse(text_p, head_p, has_text, alpha) -> np.ndarray`; `harm_score(p) -> np.ndarray` (= 1 − p_neutral); `tune_alpha(text_p, head_p, has_text, y) -> float` (ties → closest to 0.5); `proba_matrix(dicts) -> np.ndarray`.
 
-- [ ] **Step 1: Write the failing test** `ml/tests/test_fusion.py`
+- [x] **Step 1: Write the failing test** `ml/tests/test_fusion.py`
 
 ```python
 import numpy as np
@@ -568,12 +568,12 @@ def test_proba_matrix_orders_labels():
     np.testing.assert_allclose(m, [[0.1, 0.1, 0.1, 0.7]])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_fusion.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.image.fusion'`
 
-- [ ] **Step 3: Implement** `ml/moderation_ml/image/fusion.py`
+- [x] **Step 3: Implement** `ml/moderation_ml/image/fusion.py`
 
 ```python
 """Fusion head over frozen CLIP embeddings, and late fusion with the text detector."""
@@ -662,12 +662,12 @@ def proba_matrix(dicts: list[dict[str, float]]) -> np.ndarray:
     return np.array([[d[label] for label in LABELS] for d in dicts], dtype=np.float32)
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && pytest tests/test_fusion.py -v`
 Expected: PASS (4 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/image/fusion.py ml/tests/test_fusion.py
@@ -683,7 +683,7 @@ git commit -m "feat(ml): CLIP fusion head and alpha tuning"
 - Consumes: `MemeRecord` (Task 1).
 - Produces: `ClipEncoder(model, image_processor, tokenizer)` with `encode_images(list[PIL.Image]) -> np.ndarray (N, D)` and `encode_texts(list[str]) -> np.ndarray (N, D)` (both L2-normalised, float32), `save(out_dir)`, classmethod `from_pretrained(name_or_dir)`; `embed_records(recs, data_root, encoder, batch=32, cache=None) -> tuple[np.ndarray, np.ndarray]`.
 
-- [ ] **Step 1: Write the failing test** `ml/tests/test_clip_embed.py`
+- [x] **Step 1: Write the failing test** `ml/tests/test_clip_embed.py`
 
 ```python
 import numpy as np
@@ -750,12 +750,12 @@ def test_embed_records_uses_cache(tmp_path):
     np.testing.assert_array_equal(txt, txt2)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_clip_embed.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.image.clip_embed'`
 
-- [ ] **Step 3: Implement** `ml/moderation_ml/image/clip_embed.py`
+- [x] **Step 3: Implement** `ml/moderation_ml/image/clip_embed.py`
 
 ```python
 """Frozen CLIP image/text embeddings for meme records, cached to .npz."""
@@ -844,12 +844,12 @@ def embed_records(
     return img, txt
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && pytest tests/test_clip_embed.py -v`
 Expected: PASS (2 tests). If `get_image_features` returns a new output type, `_features` handles it; if the shape assertion fails, print `type(out)` and extend `_features`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/image/clip_embed.py ml/tests/test_clip_embed.py
@@ -866,7 +866,7 @@ git commit -m "feat(ml): frozen CLIP encoder with embedding cache"
 - Consumes: `read_memes`, `MemeRecord` (Task 1); `train_head`, `head_proba`, `tune_alpha`, `proba_matrix`, `LABELS` (Task 3); `ClipEncoder`, `embed_records` (Task 4); `OnnxPredictor(d).predict_proba(texts)` from `moderation_ml.export.onnx_predictor`.
 - Produces: `build_artifact(records, data_root, encoder, text_proba, out_dir, *, epochs=30, holdout=0.1, seed=SEED, cache=None) -> dict` writing `out_dir/{fusion_head.pt, config.json, labels.json, clip/}`. `config.json` keys: `dim, hidden, alpha, labels, ocr_langs, ocr_max_side, clip_size, n_train`. `text_proba: Callable[[list[str]], list[dict[str, float]]]`.
 
-- [ ] **Step 1: Write the failing test** `ml/tests/test_finetune_meme.py`
+- [x] **Step 1: Write the failing test** `ml/tests/test_finetune_meme.py`
 
 ```python
 import hashlib
@@ -929,12 +929,12 @@ def test_build_artifact(tmp_path):
         "hate", "offensive", "harassment", "neutral"]
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_finetune_meme.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.train.finetune_meme'`
 
-- [ ] **Step 3: Implement** `ml/moderation_ml/train/finetune_meme.py`
+- [x] **Step 3: Implement** `ml/moderation_ml/train/finetune_meme.py`
 
 ```python
 """Train the meme fusion head on frozen CLIP embeddings and write artifacts/image/.
@@ -1039,14 +1039,14 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && pytest tests/test_finetune_meme.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Spec note** — in `docs/spec/07-image-detector.md` step 5 (Fusion), append: `<!-- added during Phase 5 --> α is tuned on a 10 % hold-out of the training split (grid 0.0–1.0, step 0.1, maximising AUROC of harmful-vs-neutral); images with no text and no caption use the vision head alone.`
+- [x] **Step 5: Spec note** — in `docs/spec/07-image-detector.md` step 5 (Fusion), append: `<!-- added during Phase 5 --> α is tuned on a 10 % hold-out of the training split (grid 0.0–1.0, step 0.1, maximising AUROC of harmful-vs-neutral); images with no text and no caption use the vision head alone.`
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/train/finetune_meme.py ml/tests/test_finetune_meme.py docs/spec/07-image-detector.md
@@ -1063,7 +1063,7 @@ git commit -m "feat(ml): build the image artifact (fusion head, alpha, CLIP weig
 - Consumes: Tasks 1, 3, 4, 5.
 - Produces: `MemePredictor(artifact_dir, encoder, text_proba)` with `predict_proba(recs, data_root, cache=None) -> np.ndarray`; `auroc(y, p) -> float | None`; `compute_image_metrics(recs, probs) -> dict` (`overall` and `per_dataset`, each `{n, accuracy, macro_f1, auroc}`); `word_accuracy(ref, hyp) -> float`; `make_version(backbone, metrics_path, manifests_dir, detector="text") -> str` (adds `"openai/clip-vit-base-patch32": "clip"`).
 
-- [ ] **Step 1: Write the failing test** `ml/tests/test_evaluate_image.py`
+- [x] **Step 1: Write the failing test** `ml/tests/test_evaluate_image.py`
 
 ```python
 from pathlib import Path
@@ -1112,12 +1112,12 @@ def test_image_version(tmp_path: Path):
     assert v.startswith("image-clip-")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_evaluate_image.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.evaluate_image'`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ml/moderation_ml/export/register.py` — change `_SHORT` and `make_version`:
 
@@ -1291,12 +1291,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run tests** — `cd ml && pytest -q` (all ml tests, including the existing text `make_version` callers, which keep the default `detector="text"`)
+- [x] **Step 4: Run tests** — `cd ml && pytest -q` (all ml tests, including the existing text `make_version` callers, which keep the default `detector="text"`)
 Expected: PASS
 
-- [ ] **Step 5: Spec note** — in `docs/spec/07-image-detector.md` under Evaluation, append: `<!-- added during Phase 5 --> Classification metrics use each dataset's provided meme text (Hateful Memes ships it; own memes are transcribed by annotator A), so they measure the model, not OCR. OCR is measured separately as word accuracy on the hand-checked Urdu sample (`--ocr-sample`). Serving latency is measured in the API (Task 11 bench, Task 15).`
+- [x] **Step 5: Spec note** — in `docs/spec/07-image-detector.md` under Evaluation, append: `<!-- added during Phase 5 --> Classification metrics use each dataset's provided meme text (Hateful Memes ships it; own memes are transcribed by annotator A), so they measure the model, not OCR. OCR is measured separately as word accuracy on the hand-checked Urdu sample (`--ocr-sample`). Serving latency is measured in the API (Task 11 bench, Task 15).`
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/image/predictor.py ml/moderation_ml/eval/evaluate_image.py ml/moderation_ml/export/register.py ml/tests/test_evaluate_image.py docs/spec/07-image-detector.md
@@ -1339,7 +1339,7 @@ No new code. Produces the artifact and the numbers for the report. Run from the 
 - Consumes: `LABELS`, `Region`, `Span` from `moderation_api.detectors.base`.
 - Produces: `sniff_image_type(data: bytes) -> str | None` (`"png"|"jpeg"|"webp"`); `class InvalidImage(ValueError)`; `fuse_scores(text: dict | None, head: dict, alpha: float) -> dict[str, float]`; `@dataclass OcrWord(text, x, y, w, h, conf)` (fractions of image size); `join_text(words, caption) -> tuple[str, list[tuple[int, int]]]` (offsets of each word in the joined text); `regions_for_spans(words, offsets, spans, max_regions=3) -> list[Region]`; `cam_to_regions(cam: np.ndarray, threshold=0.6, max_regions=3) -> list[Region]`.
 
-- [ ] **Step 1: Write the failing test** `apps/api/tests/test_image_utils.py`
+- [x] **Step 1: Write the failing test** `apps/api/tests/test_image_utils.py`
 
 ```python
 import numpy as np
@@ -1402,12 +1402,12 @@ def test_cam_to_regions():
     assert cam_to_regions(np.zeros((7, 7))) == []
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_image_utils.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_api.detectors.image_utils'`
 
-- [ ] **Step 3: Implement** `apps/api/moderation_api/detectors/image_utils.py`
+- [x] **Step 3: Implement** `apps/api/moderation_api/detectors/image_utils.py`
 
 ```python
 """Image helpers with no torch/PIL dependency, so the API and its tests run without them."""
@@ -1521,7 +1521,7 @@ def cam_to_regions(cam: np.ndarray, threshold: float = 0.6, max_regions: int = 3
     return sorted(regions, key=lambda r: -r.weight)[:max_regions]
 ```
 
-- [ ] **Step 4: Run tests, lint, commit**
+- [x] **Step 4: Run tests, lint, commit**
 
 Run: `cd apps/api && pytest tests/test_image_utils.py -v && ruff check . && ruff format --check .`
 Expected: PASS
@@ -1541,7 +1541,7 @@ git commit -m "feat(api): torch-free image helpers (type sniffing, fusion, OCR a
 - Consumes: `DetectorInput.image`, `DetectorInput.caption`; settings `image_detector` (`none|stub|clip`).
 - Produces: `StubImageDetector` (`name="image"`, `version="image-stub-0.0.1"`): label `hate` when the caption or the image bytes contain `stubhate` (case-insensitive), else `neutral`; on hate returns one span over the caption match, one region `{x:0.1,y:0.1,w:0.5,h:0.5,weight:1.0}`, method `"stub"`; `extra={"ocr_text": ""}`. Registry registers it under `"image"` when `IMAGE_DETECTOR=stub`; `none` registers nothing; unknown values raise `ValueError`.
 
-- [ ] **Step 1: Write the failing test** (append to `apps/api/tests/test_detectors.py`)
+- [x] **Step 1: Write the failing test** (append to `apps/api/tests/test_detectors.py`)
 
 ```python
 import pytest
@@ -1575,12 +1575,12 @@ def test_image_none_and_unknown():
         _registry(image_detector="bogus")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_detectors.py -v -k image`
 Expected: FAIL (`image` is `missing`)
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/api/moderation_api/detectors/image_stub.py`:
 
@@ -1661,7 +1661,7 @@ In `registry.py`, replace the comment line `# image and thread detectors are reg
         # the thread detector is registered in Phase 4.
 ```
 
-- [ ] **Step 4: Run tests, lint, commit**
+- [x] **Step 4: Run tests, lint, commit**
 
 Run: `cd apps/api && pytest -q && ruff check . && ruff format --check .`
 Expected: PASS
@@ -1681,7 +1681,7 @@ git commit -m "feat(api): stub image detector behind IMAGE_DETECTOR"
 - Consumes: `sniff_image_type`, `InvalidImage` (Task 8); registry `"image"` (Task 9); `normalize`, `decide`, `record_request`, `review_reason`, `sample_hit`, `complete_explanation`.
 - Produces: `ImageModerationJson(image_base64: str, caption: str | None = Field(None, max_length=2000), language: str = "auto")`; `ImageModerationResponse` = `TextModerationResponse` fields + `ocr_text: str`; `record_request(..., input_hash: str | None = None)`; `complete_explanation(app, request_id, inp, out, detector="text")`. Detectors put OCR text in `out.extra["ocr_text"]`.
 
-- [ ] **Step 1: Write the failing test** `apps/api/tests/test_image_endpoint.py`
+- [x] **Step 1: Write the failing test** `apps/api/tests/test_image_endpoint.py`
 
 ```python
 import base64
@@ -1753,12 +1753,12 @@ def test_detector_missing_is_503(client, auth, app):
 
 Note: the `settings` fixture override must run before `app` is built; `conftest.py`'s `app` fixture depends on `settings`, so overriding `settings` in this module is enough.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_image_endpoint.py -v`
 Expected: FAIL with 404 (route missing)
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `schemas/moderate.py` — add:
 
@@ -1887,7 +1887,7 @@ def _moderate_image(request, background, key, db, data, caption, language):
 
 (`DetectorTimeout` is already mapped to 503 by `errors.register_error_handlers`.)
 
-- [ ] **Step 4: Spec notes** — in `docs/spec/02-api-contract.md`, under `POST /v1/moderate/image`, add:
+- [x] **Step 4: Spec notes** — in `docs/spec/02-api-contract.md`, under `POST /v1/moderate/image`, add:
 
 ```markdown
 <!-- added during Phase 5 -->
@@ -1897,7 +1897,7 @@ def _moderate_image(request, background, key, db, data, caption, language):
 - A file with a valid header that cannot be decoded is `415 unsupported_media_type`.
 ```
 
-- [ ] **Step 5: Run tests, lint, commit**
+- [x] **Step 5: Run tests, lint, commit**
 
 Run: `cd apps/api && pytest -q && ruff check . && ruff format --check .`
 Expected: PASS (coverage stays ≥ 85 %)
@@ -1917,7 +1917,7 @@ git commit -m "feat(api): POST /v1/moderate/image (multipart and base64 JSON)"
 - Consumes: Task 8 helpers; the text detector instance (`registry.get("text")`); artifact `config.json` keys from Task 5; `normalize`.
 - Produces: `ImageClipDetector(path, text_detector, threads=2, defer_explanations=True, ocr=None)`; `ImageClipDetector.from_components(text_detector, clip, image_processor, tokenizer, head, cfg, version, ocr, defer_explanations=True)` (tests); `predict(inp)` with `extra = {"ocr_text", "text", "ocr_words", "offsets"}`; `explain(inp, out) -> Explanation` (method `occlusion+gradcam`); `percentiles(ms: list[float]) -> dict` in `scripts/bench_image.py`. OCR callable signature: `ocr(np.ndarray RGB) -> list[(box_points, text, conf)]` (easyocr's `readtext` output).
 
-- [ ] **Step 1: Add the extra** — in `apps/api/pyproject.toml`:
+- [x] **Step 1: Add the extra** — in `apps/api/pyproject.toml`:
 
 ```toml
 [project.optional-dependencies]
@@ -1929,7 +1929,7 @@ image = ["torch>=2.3", "torchvision>=0.18", "transformers>=4.44", "easyocr>=1.7"
 
 Install locally: `cd apps/api && pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[image,dev]"`.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `apps/api/tests/test_image_clip.py`:
 
@@ -2036,12 +2036,12 @@ def test_percentiles():
 
 (If `scripts` is not importable from tests, add an empty `apps/api/scripts/__init__.py`.)
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `cd apps/api && pytest tests/test_image_clip.py tests/test_bench_image.py -v`
 Expected: FAIL with `ModuleNotFoundError` (both modules missing)
 
-- [ ] **Step 4: Implement** `apps/api/moderation_api/detectors/image_clip.py`
+- [x] **Step 4: Implement** `apps/api/moderation_api/detectors/image_clip.py`
 
 ```python
 """Image/meme detector: easyocr text + CLIP fusion head, fused with the text detector.
@@ -2329,12 +2329,14 @@ Registry — add the `clip` branch before `elif s.image_detector == "none":`:
             )
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run: `cd apps/api && pytest tests/test_image_clip.py tests/test_bench_image.py -v`
 Expected: PASS with torch installed; `test_image_clip.py` SKIPPED in an environment without torch (CI api job).
 
 - [ ] **Step 6: Real-artifact check (local, after Task 7)**
+
+  Open: needs the trained artifact / owner deploy.
 
 ```bash
 cd apps/api
@@ -2342,7 +2344,7 @@ IMAGE_DETECTOR=clip IMAGE_MODEL_PATH=../../data/artifacts/image TEXT_DETECTOR=on
 ```
 Expected: prints `{'n': 50, 'p50': …, 'p95': …}` (ms). Record in `docs/phase-reports/phase5.md`.
 
-- [ ] **Step 7: Lint, full tests, commit**
+- [x] **Step 7: Lint, full tests, commit**
 
 Run: `cd apps/api && pytest -q && ruff check . && ruff format --check .`
 
@@ -2359,7 +2361,7 @@ git commit -m "feat(api): CLIP image detector with OCR, fusion and deferred Grad
 **Interfaces:**
 - Produces: `fetch(env, download)` also downloads `image/*` when `IMAGE_DETECTOR=clip` and `IMAGE_MODEL_PATH/fusion_head.pt` is missing; returns `"present"` only when every needed artifact is present. Docker `ARG WITH_IMAGE=0`.
 
-- [ ] **Step 1: Write the failing test** (append to `apps/api/tests/test_fetch_artifacts.py`)
+- [x] **Step 1: Write the failing test** (append to `apps/api/tests/test_fetch_artifacts.py`)
 
 ```python
 def test_fetches_image_artifacts_when_clip(tmp_path):
@@ -2378,12 +2380,12 @@ def test_fetches_image_artifacts_when_clip(tmp_path):
     assert fetch(env, download=lambda **kw: calls.append(kw)) == "present"
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_fetch_artifacts.py -v`
 Expected: FAIL (`not-needed` returned)
 
-- [ ] **Step 3: Implement** — replace `fetch` in `scripts/fetch_artifacts.py`:
+- [x] **Step 3: Implement** — replace `fetch` in `scripts/fetch_artifacts.py`:
 
 ```python
 def fetch(env: Mapping[str, str], download: Callable | None = None) -> str:
@@ -2417,7 +2419,7 @@ def fetch(env: Mapping[str, str], download: Callable | None = None) -> str:
 
 Update the module docstring's env list to add `IMAGE_DETECTOR, IMAGE_MODEL_PATH (default ./artifacts/image)`. Existing text tests must still pass (they set only `TEXT_DETECTOR`).
 
-- [ ] **Step 4: Dockerfile** — replace the `RUN pip install …` line with:
+- [x] **Step 4: Dockerfile** — replace the `RUN pip install …` line with:
 
 ```dockerfile
 # WITH_IMAGE=1 adds torch (CPU), CLIP and easyocr for IMAGE_DETECTOR=clip, and bakes the
@@ -2435,16 +2437,16 @@ RUN pip install . \
 
 Build check: `docker build -t mod-api apps/api` (default, no torch) and `docker build --build-arg WITH_IMAGE=1 -t mod-api-img apps/api`; then `docker run --rm mod-api-img python -c "import torch, easyocr; print(torch.__version__)"`.
 
-- [ ] **Step 5: Deploy workflow** — in `.github/workflows/deploy-api.yml`, after `cp infra/hf-space/README.md space/README.md` add:
+- [x] **Step 5: Deploy workflow** — in `.github/workflows/deploy-api.yml`, after `cp infra/hf-space/README.md space/README.md` add:
 
 ```bash
           # The Space serves images too; build with torch/easyocr.
           sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile
 ```
 
-- [ ] **Step 6: Docs** — `docs/deploy.md`, Space variables table: add `IMAGE_DETECTOR=clip`, `REQUIRE_DETECTORS=text,image`, and the note "the Space image is built with `WITH_IMAGE=1` by the deploy workflow; artifacts `image/` are fetched from `HF_MODEL_REPO` at start". `docs/spec/11-infra-devops-observability.md` env table: add `IMAGE_MODEL_PATH` (`./artifacts/image`) and `EASYOCR_MODULE_PATH` (`/app/models/easyocr` in the image) with `<!-- added during Phase 5 -->`.
+- [x] **Step 6: Docs** — `docs/deploy.md`, Space variables table: add `IMAGE_DETECTOR=clip`, `REQUIRE_DETECTORS=text,image`, and the note "the Space image is built with `WITH_IMAGE=1` by the deploy workflow; artifacts `image/` are fetched from `HF_MODEL_REPO` at start". `docs/spec/11-infra-devops-observability.md` env table: add `IMAGE_MODEL_PATH` (`./artifacts/image`) and `EASYOCR_MODULE_PATH` (`/app/models/easyocr` in the image) with `<!-- added during Phase 5 -->`.
 
-- [ ] **Step 7: Run tests, lint, commit**
+- [x] **Step 7: Run tests, lint, commit**
 
 Run: `cd apps/api && pytest -q && ruff check . && ruff format --check .`
 
@@ -2464,7 +2466,7 @@ git commit -m "build(api): optional image stack in Docker, image artifact downlo
 **Interfaces:**
 - Produces: `type Region = { x: number; y: number; w: number; h: number; weight: number }`; `Explanation.regions: Region[]`; `type ImageModerationResponse = TextModerationResponse & { ocr_text: string }`; `moderateImage(file: Blob, caption: string, language: string, key: string): Promise<ImageModerationResponse>`; `regionStyle(r: Region): { left: string; top: string; width: string; height: string }`; `spanText(ocr: string, caption: string): string`. `apiFetch` omits the JSON content-type for `FormData` bodies.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/console/src/lib/image.test.ts`:
 
@@ -2507,12 +2509,12 @@ it("posts multipart without a JSON content-type", async () => {
 });
 ```
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `cd apps/console && npx vitest run src/lib/image.test.ts`
 Expected: FAIL (module `./image` not found)
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `src/lib/api.ts` — in `apiFetch`, build headers so FormData keeps the browser's multipart boundary:
 
@@ -2561,7 +2563,7 @@ export function moderateImage(file: Blob, caption: string, language: string, key
 
 Note: `regionStyle({h: 0.125})` gives `"12.5%"` (rounded to one decimal).
 
-- [ ] **Step 4: Run tests, typecheck, lint, commit**
+- [x] **Step 4: Run tests, typecheck, lint, commit**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src`
 Expected: PASS (existing `api.test.ts` still passes: JSON requests keep `content-type`)
@@ -2581,7 +2583,7 @@ git commit -m "feat(console): image moderation client (multipart, region boxes, 
 - Consumes: `moderateImage`, `regionStyle`, `spanText` (Task 13); `waitForExplanation(requestId, key)`; `DecisionCard`, `HighlightedText`, `FeedbackDialog`, `KeyPicker`; `Tabs, TabsList, TabsTrigger, TabsContent` from `@/components/ui/tabs`.
 - Produces: `<RegionOverlay src regions />` (each box `data-testid="region"`, title shows the weight); `<ImagePlayground apiKey />`.
 
-- [ ] **Step 1: Write the failing E2E test** `apps/console/e2e/playground-image.spec.ts`
+- [x] **Step 1: Write the failing E2E test** `apps/console/e2e/playground-image.spec.ts`
 
 ```ts
 import { expect, test } from "@playwright/test";
@@ -2615,12 +2617,12 @@ test("moderate an image and see the region overlay", async ({ page }) => {
 
 In `playwright.config.ts`, add `IMAGE_DETECTOR: "stub",` to the API `env`.
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 
 Run: `cd apps/console && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test e2e/playground-image.spec.ts`
 Expected: FAIL (no "Image" tab)
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `src/components/region-overlay.tsx`:
 
@@ -2782,12 +2784,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 Concretely: delete `<h1 …>Playground</h1>` and `<KeyPicker …/>` from inside the text `<form>`, and place the whole previous `<div className="grid gap-8 md:grid-cols-2">…</div>` inside `<TabsContent value="text">`. Check `src/components/ui/tabs.tsx` exports these four names (shadcn base-nova does); if a name differs, use the file's export.
 
-- [ ] **Step 4: Run all console checks**
+- [x] **Step 4: Run all console checks**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test`
 Expected: PASS — the existing text playground spec still passes (the "API key" label and "Moderate" button are unchanged).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/console/src apps/console/e2e/playground-image.spec.ts apps/console/playwright.config.ts
@@ -2802,7 +2804,7 @@ git commit -m "feat(console): playground Image tab with region overlay"
 - Create: `infra/k6/image.js`
 - Modify: `docs/phase-reports/phase5.md`, `docs/spec/14-roadmap-gates.md` (tick boxes), `docs/superpowers/plans/README.md` (status)
 
-- [ ] **Step 1: k6 script** `infra/k6/image.js`
+- [x] **Step 1: k6 script** `infra/k6/image.js`
 
 ```js
 import http from "k6/http";
@@ -2840,6 +2842,8 @@ Images used for the run are synthetic or Hateful Memes dev images from `data/` (
 - [ ] **Step 4: Latency.** Run `k6 run -e API_BASE_URL=… -e API_KEY=… -e IMAGES=a.jpg,b.jpg,… infra/k6/image.js` and query server-side `latency_ms` p50/p95 for `endpoint = 'image'` in that window. Exit check: p95 < 2 s. If not met, try in order: `ocr_max_side` 768 in `config.json`, `ONNX_THREADS`/torch threads = 2, then document.
 - [ ] **Step 5: Report and gates.** Complete `docs/phase-reports/phase5.md` (metrics from Task 7, bench from Task 11, k6 and smoke results from this task, known gaps). Tick the Phase 5 boxes in `docs/spec/14-roadmap-gates.md` that are met (leave others open with a one-line reason). In `docs/superpowers/plans/README.md` set Phase 5 status to `done` or `in progress`.
 - [ ] **Step 6: Commit**
+
+Open: needs the trained artifact / owner deploy.
 
 ```bash
 git add infra/k6/image.js docs/phase-reports/phase5.md docs/spec/14-roadmap-gates.md docs/superpowers/plans/README.md
