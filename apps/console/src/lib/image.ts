@@ -24,3 +24,8 @@ export function moderateImage(file: Blob, caption: string, language: string, key
     key,
   );
 }
+
+/** True while the preview URL captured at submit time is still the selected one. */
+export function isCurrentPreview(current: string | null, captured: string): boolean {
+  return current === captured;
+}

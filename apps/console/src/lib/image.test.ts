@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { moderateImage, regionStyle, spanText } from "./image";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isCurrentPreview, moderateImage, regionStyle, spanText } from "./image";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,4 +35,12 @@ it("posts multipart without a JSON content-type", async () => {
   const form = init?.body as FormData;
   expect(form.get("caption")).toBe("cap");
   expect(form.get("language")).toBe("auto");
+});
+
+describe("isCurrentPreview", () => {
+  it("is true only for the same URL", () => {
+    expect(isCurrentPreview("blob:a", "blob:a")).toBe(true);
+    expect(isCurrentPreview("blob:b", "blob:a")).toBe(false);
+    expect(isCurrentPreview(null, "blob:a")).toBe(false);
+  });
 });

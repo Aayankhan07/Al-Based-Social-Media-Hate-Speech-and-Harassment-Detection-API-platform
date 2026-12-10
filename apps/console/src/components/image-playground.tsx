@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiProblem } from "@/lib/api";
 import { waitForExplanation } from "@/lib/explanation";
-import { moderateImage, spanText } from "@/lib/image";
+import { isCurrentPreview, moderateImage, spanText } from "@/lib/image";
 import type { ImageModerationResponse } from "@/lib/types";
 
 export function ImagePlayground({ apiKey }: { apiKey: string }) {
@@ -48,13 +48,17 @@ export function ImagePlayground({ apiKey }: { apiKey: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file || !preview) return;
+    const captured = preview;
     setBusy(true);
     try {
       const res = await moderateImage(file, caption, "auto", apiKey);
-      setResult({ caption, res, preview: preview! });
+      // A newer file was chosen while this request ran: drop the stale response.
+      if (!isCurrentPreview(urlRef.current, captured)) return;
+      setResult({ caption, res, preview: captured });
       setBusy(false);
       if (res.explanation.method === "pending") {
         const done = await waitForExplanation(res.request_id, apiKey);
+        if (!isCurrentPreview(urlRef.current, captured)) return;
         setResult((cur) =>
           cur?.res.request_id === res.request_id
             ? { ...cur, res: { ...cur.res, explanation: done.explanation } }
