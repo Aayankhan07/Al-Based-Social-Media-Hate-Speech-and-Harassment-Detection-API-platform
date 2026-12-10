@@ -135,19 +135,31 @@ def merge_annotations(
     return recs, unresolved
 
 
-def write_disagreements(path: Path, a: dict, b: dict, files: list[str]) -> None:
+def write_disagreements(
+    path: Path, a: dict, b: dict, files: list[str], adjudicated: dict[str, str] | None = None
+) -> None:
+    """Write every disagreeing file; `final` is kept from `adjudicated`, blank otherwise."""
+    adjudicated = adjudicated or {}
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["file", "label_a", "label_b", "final"])
         for name in files:
-            w.writerow([name, a[name]["label"], b[name]["label"], ""])
+            w.writerow([name, a[name]["label"], b[name]["label"], adjudicated.get(name, "")])
 
 
 def read_adjudicated(path: Path) -> dict[str, str]:
     if not path.exists():
         return {}
+    out: dict[str, str] = {}
     with open(path, encoding="utf-8", newline="") as f:
-        return {r["file"]: r["final"].strip() for r in csv.DictReader(f) if r["final"].strip()}
+        for r in csv.DictReader(f):
+            final = r["final"].strip()
+            if not final:
+                continue
+            if final not in LABELS:
+                raise ValueError(f"{path}: {r['file']}: unknown final label {final!r}")
+            out[r["file"]] = final
+    return out
 
 
 def split_memes(
@@ -188,9 +200,13 @@ def main(argv=None) -> None:
     if a.cmd == "own":
         ann_a, ann_b = read_annotations(a.a), read_annotations(a.b)
         print("kappa per label:", {k: round(v, 3) for k, v in meme_kappa(ann_a, ann_b).items()})
-        recs, unresolved = merge_annotations(ann_a, ann_b, read_adjudicated(a.disagreements))
+        adjudicated = read_adjudicated(a.disagreements)
+        disagreeing = sorted(
+            f for f in set(ann_a) & set(ann_b) if ann_a[f]["label"] != ann_b[f]["label"]
+        )
+        recs, unresolved = merge_annotations(ann_a, ann_b, adjudicated)
         if unresolved:
-            write_disagreements(a.disagreements, ann_a, ann_b, unresolved)
+            write_disagreements(a.disagreements, ann_a, ann_b, disagreeing, adjudicated)
             raise SystemExit(f"{len(unresolved)} disagreements: fill 'final' in {a.disagreements}")
         recs = split_memes(recs)
         write_memes(a.out, recs)

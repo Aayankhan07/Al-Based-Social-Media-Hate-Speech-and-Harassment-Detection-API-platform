@@ -84,9 +84,10 @@ def test_merge_annotations_with_adjudication(tmp_path):
     assert recs[0].target_groups == ["religion"]
 
     write_disagreements(tmp_path / "d.csv", a, b, unresolved)
-    assert "img/3.jpg,offensive,harassment," in (tmp_path / "d.csv").read_text()
+    assert "img/3.jpg,offensive,harassment," in (tmp_path / "d.csv").read_text(encoding="utf-8")
     recs, unresolved = merge_annotations(a, b, adjudicated={"img/3.jpg": "harassment"})
-    assert unresolved == [] and recs[2].label == "harassment"
+    assert unresolved == []
+    assert {r.id: r.label for r in recs}["own_memes:img/3.jpg"] == "harassment"
 
 
 def test_invalid_label_rejected(tmp_path):
@@ -122,3 +123,38 @@ def test_read_adjudicated_keeps_filled_finals(tmp_path):
         encoding="utf-8",
     )
     assert read_adjudicated(p) == {"img/3.jpg": "harassment"}
+
+
+def test_read_adjudicated_rejects_unknown_label(tmp_path):
+    p = tmp_path / "d.csv"
+    p.write_text(
+        "file,label_a,label_b,final\nimg/3.jpg,offensive,harassment,harasment\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="harasment"):
+        read_adjudicated(p)
+
+
+def test_partial_adjudication_survives_rewrite(tmp_path):
+    a = {
+        "img/3.jpg": {"text": "", "label": "offensive", "target_groups": []},
+        "img/4.jpg": {"text": "", "label": "hate", "target_groups": ["religion"]},
+    }
+    b = {
+        "img/3.jpg": {"text": "", "label": "harassment", "target_groups": []},
+        "img/4.jpg": {"text": "", "label": "neutral", "target_groups": []},
+    }
+    p = tmp_path / "d.csv"
+    write_disagreements(p, a, b, ["img/3.jpg", "img/4.jpg"])
+    # Third person fills only img/3.jpg, then the CLI rewrites the file.
+    p.write_text(
+        "file,label_a,label_b,final\nimg/3.jpg,offensive,harassment,harassment\n"
+        "img/4.jpg,hate,neutral,\n",
+        encoding="utf-8",
+    )
+    adjudicated = read_adjudicated(p)
+    write_disagreements(p, a, b, ["img/3.jpg", "img/4.jpg"], adjudicated)
+    assert p.read_text(encoding="utf-8").splitlines() == [
+        "file,label_a,label_b,final",
+        "img/3.jpg,offensive,harassment,harassment",
+        "img/4.jpg,hate,neutral,",
+    ]
