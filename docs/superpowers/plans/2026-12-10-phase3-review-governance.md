@@ -133,7 +133,7 @@ docs/spec/02 03 09 10 13 (notes)
 **Interfaces:**
 - Produces: ORM classes `ShadowPrediction(id, request_id, model_version, label, scores, latency_ms, created_at)`, `AuditLog(id, actor_id, action, subject, detail, created_at)`; `ReviewItem.needs_second_review: bool` (default `False`); index `uq_model_versions_one_active`; Alembic revision `c4d2e8f1a9b3` (down `ee393adf1729`). Test helpers `make_request(rid, *, label="hate", api_key_id="key_test", model_version="text-active", input_text="some text", created_at=None, latency_ms=50, endpoint="text") -> RequestRecord` and `flag(client, auth, text="you stubhate them") -> str` (request id of a flagged, queued request).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/helpers_governance.py`:
 
@@ -291,12 +291,12 @@ def test_phase3_postgres_sql_locks_down_new_tables(monkeypatch):
     assert "WHERE status = 'active'" in sql
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance_models.py tests/test_migrations.py -q`
 Expected: FAIL — `ImportError: cannot import name 'AuditLog'` and alembic "Can't locate revision identified by 'c4d2e8f1a9b3'".
 
-- [ ] **Step 3: Implement the models**
+- [x] **Step 3: Implement the models**
 
 In `apps/api/moderation_api/db/models.py` add `false` and `text` to the `sqlalchemy` import list (keep it sorted: `..., String, Text, false, func, text,`). In `ReviewItem` add the column after `second_label` and a table index:
 
@@ -350,7 +350,7 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = _ts()
 ```
 
-- [ ] **Step 4: Write the migration**
+- [x] **Step 4: Write the migration**
 
 `apps/api/moderation_api/db/migrations/versions/c4d2e8f1a9b3_phase3_governance.py`:
 
@@ -449,12 +449,12 @@ def downgrade() -> None:
     op.drop_table("shadow_predictions")
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance_models.py tests/test_migrations.py tests/test_db_models.py -q`
 Expected: PASS. Then `make test` (all API tests) — PASS.
 
-- [ ] **Step 6: Spec 03**
+- [x] **Step 6: Spec 03**
 
 In `docs/spec/03-data-model.md`:
 - In the first paragraph's prefix list add `aud_`: "(`key_`, `req_`, `fb_`, `rev_`, `mv_`, `shd_`, `aud_`)" and append `<!-- changed during Phase 3 -->`.
@@ -479,7 +479,7 @@ Append-only: rows are never updated or deleted by the application.
 Row-level security: the Phase 3 migration enables RLS and revokes `anon`/`authenticated` on `shadow_predictions` and `audit_log` when those Supabase roles exist (see `docs/deploy.md`).
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/api/moderation_api/db/models.py apps/api/moderation_api/db/migrations/versions/c4d2e8f1a9b3_phase3_governance.py apps/api/tests/helpers_governance.py apps/api/tests/test_governance_models.py apps/api/tests/test_migrations.py docs/spec/03-data-model.md
