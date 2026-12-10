@@ -106,6 +106,11 @@ def meme_kappa(a: dict[str, dict], b: dict[str, dict]) -> dict[str, float]:
     )
 
 
+def unpaired_files(a: dict[str, dict], b: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """Files labelled by only one annotator: (only in A, only in B). They are not merged."""
+    return sorted(set(a) - set(b)), sorted(set(b) - set(a))
+
+
 def merge_annotations(
     a: dict[str, dict], b: dict[str, dict], adjudicated: dict[str, str] | None = None
 ) -> tuple[list[MemeRecord], list[str]]:
@@ -200,6 +205,11 @@ def main(argv=None) -> None:
     if a.cmd == "own":
         ann_a, ann_b = read_annotations(a.a), read_annotations(a.b)
         print("kappa per label:", {k: round(v, 3) for k, v in meme_kappa(ann_a, ann_b).items()})
+        only_a, only_b = unpaired_files(ann_a, ann_b)
+        for who, files in (("A", only_a), ("B", only_b)):
+            if files:
+                shown = ", ".join(files[:10]) + (" ..." if len(files) > 10 else "")
+                print(f"{len(files)} files labelled only by {who} (skipped): {shown}")
         adjudicated = read_adjudicated(a.disagreements)
         disagreeing = sorted(
             f for f in set(ann_a) & set(ann_b) if ann_a[f]["label"] != ann_b[f]["label"]

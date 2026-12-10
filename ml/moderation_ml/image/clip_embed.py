@@ -1,5 +1,6 @@
 """Frozen CLIP image/text embeddings for meme records, cached to .npz."""
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -29,16 +30,19 @@ class ClipEncoder:
         self.model = model.eval()
         self.proc = image_processor
         self.tok = tokenizer
+        self.name = type(self).__name__  # from_pretrained sets the model name/dir
 
     @classmethod
     def from_pretrained(cls, name_or_dir: str | Path) -> "ClipEncoder":
         from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
-        return cls(
+        enc = cls(
             CLIPModel.from_pretrained(name_or_dir),
             CLIPImageProcessor.from_pretrained(name_or_dir),
             CLIPTokenizerFast.from_pretrained(name_or_dir),
         )
+        enc.name = str(name_or_dir)
+        return enc
 
     def encode_images(self, images: list[Image.Image]) -> np.ndarray:
         px = self.proc(images=images, return_tensors="pt")["pixel_values"]
@@ -63,13 +67,22 @@ class ClipEncoder:
         self.tok.save_pretrained(out_dir)
 
 
+def _fingerprint(recs: list[MemeRecord], encoder) -> str:
+    h = hashlib.sha256()
+    h.update(str(getattr(encoder, "name", type(encoder).__name__)).encode())
+    for r in recs:
+        h.update(f"{r.image}\x1f{r.text}\x1e".encode())
+    return h.hexdigest()
+
+
 def embed_records(
     recs: list[MemeRecord], data_root: Path, encoder, batch: int = 32, cache: Path | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
     ids = np.array([r.id for r in recs])
+    fp = _fingerprint(recs, encoder)
     if cache is not None and cache.exists():
         z = np.load(cache, allow_pickle=False)
-        if np.array_equal(z["ids"], ids):
+        if "fp" in z.files and str(z["fp"]) == fp and np.array_equal(z["ids"], ids):
             return z["img"], z["txt"]
     imgs, txts = [], []
     for s in range(0, len(recs), batch):
@@ -80,5 +93,5 @@ def embed_records(
     img, txt = np.concatenate(imgs), np.concatenate(txts)
     if cache is not None:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(cache, ids=ids, img=img, txt=txt)
+        np.savez(cache, ids=ids, img=img, txt=txt, fp=np.array(fp))
     return img, txt

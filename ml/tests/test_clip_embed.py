@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import torch
 from PIL import Image
 from transformers import CLIPConfig, CLIPImageProcessor, CLIPModel
@@ -65,6 +66,8 @@ def test_embed_records_uses_cache(tmp_path):
     assert img.dtype == np.float32
 
     class Boom:
+        name = "ClipEncoder"  # same identity as the encoder that wrote the cache
+
         def encode_images(self, _):
             raise AssertionError("cache not used")
 
@@ -74,3 +77,12 @@ def test_embed_records_uses_cache(tmp_path):
     assert img2.dtype == np.float32 and txt2.dtype == np.float32
     np.testing.assert_array_equal(img, img2)
     np.testing.assert_array_equal(txt, txt2)
+
+    # A changed record text or encoder identity invalidates the cache.
+    recs[0].text = "changed"
+    with pytest.raises(AssertionError, match="cache not used"):
+        embed_records(recs, tmp_path, Boom(), cache=cache)
+    recs[0].text = "red"
+    Boom.name = "other-model"
+    with pytest.raises(AssertionError, match="cache not used"):
+        embed_records(recs, tmp_path, Boom(), cache=cache)

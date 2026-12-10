@@ -11,6 +11,7 @@ from moderation_ml.image.memes import (
     read_memes,
     split_memes,
     unify_hateful_memes,
+    unpaired_files,
     write_disagreements,
     write_meme_manifest,
     write_memes,
@@ -158,3 +159,9 @@ def test_partial_adjudication_survives_rewrite(tmp_path):
         "img/3.jpg,offensive,harassment,harassment",
         "img/4.jpg,hate,neutral,",
     ]
+
+
+def test_unpaired_files():
+    a = {"1.png": {}, "2.png": {}}
+    b = {"2.png": {}, "3.png": {}, "4.png": {}}
+    assert unpaired_files(a, b) == (["1.png"], ["3.png", "4.png"])
