@@ -89,8 +89,9 @@ def decide(
 ) -> PolicyDecision:
     conf = scores[label]
     implicit = _matches(_IMPLICIT_THREAT, normalized_text)
-    if label == "neutral" and implicit:
-        # DECISION: the model saw no abuse but the wording is a known threat; a reviewer decides.
+    if label in ("neutral", "offensive") and implicit:
+        # DECISION: a known threat phrase is never allowed, even if the model saw only
+        # insult or nothing; a reviewer decides.
         return PolicyDecision(
             policy_category="threat",
             severity="medium",

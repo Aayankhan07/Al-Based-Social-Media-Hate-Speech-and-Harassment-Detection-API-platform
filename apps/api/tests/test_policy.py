@@ -79,6 +79,17 @@ def test_implicit_threat_escalates_neutral_text():
     )
 
 
+def test_implicit_threat_on_offensive_text_escalates():
+    text = "I know where you live, you idiot"
+    d = decide("offensive", s(offensive=0.65, neutral=0.35), [], text)
+    assert (d.policy_category, d.severity, d.recommended_action, d.needs_review) == (
+        "threat",
+        "medium",
+        "escalate",
+        True,
+    )
+
+
 def test_implicit_threat_on_flagged_text_is_critical():
     d = decide("harassment", s(harassment=0.8, neutral=0.2), [], "tujhe dekh lunga")
     assert (d.policy_category, d.severity) == ("threat", "critical")
