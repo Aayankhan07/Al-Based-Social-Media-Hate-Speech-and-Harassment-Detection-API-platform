@@ -19,6 +19,8 @@ Built from 500 items sampled from the test splits (balanced by label and languag
 | `homoglyph` | Latin letters → Cyrillic look-alikes (а, е, о, р, с) | en |
 | `urdu_presentation` | use Arabic presentation forms / tashkeel in Urdu script text | ur |
 
+<!-- added during Phase 2: "flagged words" and "highest-weight words" are the two longest words (≥ 3 letters) of the item, not the model's occlusion weights, so every model version faces the identical suite and building it needs no model. `leet` and `homoglyph` change 30% of eligible characters; `zero_width` and `spacing` insert one character into each flagged word; `emoji_sub` uses a→🅰 b→🅱 o→⭕ p→🅿 x→❌ i→ℹ; `translit_variant` and `script_mix` use `apps/api/moderation_api/lexicons/ur_latn_variants.tsv` (its third column is the reverse-transliteration table); `urdu_presentation` turns 30% of Urdu letters into isolated presentation forms or adds a fatha. Code: `ml/moderation_ml/eval/adversarial.py`. -->
+
 Report per attack: accuracy on perturbed vs original, and the drop. Phase 2 exit: mean drop < 10 points, no single attack > 20 points.
 
 Defence: the normaliser (`05-text-detector.md`, Normalisation) plus adversarial training augmentation in `finetune_xlmr.py` (`--augment adversarial`: apply a random attack to 30% of training items each epoch).
