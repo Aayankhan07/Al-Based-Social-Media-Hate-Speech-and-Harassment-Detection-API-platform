@@ -5,6 +5,10 @@ artifact directory has no model.onnx) or IMAGE_DETECTOR=clip (and no fusion_head
 holds `text/` (and optionally `langid/`) and `image/` laid out as in
 docs/spec/04-detector-interface.md.
 
+Artifacts are downloaded under one parent directory with the folder names `text/`, `image/`
+and `langid/`. A custom IMAGE_MODEL_PATH must therefore end in `image` and share the parent
+of the text directory (the repo's folder names are fixed).
+
 Env: TEXT_DETECTOR, TEXT_MODEL_PATH (default ./artifacts/text), IMAGE_DETECTOR,
 IMAGE_MODEL_PATH (default ./artifacts/image), HF_MODEL_REPO, HF_TOKEN.
 """
