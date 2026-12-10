@@ -90,6 +90,7 @@ Every moderation response includes:
 ```
 
 - `start`/`end` are character offsets into the **original** `text` (end exclusive).
+<!-- added during Phase 2 --> span `start`/`end` are Unicode code point offsets into the original text (JavaScript clients must convert from UTF-16 indices).
 - `weight` in [0, 1]; spans sorted by weight descending; at most 10 spans.
 - `method`: `occlusion` (spans present), `none` (label is `neutral`, no spans), `pending` (spans are being computed; fetch them from `GET /v1/requests/{request_id}/explanation`), `failed` (computing them failed; the decision is unaffected).
 

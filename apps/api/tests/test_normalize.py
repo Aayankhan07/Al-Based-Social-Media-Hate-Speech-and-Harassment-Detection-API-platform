@@ -16,6 +16,7 @@ def test_identity_for_plain_text():
         ("ka​fir﻿", "kafir"),  # zero-width and BOM removed
         ("a\tb\rc", "a b c"),  # tab/CR become spaces, other controls vanish
         ("a\x00b\nc", "ab\nc"),  # newline kept
+        ("a\x0bb\x0cc\x85d\x1fe", "a b c d e"),  # whitespace-like controls become spaces
         ("Ａﬁ", "Afi"),  # NFKC: fullwidth A, fi ligature
         ("аnd \U0001f170nd ⭕k", "and and ok"),  # Cyrillic and letter emoji
         ("\U0001f170️nd", "and"),  # emoji variation selector removed
@@ -59,3 +60,24 @@ def test_empty_span_and_bounds():
 def test_offset_map_is_plain_data():
     m = OffsetMap(starts=(0, 2), ends=(2, 3), original_length=3)
     assert len(m) == 2 and m.to_original(0, 2) == (0, 3)
+
+
+def test_empty_text():
+    text, m = normalize_with_map("")
+    assert text == "" and len(m) == 0
+    assert m.to_original(0, 0) == (0, 0)
+
+
+def test_deletion_at_start_and_end():
+    original = "\u200bab\u200b"
+    text, m = normalize_with_map(original)
+    assert text == "ab"
+    assert m.to_original(0, 2) == (1, 3)
+    assert m.to_original(2, 2) == (4, 4)  # empty span past the end maps to original length
+
+
+def test_offsets_are_code_points():
+    original = "\U0001f600 you kafir"  # astral emoji is one code point (two UTF-16 units)
+    text, m = normalize_with_map(original)
+    s, e = m.to_original(text.index("kafir"), len(text))
+    assert (s, e) == (original.index("kafir"), len(original)) == (6, 11)

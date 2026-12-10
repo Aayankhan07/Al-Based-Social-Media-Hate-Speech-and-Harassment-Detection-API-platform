@@ -11,7 +11,7 @@ from moderation_api.normalize import STEPS, normalize_with_map
 # Characters each step acts on, plus whole words that trigger the multi-character rules.
 PIECES = [
     *"abcdeiostkAIO 01345 7@$!*#.\n\t",
-    "​", "‍", "﻿", "\x00", "́", "ﬁ", "Ａ",
+    "​", "‍", "﻿", "\x00", "\x0b", "\x0c", "\x85", "\x1f","́", "ﬁ", "Ａ",
     "а", "о", "\U0001f170", "⭕", "️",
     "ک", "ك", "ی", "ي", "ہ", "ه", "َ", "ـ",
     "ﺏ", "ﮎ",

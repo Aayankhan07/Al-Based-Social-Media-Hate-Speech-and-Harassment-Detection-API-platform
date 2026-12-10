@@ -16,7 +16,10 @@ Char = tuple[str, int, int]
 
 @dataclass(frozen=True)
 class OffsetMap:
-    """For every character of the normalised text, the original range it came from."""
+    """For every character of the normalised text, the original range it came from.
+
+    All offsets are Unicode code points (Python str indices), not UTF-16 units or bytes.
+    """
 
     starts: tuple[int, ...]
     ends: tuple[int, ...]
@@ -66,8 +69,9 @@ def strip_invisible(chars: list[Char]) -> list[Char]:
         if ch in _INVISIBLE:
             continue
         if unicodedata.category(ch) == "Cc" and ch != "\n":
-            # DECISION: tab/CR become a space instead of vanishing, so "a\tb" stays two words.
-            if ch in "\t\r":
+            # DECISION: whitespace-like controls (tab, CR, VT, FF, FS..US, NEL) become a space
+            # instead of vanishing, so "a\tb" stays two words.
+            if ch.isspace():
                 out.append((" ", s, e))
             continue
         out.append((ch, s, e))
@@ -145,7 +149,7 @@ def fold_leet(chars: list[Char]) -> list[Char]:
     out = list(chars)
     for m in _TOKEN.finditer(text):
         tok = m.group(0)
-        if not any("a" <= c.lower() <= "z" for c in tok):
+        if not any(c.isascii() and c.isalpha() for c in tok):
             continue
         # DECISION: a trailing run of "!" is punctuation ("idiot!!"), not a leet "i".
         end = len(tok.rstrip("!"))
