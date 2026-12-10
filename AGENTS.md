@@ -36,7 +36,7 @@ Only read the remaining spec files when your task touches that subsystem.
 | Tests | pytest | `make test` (from repo root) |
 | Lint / format | ruff | `make lint` / `make fmt` |
 | Database | Postgres 16 (Supabase in prod, Docker locally) | `docker compose up -d db` |
-| ML training | PyTorch, transformers, datasets, scikit-learn, onnxruntime, optimum | `cd ml && pip install -e ".[dev]"` |
+| ML training | PyTorch, transformers, datasets, scikit-learn, onnxruntime, optimum | `cd ml && pip install -e ".[dev]" && pip install --no-deps -e ../apps/api` (the ml package imports the API's stdlib-only normaliser) |
 | Console | Next.js (App Router), TypeScript, Tailwind | `cd apps/console && npm run dev` |
 | Load test | k6 | `make load` |
 | CI | GitHub Actions | `.github/workflows/ci.yml` |

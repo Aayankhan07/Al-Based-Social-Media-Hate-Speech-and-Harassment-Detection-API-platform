@@ -32,7 +32,7 @@ ML=ml
 .PHONY: ml-install ml-test
 
 ml-install:
-	cd $(ML) && pip install -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu
+	cd $(ML) && pip install -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu && pip install --no-deps -e ../$(API)
 
 ml-test:
 	cd $(ML) && ruff check . && pytest -q
