@@ -42,7 +42,18 @@ class DetectorRegistry:
             raise ValueError(f"unknown TEXT_DETECTOR={s.text_detector!r}")
         det.load()
         self._detectors["text"] = det
-        # image and thread detectors are registered in Phases 5 and 4.
+        if s.image_detector == "stub":
+            from moderation_api.detectors.image_stub import StubImageDetector
+
+            img: Detector | None = StubImageDetector()
+        elif s.image_detector == "none":
+            img = None
+        else:
+            raise ValueError(f"unknown IMAGE_DETECTOR={s.image_detector!r}")
+        if img is not None:
+            img.load()
+            self._detectors["image"] = img
+        # the thread detector is registered in Phase 4.
 
     def get(self, name: str) -> Detector:
         return self._detectors[name]

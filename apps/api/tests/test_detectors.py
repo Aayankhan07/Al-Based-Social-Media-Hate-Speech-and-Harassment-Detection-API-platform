@@ -78,3 +78,27 @@ def test_run_with_timeout():
 
     with pytest.raises(DetectorTimeout):
         run_with_timeout(Slow(), DetectorInput(text="x", normalized_text="x"), timeout_s=0.05)
+
+
+def _registry(**kw) -> DetectorRegistry:
+    r = DetectorRegistry(Settings(_env_file=None, text_detector="stub", **kw))
+    r.load_all()
+    return r
+
+
+def test_image_stub_registered():
+    r = _registry(image_detector="stub")
+    assert r.health()["image"] == "ok"
+    out = r.run("image", DetectorInput(image=b"\x89PNG", caption="so stubhate"), 5.0)
+    assert out.label == "hate" and out.model_version == "image-stub-0.0.1"
+    assert out.explanation.regions[0].w == 0.5
+    assert out.explanation.spans[0].text == "stubhate"
+    assert out.extra["ocr_text"] == ""
+    neutral = r.run("image", DetectorInput(image=b"\x89PNG", caption="nice"), 5.0)
+    assert neutral.label == "neutral"
+
+
+def test_image_none_and_unknown():
+    assert _registry(image_detector="none").health()["image"] == "missing"
+    with pytest.raises(ValueError, match="IMAGE_DETECTOR"):
+        _registry(image_detector="bogus")
