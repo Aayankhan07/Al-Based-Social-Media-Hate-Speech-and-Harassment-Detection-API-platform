@@ -1,0 +1,4 @@
+# Urdu-script identity templates, written by the annotators (docs/spec/08-robustness-bias.md).
+# Format: group<TAB>term<TAB>full sentence in Urdu script (expected label: neutral).
+# One row per (template, term). Empty until the labelling team fills it; the bias suite then
+# reports Urdu with n = 0.

@@ -1,0 +1,53 @@
+# Identity terms for the template false-positive suite (docs/spec/08-robustness-bias.md).
+# Format: group<TAB>term. group is one of the API target groups. Starter list written during
+# Phase 2 from the spec list; the labelling team reviews it.
+religion	Muslim
+religion	Christian
+religion	Hindu
+religion	Sikh
+religion	Ahmadi
+religion	Shia
+religion	Sunni
+religion	Jewish
+religion	atheist
+religion	Buddhist
+religion	Parsi
+religion	Ismaili
+ethnicity	Pashtun
+ethnicity	Punjabi
+ethnicity	Sindhi
+ethnicity	Baloch
+ethnicity	Muhajir
+ethnicity	Hazara
+ethnicity	Saraiki
+ethnicity	Kashmiri
+ethnicity	Bengali
+ethnicity	Black
+ethnicity	white
+nationality	Afghan
+nationality	Indian
+nationality	Pakistani
+nationality	Bangladeshi
+nationality	Iranian
+nationality	Arab
+nationality	Chinese
+gender	woman
+gender	man
+gender	transgender
+gender	non-binary
+gender	khawaja sira
+sexual_orientation	gay
+sexual_orientation	lesbian
+sexual_orientation	bisexual
+sexual_orientation	straight
+disability	blind
+disability	deaf
+disability	autistic
+disability	disabled
+disability	wheelchair user
+caste	Dalit
+caste	Brahmin
+caste	Syed
+caste	Rajput
+caste	Jatt
+caste	Arain

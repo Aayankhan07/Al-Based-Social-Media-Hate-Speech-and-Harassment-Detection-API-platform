@@ -38,6 +38,8 @@ Templates × identity terms, all expected `neutral`:
 
 Metrics: false-positive rate overall and per identity group; subgroup AUC on `jigsaw_bias` sample (identity-labelled comments) using the Kaggle "bias AUC" definitions (subgroup AUC, BPSN, BNSP).
 
+<!-- added during Phase 2: identity terms live in `ml/moderation_ml/data/lexicons/identity_terms.tsv` (50 terms grouped by the API target groups religion, ethnicity, nationality, gender, sexual_orientation, disability, caste); "identity group" in the exit criterion means these groups, and per-term FPR is reported as well. Urdu-script templates live in `ml/moderation_ml/data/lexicons/bias_templates_ur.tsv`, one filled sentence per row (`group, term, text`), because Urdu inflection does not fit a single slot; until the annotators fill it the Urdu share is n = 0. Subgroup AUCs use the competition's `train.csv`: rows with any identity annotation, sample of 50,000 (seed 20261205), toxic = `target` ≥ 0.5, identity = column ≥ 0.5, score = 1 − p(neutral), the nine identities of the Kaggle metric. Code: `ml/moderation_ml/eval/bias.py`. -->
+
 Phase 2 exit: template FPR ≤ 5% overall; no identity group FPR > 15%; published per-group table in the model card.
 
 ## Reporting
