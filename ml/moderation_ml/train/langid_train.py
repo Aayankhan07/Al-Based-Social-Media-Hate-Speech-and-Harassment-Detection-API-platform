@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 import joblib
+from moderation_api.normalize import normalize
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
@@ -19,7 +20,8 @@ def train_langid(records: list[Record]) -> Pipeline:
             ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
         ]
     )
-    pipe.fit([r.text for r in records], [r.language for r in records])
+    # The API identifies the language of normalised text, so train on the same.
+    pipe.fit([normalize(r.text) for r in records], [r.language for r in records])
     return pipe
 
 
@@ -35,7 +37,7 @@ def main(argv=None) -> None:
     joblib.dump(pipe, a.out / "model.joblib")
     (a.out / "version.txt").write_text("langid-charngram-v1")
     test = [r for f in files for r in read_jsonl(f) if r.split == "test"]
-    preds = pipe.predict([r.text for r in test])
+    preds = pipe.predict([normalize(r.text) for r in test])
     acc = sum(p == r.language for p, r in zip(preds, test, strict=True)) / max(1, len(test))
     print(f"langid test accuracy {acc:.4f} (target >= 0.97)")
 

@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import torch
+from moderation_api.normalize import normalize
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
 
+from moderation_ml.eval.adversarial import random_attack
 from moderation_ml.schema import LABELS, TARGET_GROUPS, Record, read_jsonl
 
 SEED = 20261205
@@ -31,6 +33,10 @@ class TrainArgs:
     log_every: int = 200
     # Mixed precision (fp16) on CUDA: about 2x faster on a T4; ignored on CPU.
     amp: bool = True
+    # "adversarial": a random attack from the robustness suite on this share of training
+    # items, drawn afresh every epoch (spec 08, Defence).
+    augment: str = "none"
+    augment_rate: float = 0.3
 
 
 class TextClassifier(nn.Module):
@@ -49,15 +55,33 @@ class TextClassifier(nn.Module):
 
 
 class RecDataset(Dataset):
-    def __init__(self, recs: list[Record], tok, max_len: int) -> None:
+    def __init__(
+        self,
+        recs: list[Record],
+        tok,
+        max_len: int,
+        augment: bool = False,
+        augment_rate: float = 0.3,
+        seed: int = SEED,
+    ) -> None:
         self.recs, self.tok, self.max_len = recs, tok, max_len
+        self.augment, self.augment_rate = augment, augment_rate
+        self.rng = random.Random(seed)
 
     def __len__(self):
         return len(self.recs)
 
+    def model_text(self, r: Record) -> str:
+        """What the model sees: optionally attacked (training only), always normalised the
+        way the API normalises before inference."""
+        text = r.text
+        if self.augment and self.rng.random() < self.augment_rate:
+            text = random_attack(text, r.language, self.rng)
+        return normalize(text)
+
     def __getitem__(self, i):
         r = self.recs[i]
-        enc = self.tok(r.text, truncation=True, max_length=self.max_len)
+        enc = self.tok(self.model_text(r), truncation=True, max_length=self.max_len)
         return {
             "input_ids": enc["input_ids"],
             "attention_mask": enc["attention_mask"],
@@ -112,8 +136,9 @@ def train(a: TrainArgs) -> Path:
     model = TextClassifier(a.backbone).to(a.device)
     tr = [r for r in a.records if r.split == "train"]
     dv = [r for r in a.records if r.split == "dev"]
+    augment = a.augment == "adversarial"
     tl = DataLoader(
-        RecDataset(tr, tok, a.max_len),
+        RecDataset(tr, tok, a.max_len, augment=augment, augment_rate=a.augment_rate),
         batch_size=a.batch_size,
         shuffle=True,
         collate_fn=collate(tok),
@@ -193,6 +218,7 @@ def main(argv=None) -> None:
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--max-len", type=int, default=256)
     p.add_argument("--lr", type=float, default=2e-5)
+    p.add_argument("--augment", choices=["none", "adversarial"], default="none")
     x = p.parse_args(argv)
     recs = [r for f in sorted(x.data.glob("*.jsonl")) for r in read_jsonl(f)]
     train(
@@ -204,6 +230,7 @@ def main(argv=None) -> None:
             batch_size=x.batch_size,
             max_len=x.max_len,
             lr=x.lr,
+            augment=x.augment,
         )
     )
 
