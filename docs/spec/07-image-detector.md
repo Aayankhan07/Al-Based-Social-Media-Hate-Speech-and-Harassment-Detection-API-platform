@@ -37,6 +37,8 @@ Mapping: hateful/bullying → `hate` or `harassment` per annotator choice when a
 
 AUROC and macro-F1 on each dataset; OCR word accuracy on a 100-image hand-checked sample for Urdu script; latency p50/p95 on CPU.
 
+<!-- added during Phase 5 --> Classification metrics use each dataset's provided meme text (Hateful Memes ships it; own memes are transcribed by annotator A), so they measure the model, not OCR. OCR is measured separately as word accuracy on the hand-checked Urdu sample (`--ocr-sample`). Serving latency is measured in the API (Task 11 bench, Task 15).
+
 Phase 5 exit: AUROC ≥ 0.75 on Hateful Memes dev-seen (CLIP baselines report ~0.80–0.87 with larger models; we are CPU-bound), macro-F1 reported on `own_memes`, p95 < 2 s.
 
 ## Serving

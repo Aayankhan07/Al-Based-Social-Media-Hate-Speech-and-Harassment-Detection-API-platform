@@ -7,15 +7,21 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
-_SHORT = {"xlm-roberta-base": "xlmr", "google/muril-base-cased": "muril"}
+_SHORT = {
+    "xlm-roberta-base": "xlmr",
+    "google/muril-base-cased": "muril",
+    "openai/clip-vit-base-patch32": "clip",
+}
 
 
-def make_version(backbone: str, metrics_path: Path, manifests_dir: Path) -> str:
+def make_version(
+    backbone: str, metrics_path: Path, manifests_dir: Path, detector: str = "text"
+) -> str:
     h = hashlib.sha256(metrics_path.read_bytes())
     for m in sorted(manifests_dir.glob("*.sha256")):
         h.update(m.read_bytes())
     short = _SHORT.get(backbone, "model")
-    return f"text-{short}-{datetime.now(UTC):%Y.%m.%d}-{h.hexdigest()[:4]}"
+    return f"{detector}-{short}-{datetime.now(UTC):%Y.%m.%d}-{h.hexdigest()[:4]}"
 
 
 def main(argv=None) -> None:
