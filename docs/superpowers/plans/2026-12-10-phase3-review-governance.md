@@ -3121,7 +3121,7 @@ git commit -m "feat(ml): register.py records model.registered in the audit log"
 - Consumes: `Record`, `read_jsonl`, `write_jsonl`, `LANGS` (`moderation_ml/schema.py`); `dedupe_key` (`moderation_ml/normalize.py`); `write_manifest` (`moderation_ml/data/split.py`); tables `review_items`, `requests`, `api_keys`.
 - Produces: `OVERTURN_WEIGHT = 2.0`; `record_weight(r: Record) -> float`; `heldout_keys(processed: Path) -> set[str]`; `rows_to_records(rows: list[dict], exclude_keys: set[str]) -> tuple[list[Record], dict[str, int]]`; CLI `python -m moderation_ml.data.export_review [--out data/processed] [--manifests ml/data/manifests] [--date YYYY-MM-DD]` writing `review_<date>.jsonl` and `review_<date>.sha256`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ml/tests/test_export_review.py`:
 
@@ -3204,12 +3204,12 @@ def test_export_is_incremental(tmp_path, monkeypatch, capsys):
     assert not (out / "review_2026-12-11.jsonl").exists()
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_export_review.py -q`
 Expected: FAIL — `ImportError: cannot import name 'export_review'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ml/moderation_ml/data/export_review.py`:
 
@@ -3340,12 +3340,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_export_review.py -q`
 Expected: PASS. Then `make ml-test` — PASS.
 
-- [ ] **Step 5: Spec 09**
+- [x] **Step 5: Spec 09**
 
 Under "Retraining loop" in `docs/spec/09-review-governance.md` add:
 
@@ -3354,7 +3354,7 @@ Under "Retraining loop" in `docs/spec/09-review-governance.md` add:
 Actual path: `ml/moderation_ml/data/export_review.py` (`python -m moderation_ml.data.export_review`, needs `DATABASE_URL`). Each run exports only items not in an earlier `review_*.jsonl`, text requests only, languages `en|ur|ur-Latn`, skipping texts that duplicate a dev/test record; every record has `split = "train"` and `source_label` = review status, from which `finetune_xlmr.py` derives the 2.0 weight for overturned items. The manifest `ml/data/manifests/review_<date>.sha256` is committed (ids, labels and splits only). Export within 30 days of review: the purge removes inputs after that.
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/data/export_review.py ml/tests/test_export_review.py docs/spec/09-review-governance.md
