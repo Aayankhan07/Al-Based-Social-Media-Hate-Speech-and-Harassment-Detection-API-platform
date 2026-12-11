@@ -22,6 +22,9 @@ Supabase Auth: Google sign-in or email magic link. <!-- added during Phase 1: Go
 | `/review` (role reviewer) | queue of `review_items`: input, model decision, explanation; buttons Agree / Overturn / Skip; agreement κ | `/v1/review/*` (added Phase 3) |
 | `/admin/models` (role admin) | model versions, promote to shadow/active, shadow report, retire | `/v1/models/*` (Phase 3) |
 
+<!-- added during Phase 3 -->
+The header shows "Review" for reviewers and admins and "Models" for admins, from `GET /v1/me`. `/review` shows one item at a time (input with highlighted spans, model decision, the developer's correction for feedback items, a "second review" badge), a stats line (pending, κ with n, "reviewed since the last model / 300"), and Agree / Overturn (label, target groups for hate, note) / Skip. Users without the role see how an admin grants it.
+
 ### UX rules
 
 - Highlighted spans use a weight-scaled background; hovering shows the weight.

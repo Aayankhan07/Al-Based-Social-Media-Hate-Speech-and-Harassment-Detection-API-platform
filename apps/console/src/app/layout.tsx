@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { AccountMenu } from "@/components/account-menu";
+import { RoleLinks } from "@/components/role-links";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {label}
               </Link>
             ))}
+            <RoleLinks />
             <AccountMenu />
           </nav>
         </header>

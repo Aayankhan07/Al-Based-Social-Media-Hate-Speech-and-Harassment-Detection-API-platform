@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: [
     {
       // API with the stub detector, a throwaway SQLite DB and the test JWT secret.
-      command: `"${py}" -m alembic upgrade head && "${py}" -m uvicorn moderation_api.main:app --port 8100`,
+      command: `"${py}" -m alembic upgrade head && "${py}" ../console/e2e/seed_governance.py && "${py}" -m uvicorn moderation_api.main:app --port 8100`,
       cwd: "../api",
       url: "http://localhost:8100/health",
       env: {

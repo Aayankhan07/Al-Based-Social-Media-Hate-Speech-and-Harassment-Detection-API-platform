@@ -5,6 +5,7 @@ export type Problem = {
   detail: string;
   request_id?: string;
   errors?: unknown[];
+  reasons?: string[];
 };
 
 export class ApiProblem extends Error {

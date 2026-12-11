@@ -51,3 +51,65 @@ export type UsageDay = {
 };
 
 export type Usage = { key_prefix: string; from: string; to: string; days: UsageDay[]; total: number };
+
+export type Role = "developer" | "reviewer" | "admin";
+
+export type Me = { id: string; email: string; role: Role };
+
+export type ReviewAction = "agree" | "overturn" | "skip";
+
+export type ReviewItem = {
+  id: string;
+  request_id: string;
+  reason: string;
+  status: string;
+  stage: "first" | "second";
+  created_at: string | null;
+  endpoint: string;
+  model_version: string;
+  language_detected: string;
+  input_text: string | null;
+  decision: Decision;
+  explanation: Explanation;
+  feedback: { correct_label: string; correct_target_groups: string[] | null; note: string | null } | null;
+};
+
+export type ReviewStats = {
+  pending: number;
+  awaiting_second: number;
+  agreed: number;
+  overturned: number;
+  skipped: number;
+  reviewed_since_last_model: number;
+  retrain_threshold: number;
+  kappa: number | null;
+  kappa_n: number;
+};
+
+export type ModelStatus = "candidate" | "shadow" | "active" | "retired";
+
+export type ModelVersion = {
+  id: string;
+  detector: string;
+  version: string;
+  artifact_uri: string;
+  status: ModelStatus;
+  metrics: Record<string, unknown>;
+  training_data_hash: string;
+  created_at: string | null;
+  activated_at: string | null;
+  retired_at: string | null;
+};
+
+export type ShadowReport = {
+  version: string;
+  detector: string;
+  status: ModelStatus;
+  n_predictions: number;
+  agreement: number | null;
+  label_distribution: { shadow: Record<string, number>; active: Record<string, number> };
+  latency_ms: Record<"shadow_model_p50" | "shadow_model_p95" | "active_request_p50" | "active_request_p95", number | null>;
+  review: { n: number; shadow_accuracy: number | null; active_accuracy: number | null };
+  min_predictions: number;
+  min_agreement: number;
+};
