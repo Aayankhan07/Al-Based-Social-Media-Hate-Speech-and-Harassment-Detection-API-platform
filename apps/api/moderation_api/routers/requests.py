@@ -48,7 +48,7 @@ def delete_inputs(
     row = db.get(RequestRecord, request_id)
     if row is None or row.api_key_id != key.id:
         raise ApiError(404, "not_found", "request_id not found for this key")
-    scrub_request(row)
+    scrub_request(db, row)
     write_audit(db, actor_id=f"key:{key.id}", action="request.inputs_deleted", subject=row.id)
     db.commit()
     return Response(status_code=204)

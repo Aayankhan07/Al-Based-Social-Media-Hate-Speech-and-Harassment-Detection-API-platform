@@ -94,9 +94,11 @@ def test_deferred_explanation_never_overwrites_a_deletion(app, db, api_key):
 
 
 def test_purge_keeps_open_and_recently_reviewed_items(db, api_key):
+    old = make_request("req_old", created_at=OLD)
+    old.context = {"content_id": "c_old"}
     db.add_all(
         [
-            make_request("req_old", created_at=OLD),
+            old,
             make_request("req_pending", created_at=OLD),
             make_request("req_reviewed_long_ago", created_at=OLD),
             make_request("req_reviewed_recently", created_at=OLD),
@@ -140,5 +142,18 @@ def test_purge_keeps_open_and_recently_reviewed_items(db, api_key):
     purged = {r.id for r in db.query(RequestRecord).filter(RequestRecord.input_text.is_(None))}
     assert purged == {"req_old", "req_reviewed_long_ago"}
     assert db.get(RequestRecord, "req_old").explanation["method"] == "deleted"
+    assert db.get(RequestRecord, "req_old").context is None
     audit = db.query(AuditLog).filter_by(action="inputs.purged").one()
     assert audit.detail["count"] == 2 and audit.detail["retention_days"] == 30
+
+
+def test_delete_clears_second_review_flag_when_second_label_missing(client, auth, db):
+    rid = flag(client, auth)
+    item = db.query(ReviewItem).filter_by(request_id=rid).one()
+    item.status = "agreed"
+    item.final_label = "hate"
+    item.needs_second_review = True
+    db.commit()
+    assert client.delete(f"/v1/requests/{rid}", headers=auth).status_code == 204
+    db.expire_all()
+    assert db.query(ReviewItem).filter_by(request_id=rid).one().needs_second_review is False

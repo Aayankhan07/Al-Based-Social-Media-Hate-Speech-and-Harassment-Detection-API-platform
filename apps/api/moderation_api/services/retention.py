@@ -22,11 +22,17 @@ def redact_explanation(expl: dict) -> dict:
     }
 
 
-def scrub_request(row: RequestRecord) -> None:
+def scrub_request(db: Session, row: RequestRecord) -> None:
     row.input_text = None
     row.input_blob_uri = None
     row.context = None
     row.explanation = dict(DELETED_EXPLANATION)
+    # A reviewer can no longer see the text, so a still-missing second label must not be collected.
+    db.execute(
+        update(ReviewItem)
+        .where(ReviewItem.request_id == row.id, ReviewItem.second_label.is_(None))
+        .values(needs_second_review=False)
+    )
 
 
 def purge_inputs(
@@ -52,7 +58,12 @@ def purge_inputs(
             or_(RequestRecord.input_text.is_not(None), RequestRecord.input_blob_uri.is_not(None)),
             RequestRecord.id.not_in(keep),
         )
-        .values(input_text=None, input_blob_uri=None, explanation=dict(DELETED_EXPLANATION))
+        .values(
+            input_text=None,
+            input_blob_uri=None,
+            context=None,
+            explanation=dict(DELETED_EXPLANATION),
+        )
         .execution_options(synchronize_session=False)
     )
     count = result.rowcount or 0

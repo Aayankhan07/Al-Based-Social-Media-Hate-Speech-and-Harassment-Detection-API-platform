@@ -16,7 +16,10 @@
 - Deletion: `DELETE /v1/requests/{id}` (Phase 3) removes stored inputs for a request owned by the key.
 <!-- added during Phase 3 -->
 - With `store_inputs = false` the stored explanation is redacted too (`normalized_text` null, span `text` empty; offsets kept).
-- The purge keeps inputs of review items that are pending or awaiting a second review, and of items reviewed within the last `INPUT_RETENTION_DAYS`; it also replaces the stored explanation with `{"method": "deleted"}`. It runs daily from `.github/workflows/purge-inputs.yml` (repository secret `DATABASE_URL`) and writes one `inputs.purged` audit row per run.
+- The purge keeps inputs of review items that are pending or awaiting a second review, and of items reviewed within the last `INPUT_RETENTION_DAYS`; it also clears the client `context` and replaces the stored explanation with `{"method": "deleted"}` (the same fields `DELETE` clears). A request deleted while its review item awaits a second review no longer needs one (`needs_second_review` is cleared), so a text-less label never enters kappa. It runs daily from `.github/workflows/purge-inputs.yml` (repository secret `DATABASE_URL`) and writes one `inputs.purged` audit row per run.
+<!-- added during Phase 3 -->
+- Reviewed text exported for retraining (`data/processed/review_*.jsonl` and datasets built from it) leaves the database's retention scope, so `DELETE` and the purge do not reach it. To remove a request from training data, the owner deletes its `review:<request_id>` record from the JSONL before the next training run.
+- Free-text `Feedback.note` and `ReviewItem.reviewer_note` are not cleared by `DELETE` or the purge.
 - Logs never contain raw text at `INFO`; `DEBUG` is disabled in `prod`.
 
 ## Security
