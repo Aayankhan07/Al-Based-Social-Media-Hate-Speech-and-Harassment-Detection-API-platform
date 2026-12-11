@@ -14,6 +14,7 @@ from moderation_api.routers import (
     health,
     keys,
     me,
+    models,
     moderate,
     requests,
     review,
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(keys.router)
     app.include_router(me.router)
     app.include_router(review.router)
+    app.include_router(models.router)
     app.include_router(requests.router)
     return app
 

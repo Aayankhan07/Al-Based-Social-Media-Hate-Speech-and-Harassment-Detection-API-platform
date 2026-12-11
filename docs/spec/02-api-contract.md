@@ -263,6 +263,15 @@ Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; dist
 - `POST /v1/review/{id}/decision` `{ "action": "agree | overturn | skip", "label": "<label, required for overturn>", "target_groups": [], "note": "≤ 500 chars" }` → `200 { "id", "status", "stage", "final_label", "final_target_groups", "second_label" }`. `404 not_found`; `409 conflict` when the item is already decided and not awaiting this user's second review; `400 validation_error` for overturn without a label. Target groups are kept only when the final label is `hate`.
 - `GET /v1/review/stats` → `{ "pending", "awaiting_second", "agreed", "overturned", "skipped", "reviewed_since_last_model", "retrain_threshold": 300, "kappa": number | null, "kappa_n" }`.
 
+## Model versions (console-only, role `admin`)
+
+<!-- added during Phase 3 -->
+
+- `GET /v1/models?detector=text` → `[ModelVersion]`, newest first. `ModelVersion`: `{ "id", "detector", "version", "artifact_uri", "status": "candidate | shadow | active | retired", "metrics": {…metrics.json}, "training_data_hash", "created_at", "activated_at", "retired_at" }`.
+- `GET /v1/models/{version}/shadow-report` → `{ "version", "detector", "status", "n_predictions", "agreement", "label_distribution": { "shadow": {label: share}, "active": {label: share} }, "latency_ms": { "shadow_model_p50", "shadow_model_p95", "active_request_p50", "active_request_p95" }, "review": { "n", "shadow_accuracy", "active_accuracy" }, "min_predictions": 1000, "min_agreement": 0.85 }`.
+- `POST /v1/models/{version}/promote` `{ "to": "shadow | active | retired", "note": "optional override note" }` → `200 ModelVersion`. Rules in `09-review-governance.md`. `409 promotion_blocked` with `reasons: [string]` when a rule is not met; `404 not_found`.
+- The same actions exist on the command line: `python -m moderation_api.cli models | promote <version> <status> [--note] | shadow-report <version>`.
+
 ## Operational endpoints (no auth)
 
 - `GET /health` → `{ "status": "ok", "detectors": { "text": "ok", "image": "ok", "thread": "ok" }, "version": "<git sha>" }`; 503 if any required detector is down.

@@ -1,14 +1,18 @@
 import argparse
 import getpass
+import json
 import sys
 from datetime import UTC, datetime
 
+from sqlalchemy import select
+
 from moderation_api.auth import generate_key
 from moderation_api.auth_console import ROLE_RANK
-from moderation_api.db.models import ApiKey, User
+from moderation_api.db.models import ApiKey, ModelVersion, User
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.ids import new_id
 from moderation_api.services.audit import write_audit
+from moderation_api.services.governance import PromotionBlocked, get_version, promote, shadow_report
 from moderation_api.services.retention import purge_inputs
 from moderation_api.settings import get_settings
 
@@ -78,6 +82,40 @@ def purge(args) -> None:
     print(f"purged inputs of {n} requests older than {days} days")
 
 
+def list_models(args) -> None:
+    with _session_factory()() as db:
+        q = select(ModelVersion).order_by(ModelVersion.created_at.desc(), ModelVersion.version)
+        if args.detector:
+            q = q.where(ModelVersion.detector == args.detector)
+        for mv in db.scalars(q):
+            print(f"{mv.version}\t{mv.detector}\t{mv.status}\t{mv.artifact_uri}")
+
+
+def promote_cmd(args) -> None:
+    with _session_factory()() as db:
+        try:
+            frm = get_version(db, args.version).status
+            mv = promote(db, args.version, args.status, actor_id=args.actor, note=args.note)
+        except LookupError:
+            print(f"model version {args.version} not found")
+            sys.exit(1)
+        except PromotionBlocked as e:
+            print("promotion blocked:")
+            for reason in e.reasons:
+                print(f"  - {reason}")
+            sys.exit(1)
+    print(f"{mv.version}: {frm} -> {mv.status}")
+
+
+def report_cmd(args) -> None:
+    with _session_factory()() as db:
+        try:
+            print(json.dumps(shadow_report(db, args.version), indent=2))
+        except LookupError:
+            print(f"model version {args.version} not found")
+            sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="moderation_api.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -100,6 +138,18 @@ def main(argv: list[str] | None = None) -> None:
     g = sub.add_parser("purge-inputs", help="null stored inputs past INPUT_RETENTION_DAYS")
     g.add_argument("--days", type=int, default=None)
     g.set_defaults(fn=purge)
+    m = sub.add_parser("models", help="list model versions")
+    m.add_argument("--detector")
+    m.set_defaults(fn=list_models)
+    pr = sub.add_parser("promote", help="change a model version's status (audited)")
+    pr.add_argument("version")
+    pr.add_argument("status", choices=["shadow", "active", "retired"])
+    pr.add_argument("--note", help="override note when shadow agreement is below 85%")
+    pr.add_argument("--actor", default=_default_actor())
+    pr.set_defaults(fn=promote_cmd)
+    sr = sub.add_parser("shadow-report", help="print the shadow report as JSON")
+    sr.add_argument("version")
+    sr.set_defaults(fn=report_cmd)
     args = p.parse_args(argv)
     args.fn(args)
 
