@@ -2354,7 +2354,7 @@ git commit -m "feat(api): model promotion rules, rollback and shadow report"
 - Consumes: `promote`, `shadow_report`, `get_version`, `PromotionBlocked` (Task 6); `require_admin` (Task 2); `ApiError(extra=)` (Task 2).
 - Produces: `GET /v1/models?detector=` → `[ModelVersionOut]` (newest first); `GET /v1/models/{version}/shadow-report` → `ShadowReportOut`; `POST /v1/models/{version}/promote` `{to, note?}` → `ModelVersionOut`, `409 promotion_blocked` with `reasons`; CLI `models [--detector]`, `promote VERSION {shadow,active,retired} [--note] [--actor]`, `shadow-report VERSION`. `ModelVersionOut` fields: `id, detector, version, artifact_uri, status, metrics, training_data_hash, created_at, activated_at, retired_at`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_models_api.py`:
 
@@ -2417,12 +2417,12 @@ def test_cli_models_promote_and_report(app, capsys, monkeypatch):
     assert e.value.code == 1 and "shadow first" in capsys.readouterr().out
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_models_api.py tests/test_cli.py -q`
 Expected: FAIL — 404 on `/v1/models`, `invalid choice: 'promote'`.
 
-- [ ] **Step 3: Schemas and router**
+- [x] **Step 3: Schemas and router**
 
 `apps/api/moderation_api/schemas/models.py`:
 
@@ -2542,7 +2542,7 @@ def post_promote(
 
 In `apps/api/moderation_api/main.py` change the router import to `from moderation_api.routers import feedback, health, keys, me, models, moderate, requests, review, usage` and add `app.include_router(models.router)` after `app.include_router(review.router)`.
 
-- [ ] **Step 4: CLI**
+- [x] **Step 4: CLI**
 
 In `apps/api/moderation_api/cli.py` add `import json`, `from sqlalchemy import select`, `from moderation_api.db.models import ModelVersion` (extend the existing models import) and `from moderation_api.services.governance import PromotionBlocked, get_version, promote, shadow_report`, plus:
 
@@ -2598,12 +2598,12 @@ and in `main()`:
     sr.set_defaults(fn=report_cmd)
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_models_api.py tests/test_cli.py -q`
 Expected: PASS. Then `make test` and `make lint` — PASS.
 
-- [ ] **Step 6: Spec 02**
+- [x] **Step 6: Spec 02**
 
 In `docs/spec/02-api-contract.md` after the Review section add:
 
@@ -2618,7 +2618,7 @@ In `docs/spec/02-api-contract.md` after the Review section add:
 - The same actions exist on the command line: `python -m moderation_api.cli models | promote <version> <status> [--note] | shadow-report <version>`.
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/api/moderation_api/schemas/models.py apps/api/moderation_api/routers/models.py apps/api/moderation_api/main.py apps/api/moderation_api/cli.py apps/api/tests/test_models_api.py apps/api/tests/test_cli.py docs/spec/02-api-contract.md
