@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 import os
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,6 +30,7 @@ def main(argv=None) -> None:
     p.add_argument("--artifact", type=Path, required=True)
     p.add_argument("--detector", default="text")
     p.add_argument("--uri", required=True, help="where the artifact is stored, e.g. hf://org/repo")
+    p.add_argument("--actor", default="cli", help="who registers (written to audit_log)")
     a = p.parse_args(argv)
     version = (a.artifact / "version.txt").read_text().strip()
     metrics = json.loads((a.artifact / "metrics.json").read_text())
@@ -46,6 +48,19 @@ def main(argv=None) -> None:
                 "u": a.uri,
                 "m": json.dumps(metrics),
                 "h": metrics.get("data_hash", ""),
+            },
+        )
+        # spec 09: every model_versions state change is audited (registration included).
+        c.execute(
+            text(
+                "INSERT INTO audit_log (id, actor_id, action, subject, detail) "
+                "VALUES (:id, :a, 'model.registered', :v, :d)"
+            ),
+            {
+                "id": f"aud_{uuid.uuid4().hex}",
+                "a": a.actor,
+                "v": version,
+                "d": json.dumps({"detector": a.detector, "artifact_uri": a.uri}),
             },
         )
     print("registered", version)
