@@ -174,3 +174,20 @@ def test_second_stage_item_does_not_reveal_first_decision(
     for leaked in ("first_label", "final_label", "reviewer_note", "reviewer_id"):
         assert leaked not in second
     assert "private note" not in str(second) and "overturned" not in str(second)
+
+
+def test_retrain_counter_ignores_languages_the_export_drops(client, auth, console_headers, db):
+    from moderation_api.db.models import RequestRecord
+
+    for i in range(2):
+        flag(client, auth, f"stubhate lang {i}")
+    h = console_headers()
+    x, y = _queue(client, h)[:2]
+    _decide(client, h, x["id"], action="agree")
+    _decide(client, h, y["id"], action="agree")
+    db.query(RequestRecord).filter(RequestRecord.id == y["request_id"]).update(
+        {"language_detected": "fr"}
+    )
+    db.commit()
+    s = client.get("/v1/review/stats", headers=h).json()
+    assert s["reviewed_since_last_model"] == 1

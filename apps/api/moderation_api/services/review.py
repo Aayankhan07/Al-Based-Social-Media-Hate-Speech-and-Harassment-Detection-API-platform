@@ -180,6 +180,8 @@ def stats(db: Session) -> ReviewStats:
             ReviewItem.status.in_(DECIDED),
             RequestRecord.endpoint == "text",
             RequestRecord.input_text.is_not(None),
+            # the same languages export_review keeps
+            RequestRecord.language_detected.in_(("en", "ur", "ur-Latn")),
         )
     )
     if last_model is not None:
