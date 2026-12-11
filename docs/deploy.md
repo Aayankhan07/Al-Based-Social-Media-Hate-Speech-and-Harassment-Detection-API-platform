@@ -67,7 +67,9 @@ The API verifies console sessions with whichever signing method the project uses
 | `LANGID_DETECTOR` | variable | `charngram` once `langid/` is uploaded, else `heuristic` |
 | `LANGID_MODEL_PATH` | variable | `./artifacts/langid` |
 | `ENV` | variable | `prod` |
-| `ENFORCE_ACTIVE_VERSION` | variable | `false` (Phase 3 turns it on) |
+| `ENFORCE_ACTIVE_VERSION` | variable | `true` after the bootstrap in section 6 (Phase 3) |
+| `SHADOW_TEXT_DETECTOR` | variable | `none`; `onnx` while a text candidate is in shadow |
+| `SHADOW_TEXT_MODEL_PATH` | variable | `./artifacts/text-shadow` (default) |
 | `CORS_ORIGINS` | variable | `https://<console>.vercel.app` |
 | `ONNX_THREADS` | variable | `2` |
 
@@ -112,3 +114,37 @@ Load test from a laptop (raise the load key's `rate_limit_per_min` first, see `i
     make load API_BASE_URL=https://<owner>-<space-name>.hf.space API_KEY=mk_live_...
 
 If the free Space cannot sustain 50 req/s, record what it achieved and use the p95 measured on a 2-vCPU container as the official figure, with the reason, in `docs/phase-reports/phase1.md`.
+
+## 6. Review and model governance (Phase 3)
+
+All commands run from the repository root with `DATABASE_URL` set to the Supabase pooler URI (section 2). API commands use `apps/api/.venv/Scripts/python -m moderation_api.cli` (run inside `apps/api`); ml commands use `ml/.venv/Scripts/python -m …`.
+
+**Tables.** The Phase 3 migration runs at container start and enables RLS on `shadow_predictions` and `audit_log` and revokes `anon`/`authenticated` itself. Check Supabase → Advisors: both show "RLS enabled, no policy". If not, run the SQL block in section 2.
+
+**Roles.** A user signs in to the console once, then: `python -m moderation_api.cli set-role --id <supabase user id> --role reviewer` (or `admin`). The user id is shown on `/review` to users without the role. Every change is in `audit_log` (`user.role_changed`).
+
+**Artifact layout in `HF_MODEL_REPO`.** `text/` = the active text model (what the Space loads), `text-shadow/` = the text model in shadow, `versions/<version>/` = every registered version, kept for rollback. Upload a directory with `hf upload <owner>/moderation-artifacts <local dir> <path in repo> --repo-type model`; download one with `hf download <owner>/moderation-artifacts --include "versions/<version>/*" --local-dir <dir> --repo-type model`.
+
+**Bootstrap (once).** For the model currently in `text/` (and `image/` when `IMAGE_DETECTOR=clip`):
+1. Upload the same directory to `versions/<version>/` (`version` = its `version.txt`).
+2. `ml/.venv/Scripts/python -m moderation_ml.export.register --artifact <local dir> --uri hf://<owner>/moderation-artifacts/versions/<version> --detector text --actor <you>`
+3. `python -m moderation_api.cli promote <version> active --actor <you>` (allowed because the detector has no active version yet).
+4. Set the Space variable `ENFORCE_ACTIVE_VERSION=true` and restart. `/health` must answer 200; if the container stops, its log says which version does not match.
+
+<!-- added during Phase 3 -->
+**What `ENFORCE_ACTIVE_VERSION=true` requires at startup.** The API refuses to start unless every loaded detector has an `active` row in `model_versions`, and the detector's loaded `version` equals that row's version. This includes the `image` detector, even when it is a stub: register and promote an `image` version too (use `--detector image`) before turning the flag on, or leave the flag `false`. A configured shadow detector (`SHADOW_TEXT_DETECTOR` not `none`) must likewise match a `shadow` row in `model_versions`, so register and start the shadow (below) before setting `SHADOW_TEXT_DETECTOR=onnx`.
+
+**Candidate → shadow.**
+1. Upload the new artifact to `versions/<version>/` and to `text-shadow/`.
+2. Register it (as in bootstrap step 2).
+3. `/admin/models` → "Start shadow" (or `promote <version> shadow`).
+4. Set `SHADOW_TEXT_DETECTOR=onnx` and restart. Live text requests are now also scored by the shadow; the report is at `/admin/models/<version>`.
+
+**Shadow → active.**
+1. When the report shows ≥ 1,000 predictions, "Activate" (or `promote <version> active [--note "…"]`). A 409 lists what blocks it; an override note lifts only the agreement rule.
+2. Upload the candidate directory to `text/` (same file names as before, so every file is replaced).
+3. Set `SHADOW_TEXT_DETECTOR=none` and restart. With `ENFORCE_ACTIVE_VERSION=true` the container refuses to start if `text/version.txt` is not the active row, so upload before restarting.
+
+**Rollback.** `/admin/models` → "Roll back to this" on the previous version (or `promote <old version> active`), download `versions/<old version>/`, upload it to `text/`, restart.
+
+**Retention purge.** Add the repository secret `DATABASE_URL` (pooler URI) in GitHub → Settings → Secrets and variables → Actions. `.github/workflows/purge-inputs.yml` runs daily at 03:17 UTC; run it once by hand (Actions → purge-inputs → Run workflow) and check the log line `purged inputs of N requests`.
