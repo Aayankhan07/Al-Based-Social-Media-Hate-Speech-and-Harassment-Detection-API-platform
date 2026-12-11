@@ -248,6 +248,15 @@ Query: `from` (date), `to` (date), default last 30 days.
 
 Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; distinguished from API keys by prefix (`mk_` vs JWT).
 
+## Review (console-only, role `reviewer` or `admin`)
+
+<!-- added during Phase 3 -->
+
+- `GET /v1/review/queue?limit=20` (1–50) → `{ "items": [ReviewItem] }`. Items awaiting a second review by someone other than their first reviewer come first, then `pending` items, oldest first.
+  `ReviewItem`: `{ "id", "request_id", "reason", "status", "stage": "first | second", "created_at", "endpoint", "model_version", "language_detected", "input_text": string | null, "decision": Decision, "explanation": Explanation, "feedback": { "correct_label", "correct_target_groups", "note" } | null }`. `input_text` is null when the key does not store inputs or the input was deleted or purged.
+- `POST /v1/review/{id}/decision` `{ "action": "agree | overturn | skip", "label": "<label, required for overturn>", "target_groups": [], "note": "≤ 500 chars" }` → `200 { "id", "status", "stage", "final_label", "final_target_groups", "second_label" }`. `404 not_found`; `409 conflict` when the item is already decided and not awaiting this user's second review; `400 validation_error` for overturn without a label. Target groups are kept only when the final label is `hate`.
+- `GET /v1/review/stats` → `{ "pending", "awaiting_second", "agreed", "overturned", "skipped", "reviewed_since_last_model", "retrain_threshold": 300, "kappa": number | null, "kappa_n" }`.
+
 ## Operational endpoints (no auth)
 
 - `GET /health` → `{ "status": "ok", "detectors": { "text": "ok", "image": "ok", "thread": "ok" }, "version": "<git sha>" }`; 503 if any required detector is down.

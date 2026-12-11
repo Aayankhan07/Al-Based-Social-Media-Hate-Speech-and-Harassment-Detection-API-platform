@@ -56,6 +56,12 @@ Reviewer actions per item: **Agree** (status `agreed`, final = model output), **
 
 Feedback from `/v1/feedback` creates a review item with reason `feedback`; the reviewer decides whether the developer's correction stands.
 
+<!-- added during Phase 3 -->
+- Second review: when the first decision is made, the item is selected for a second review if `sha256(item id) mod 10 = 0` (about every 10th item, reproducible) and `needs_second_review` is set. It then appears first in the queue of every *other* reviewer; the second reviewer sees the input and the model decision but not the first reviewer's decision. Their label goes to `second_label`; κ is Cohen's kappa between `final_label` and `second_label` over all items that have both. A skipped second review drops the item from the sample.
+- Skip on a first review sets `status = skipped`; the item leaves the queue.
+- Roles are ranked `admin` ⊃ `reviewer` ⊃ `developer`; `python -m moderation_api.cli set-role --id <uid> --role reviewer` grants a role.
+- Retrain counter ("new reviewed items"): `agreed`/`overturned` text items whose input is stored, reviewed after the newest `text` row in `model_versions`.
+
 ## Retraining loop
 
 `ml/data/export_review.py` exports `agreed` + `overturned` items (with `input_text`, only from keys with `store_inputs=true`) into `data/processed/review_<date>.jsonl` with `dataset = "review"`. These join the training set in the next `finetune_xlmr.py` run with weight 2.0 for overturned items.
