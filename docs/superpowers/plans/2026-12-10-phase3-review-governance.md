@@ -500,7 +500,7 @@ git commit -m "feat(api): phase 3 migration: shadow_predictions, audit_log, seco
 - Consumes: `AuditLog` (Task 1).
 - Produces: `write_audit(db, *, actor_id: str, action: str, subject: str, detail: dict | None = None) -> None` (stages a row; the caller commits); `ROLE_RANK: dict[str, int]`; `require_role(role: str) -> Callable[..., User]`; module-level dependencies `require_reviewer`, `require_admin`; `ApiError(status, type_, detail, headers=None, extra=None)` whose `extra` keys are merged into the problem body; `GET /v1/me → MeOut(id, email, role)`; CLI `set-role --id ID --role {developer,reviewer,admin} [--email E] [--actor A]` and helper `_default_actor() -> str`; test fixture `console_headers(user_id="u_reviewer", role="reviewer") -> dict`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `apps/api/tests/conftest.py`:
 
@@ -602,12 +602,12 @@ def test_cli_set_role_unknown_user_needs_email(app, monkeypatch):
         main(["set-role", "--id", "u_missing", "--role", "admin"])
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_roles.py tests/test_cli.py -q`
 Expected: FAIL — `ImportError: cannot import name 'require_role'`, 404 on `/v1/me`, `invalid choice: 'set-role'`.
 
-- [ ] **Step 3: Errors**
+- [x] **Step 3: Errors**
 
 In `apps/api/moderation_api/errors.py` add to `_TITLES`:
 
@@ -646,7 +646,7 @@ class ApiError(Exception):
         return resp
 ```
 
-- [ ] **Step 4: Audit helper and roles**
+- [x] **Step 4: Audit helper and roles**
 
 `apps/api/moderation_api/services/audit.py`:
 
@@ -691,7 +691,7 @@ require_reviewer = require_role("reviewer")
 require_admin = require_role("admin")
 ```
 
-- [ ] **Step 5: `GET /v1/me`**
+- [x] **Step 5: `GET /v1/me`**
 
 `apps/api/moderation_api/schemas/me.py`:
 
@@ -726,7 +726,7 @@ def me(user: User = Depends(require_console_user)) -> MeOut:
 
 In `apps/api/moderation_api/main.py` change the router import to `from moderation_api.routers import feedback, health, keys, me, moderate, requests, usage` and add `app.include_router(me.router)` after `app.include_router(keys.router)`.
 
-- [ ] **Step 6: Audit key revocation**
+- [x] **Step 6: Audit key revocation**
 
 In `apps/api/moderation_api/routers/keys.py` import `from moderation_api.services.audit import write_audit` and in `revoke()` replace the two lines `row.revoked_at = datetime.now(UTC)` / `db.commit()` with:
 
@@ -736,7 +736,7 @@ In `apps/api/moderation_api/routers/keys.py` import `from moderation_api.service
     db.commit()
 ```
 
-- [ ] **Step 7: `set-role` CLI**
+- [x] **Step 7: `set-role` CLI**
 
 In `apps/api/moderation_api/cli.py` add imports `import getpass`, `from moderation_api.auth_console import ROLE_RANK`, `from moderation_api.services.audit import write_audit`, and these functions above `main`:
 
@@ -781,12 +781,12 @@ In `main()` before `args = p.parse_args(argv)` add:
     r.set_defaults(fn=set_role)
 ```
 
-- [ ] **Step 8: Run tests to verify they pass**
+- [x] **Step 8: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_roles.py tests/test_cli.py tests/test_keys.py -q`
 Expected: PASS.
 
-- [ ] **Step 9: Spec 02**
+- [x] **Step 9: Spec 02**
 
 In `docs/spec/02-api-contract.md`, add to the error table (before the 413 row):
 
@@ -803,7 +803,7 @@ Under "Key management" add:
 - Key revocation is written to the audit log (`key.revoked`). <!-- added during Phase 3 -->
 ```
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/audit.py apps/api/moderation_api/routers/me.py apps/api/moderation_api/schemas/me.py apps/api/moderation_api/errors.py apps/api/moderation_api/auth_console.py apps/api/moderation_api/routers/keys.py apps/api/moderation_api/main.py apps/api/moderation_api/cli.py apps/api/tests/conftest.py apps/api/tests/test_roles.py apps/api/tests/test_cli.py docs/spec/02-api-contract.md
