@@ -55,6 +55,7 @@ class DetectorInput(BaseModel):
     image: bytes | None = None
     caption: str | None = None
     messages: list[ThreadMessage] | None = None
+    context: dict | None = None  # thread detector: {"display_names": {name: author_id}}
 
 
 class DetectorOutput(BaseModel):

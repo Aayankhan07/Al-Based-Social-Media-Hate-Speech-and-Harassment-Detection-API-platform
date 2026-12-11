@@ -66,6 +66,8 @@ class Detector(Protocol):
     def health(self) -> bool: ...
 ```
 
+<!-- added during Phase 4 --> `DetectorInput.context: dict | None` carries request context to the thread detector (`{"display_names": {name: author_id}}` for @mention resolution). Text and image detectors ignore it.
+
 ## Rules
 
 - `load()` is called once at process start by the registry; it must raise if the artifact is missing. `predict()` must never be called before `load()`.

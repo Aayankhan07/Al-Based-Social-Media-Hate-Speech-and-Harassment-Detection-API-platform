@@ -22,6 +22,13 @@ Goal: detect harassment that is only visible across a conversation — one autho
 
 `model_version = f"thread-v1+{text_detector.version}"`.
 
+<!-- added during Phase 4 --> Implementation details (`apps/api/moderation_api/detectors/thread_graph.py`, `thread.py`):
+- Message order is the list order. A reply to one's own message has no target (no self-edges). When an @mention matches both an author id and a display name, the author id wins.
+- "Mean message severity" is the mean weight of the edge's non-neutral messages. The minutes rule is skipped when any of them has no timestamp. `repeated_targeting` is checked before `pile_on`.
+- `targets`/`offenders` list only authors with ≥ 1 non-neutral message on an incoming/outgoing edge. `score` is the noisy-OR of those message weights. `message_ids` are those messages in thread order.
+- Step 6: the thread label is `harassment` when the score is ≥ 0.5, else `neutral` (`scores.harassment = score`, `scores.neutral = 1 − score`), and that label goes through the policy engine. Always passing `harassment` would flag a near-zero thread as `medium`/`flag`.
+- Per-message explanations are the text detector's synchronous ones; a deferred (`pending`) explanation is reported as `skipped`.
+
 ## Evaluation
 
 Dataset: Instagram cyberbullying sessions (Hosseinmardi et al.; 2,218 sessions, session-level labels; 2025 comment-level annotations where available). Download instructions in `ml/data/download.py` (requires a request to the dataset authors; if unavailable, build a synthetic set with `ml/data/synth_threads.py` from `own` messages and document the limitation).
