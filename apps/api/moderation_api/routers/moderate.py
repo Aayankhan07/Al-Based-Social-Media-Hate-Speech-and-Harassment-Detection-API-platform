@@ -1,6 +1,8 @@
 import base64
 import binascii
 import hashlib
+import json
+from collections import Counter
 from datetime import UTC, datetime
 from time import perf_counter
 
@@ -11,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from moderation_api.auth import ApiKeyContext
 from moderation_api.db.session import get_db
-from moderation_api.detectors.base import DetectorInput
+from moderation_api.detectors.base import DetectorInput, ThreadMessage
 from moderation_api.detectors.image_utils import InvalidImage, sniff_image_type
 from moderation_api.errors import ApiError
 from moderation_api.normalize import normalize
@@ -24,6 +26,12 @@ from moderation_api.schemas.moderate import (
     ImageModerationResponse,
     TextModerationRequest,
     TextModerationResponse,
+    ThreadAuthorOut,
+    ThreadEdgeOut,
+    ThreadMessageResult,
+    ThreadModerationRequest,
+    ThreadModerationResponse,
+    ThreadSummary,
 )
 from moderation_api.services.explanations import complete_explanation
 from moderation_api.services.logging import record_request, review_reason, sample_hit
@@ -213,6 +221,124 @@ def _moderate_image(request, background, key, db, data, caption, language):
         ocr_text=ocr_text,
         decision=decision,
         explanation=ExplanationOut(**out.explanation.model_dump()),
+        latency_ms=latency_ms,
+        created_at=_now_iso(),
+    )
+
+
+def _validate_thread(body: ThreadModerationRequest, settings) -> None:
+    if len(body.messages) > settings.max_thread_messages:
+        raise ApiError(
+            413, "payload_too_large", f"thread exceeds {settings.max_thread_messages} messages"
+        )
+    if any(len(m.text) > settings.max_text_chars for m in body.messages):
+        raise ApiError(
+            413, "payload_too_large", f"a message exceeds {settings.max_text_chars} characters"
+        )
+    if body.language not in LANGUAGES:
+        raise ApiError(422, "unsupported_language", "language must be one of auto, en, ur, ur-Latn")
+    ids = [m.id for m in body.messages]
+    if len(set(ids)) != len(ids):
+        raise ApiError(400, "validation_error", "message ids must be unique")
+    known = set(ids)
+    if any(m.reply_to is not None and m.reply_to not in known for m in body.messages):
+        raise ApiError(
+            400, "validation_error", "reply_to must be the id of a message in the thread"
+        )
+    names = (body.context or {}).get("display_names")
+    if names is not None and not (
+        isinstance(names, dict)
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())
+    ):
+        raise ApiError(
+            400, "validation_error", "context.display_names must map display names to author ids"
+        )
+
+
+def _message_result(p, routed: bool) -> ThreadMessageResult:
+    o = p.output
+    pol = decide(o.label, o.scores, o.target_groups, p.normalized_text)
+    # DECISION: needs_review means "this request was routed to review"; only the thread is queued.
+    decision = Decision(
+        label=o.label,
+        scores=o.scores,
+        confidence=o.scores[o.label],
+        target_groups=o.target_groups,
+        **{**pol.model_dump(), "needs_review": routed},
+    )
+    return ThreadMessageResult(
+        id=p.id,
+        language_detected=p.language,
+        decision=decision,
+        explanation=ExplanationOut(**o.explanation.model_dump()),
+    )
+
+
+@router.post("/moderate/thread", response_model=ThreadModerationResponse)
+def moderate_thread(
+    body: ThreadModerationRequest,
+    request: Request,
+    key: ApiKeyContext = Depends(rate_limit),
+    db: Session = Depends(get_db),
+) -> ThreadModerationResponse:
+    settings = request.app.state.settings
+    registry = request.app.state.registry
+    t0 = perf_counter()
+    request_id = request.state.request_id
+    _validate_thread(body, settings)
+    if not registry.has("thread"):
+        raise ApiError(503, "detector_unavailable", "thread detector is not enabled")
+
+    inp = DetectorInput(
+        messages=[ThreadMessage(**m.model_dump()) for m in body.messages],
+        language=None if body.language == "auto" else body.language,
+        context=body.context,
+    )
+    out = registry.run("thread", inp, settings.thread_detector_timeout_s)
+    result = out.extra["thread"]
+    per = out.extra["messages"]
+    sampled = sample_hit(request_id, settings.review_sample_rate)
+    # DECISION: threat wording anywhere in the thread counts for the thread decision.
+    joined = "\n".join(p.normalized_text for p in per)
+    pol = decide(out.label, out.scores, [], joined, sample_hit=sampled)
+    decision = Decision(
+        label=out.label,
+        scores=out.scores,
+        confidence=out.scores[out.label],
+        target_groups=[],
+        **pol.model_dump(),
+    )
+    reason = review_reason(decision, sampled)
+    messages = [_message_result(p, routed=reason is not None) for p in per]
+    lang = Counter(p.language for p in per).most_common(1)[0][0]
+    latency_ms = int((perf_counter() - t0) * 1000)
+    record_request(
+        db,
+        request_id=request_id,
+        key=key,
+        endpoint="thread",
+        language_requested=body.language,
+        language_detected=lang,
+        out=out,
+        decision=decision,
+        input_text=json.dumps([m.model_dump() for m in body.messages], ensure_ascii=False),
+        context=body.context,
+        latency_ms=latency_ms,
+        reason=reason,
+    )
+    return ThreadModerationResponse(
+        request_id=request_id,
+        model_version=out.model_version,
+        messages=messages,
+        thread=ThreadSummary(
+            harassment_score=result.harassment_score,
+            severity=decision.severity,
+            recommended_action=decision.recommended_action,
+            targets=[ThreadAuthorOut(**a.model_dump()) for a in result.targets],
+            offenders=[ThreadAuthorOut(**a.model_dump()) for a in result.offenders],
+            pattern=result.pattern,
+            edges=[ThreadEdgeOut(**e.model_dump()) for e in result.edges],
+        ),
         latency_ms=latency_ms,
         created_at=_now_iso(),
     )

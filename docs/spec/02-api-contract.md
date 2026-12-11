@@ -219,6 +219,14 @@ Response `200`:
 
 `pattern`: `none | single_incident | repeated_targeting | pile_on` (see `06-thread-detector.md`).
 
+<!-- added during Phase 4 -->
+- Optional request field `context` (object, echoed into the request log). `context.display_names` maps display names to `author_id`s so `@name` mentions resolve to authors (`06-thread-detector.md`, step 2). It must be an object of strings (else 400).
+- 400 `validation_error`: fewer than 2 messages, duplicate `id`, `reply_to` not in the list, `timestamp` not ISO-8601, empty `text`. 413 `payload_too_large`: more than `MAX_THREAD_MESSAGES` (200) messages, or a message over 10,000 characters.
+- `messages` returns every input message, in input order. Per-message `explanation` is the text detector's synchronous explanation; deferred explanations are not computed for threads and come back as `method: "skipped"`. Per-message `decision.needs_review` equals whether the thread request was routed to review (only the thread is queued).
+- `thread.edges` (optional): `[{source, target, weight, count, message_ids}]`, the directed abuse graph (weight = sum of message weights, count = non-neutral messages). The console draws it.
+- `thread.severity` / `recommended_action` come from the policy engine with label `harassment` when `harassment_score >= 0.5`, else `neutral`. Threat wording in any message counts.
+- A thread request counts as one request for rate limiting and usage.
+
 ## POST /v1/feedback
 
 ```json
