@@ -818,7 +818,7 @@ git commit -m "feat(api): roles, GET /v1/me, audit log helper, audited key revoc
 **Interfaces:**
 - Produces: `SECOND_REVIEW_EVERY = 10`; `selected_for_second_review(item_id: str) -> bool`; `cohen_kappa(a: list[str], b: list[str]) -> float | None` (None when empty; raises `ValueError` on length mismatch).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_agreement.py`:
 
@@ -849,12 +849,12 @@ def test_second_review_selection_is_deterministic_and_about_one_in_ten():
     assert 0.08 < sum(picked) / len(ids) < 0.12
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_agreement.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.services.agreement'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/api/moderation_api/services/agreement.py`:
 
@@ -888,12 +888,12 @@ def cohen_kappa(a: list[str], b: list[str]) -> float | None:
     return (observed - expected) / (1 - expected)
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_agreement.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/agreement.py apps/api/tests/test_agreement.py
