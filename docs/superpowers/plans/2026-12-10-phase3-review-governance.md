@@ -3476,7 +3476,7 @@ git commit -m "feat(ml): weight overturned review items 2x in fine-tuning"
 - Consumes: `GET /v1/me` (Task 2), `/v1/review/*` (Task 4) with the field names defined there.
 - Produces: types `Role`, `Me`, `ReviewAction`, `ReviewItem`, `ReviewStats`, `ModelStatus`, `ModelVersion`, `ShadowReport`; `hasRole(role: string | null | undefined, needed: Role): boolean`; `LABELS`, `TARGET_GROUPS`, `decisionBody(action, label?, targets?, note?)`, `formatKappa(kappa, n)`, `retrainProgress(stats)`; hook `useMe(token)`; components `RoleGate`, `RoleLinks`, `ReviewQueue`; `Problem.reasons?: string[]`; e2e seed user `u_review` (role `admin`) and model rows `text-stub-0.0.1` (active) and `text-stub-0.0.2` (candidate).
 
-- [ ] **Step 1: Types**
+- [x] **Step 1: Types**
 
 Append to `apps/console/src/lib/types.ts`:
 
@@ -3546,7 +3546,7 @@ export type ShadowReport = {
 
 In `apps/console/src/lib/api.ts` add `reasons?: string[];` to the `Problem` type (after `errors?: unknown[];`).
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 `apps/console/src/lib/roles.test.ts`:
 
@@ -3609,7 +3609,7 @@ it("reports retrain progress", () => {
 Run: `cd apps/console && npx vitest run src/lib/roles.test.ts src/lib/review.test.ts`
 Expected: FAIL — "Failed to resolve import ./roles" / "./review".
 
-- [ ] **Step 3: Implement the helpers**
+- [x] **Step 3: Implement the helpers**
 
 `apps/console/src/lib/roles.ts`:
 
@@ -3682,7 +3682,7 @@ export function retrainProgress(s: ReviewStats): { text: string; ready: boolean 
 Run: `cd apps/console && npx vitest run src/lib/roles.test.ts src/lib/review.test.ts`
 Expected: PASS.
 
-- [ ] **Step 4: `useMe`, `RoleGate`, `RoleLinks`**
+- [x] **Step 4: `useMe`, `RoleGate`, `RoleLinks`**
 
 `apps/console/src/lib/use-me.ts`:
 
@@ -3774,7 +3774,7 @@ export function RoleLinks() {
 
 In `apps/console/src/app/layout.tsx` import `{ RoleLinks } from "@/components/role-links"` and render `<RoleLinks />` directly after the `NAV.map(...)` block (before `<AccountMenu />`).
 
-- [ ] **Step 5: The queue component and page**
+- [x] **Step 5: The queue component and page**
 
 `apps/console/src/components/review-queue.tsx`:
 
@@ -3995,7 +3995,7 @@ export default function ReviewPage() {
 }
 ```
 
-- [ ] **Step 6: E2E seed and test**
+- [x] **Step 6: E2E seed and test**
 
 `apps/console/e2e/seed_governance.py`:
 
@@ -4079,12 +4079,12 @@ test("reviewer overturns a flagged item", async ({ page, request }) => {
 
 In `apps/console/e2e/session.ts`, `testJwt` is already exported; nothing to change.
 
-- [ ] **Step 7: Run tests, typecheck, lint, e2e**
+- [x] **Step 7: Run tests, typecheck, lint, e2e**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test e2e/review.spec.ts e2e/keys.spec.ts`
 Expected: PASS (Vitest, tsc, ESLint clean; both Playwright specs pass).
 
-- [ ] **Step 8: Spec 10**
+- [x] **Step 8: Spec 10**
 
 In `docs/spec/10-developer-console.md`, under the Pages table add:
 
@@ -4093,7 +4093,7 @@ In `docs/spec/10-developer-console.md`, under the Pages table add:
 The header shows "Review" for reviewers and admins and "Models" for admins, from `GET /v1/me`. `/review` shows one item at a time (input with highlighted spans, model decision, the developer's correction for feedback items, a "second review" badge), a stats line (pending, κ with n, "reviewed since the last model / 300"), and Agree / Overturn (label, target groups for hate, note) / Skip. Users without the role see how an admin grants it.
 ```
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/console/src/lib/types.ts apps/console/src/lib/api.ts apps/console/src/lib/roles.ts apps/console/src/lib/roles.test.ts apps/console/src/lib/review.ts apps/console/src/lib/review.test.ts apps/console/src/lib/use-me.ts apps/console/src/components/role-gate.tsx apps/console/src/components/role-links.tsx apps/console/src/components/review-queue.tsx apps/console/src/app/review/page.tsx apps/console/src/app/layout.tsx apps/console/e2e/seed_governance.py apps/console/e2e/review.spec.ts apps/console/playwright.config.ts docs/spec/10-developer-console.md
