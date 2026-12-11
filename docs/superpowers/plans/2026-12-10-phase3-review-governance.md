@@ -1809,7 +1809,7 @@ git commit -m "feat(api): DELETE /v1/requests/{id}, explanation redaction and da
 - Consumes: `ModelVersion`, `ShadowPrediction`, `AuditLog` (Task 1); `write_audit` (Task 2); `DECIDED` (Task 4).
 - Produces: constants `MIN_SHADOW_PREDICTIONS = 1000`, `MIN_AGREEMENT = 0.85`, `MAX_METRIC_DROP = 0.02`, `TARGET_STATUSES = ("shadow", "active", "retired")`; `class PromotionBlocked(Exception)` with `.reasons: list[str]`; `metric_regressions(candidate: dict, active: dict, max_drop=MAX_METRIC_DROP) -> list[str]`; `suite_failures(metrics: dict, detector: str) -> list[str]`; `percentile(values: list[int], q: float) -> int | None`; `shadow_agreement(db, version) -> tuple[int, float | None]`; `get_version(db, version) -> ModelVersion` (raises `LookupError`); `shadow_report(db, version) -> dict`; `promote(db, version, to, *, actor_id, note=None) -> ModelVersion`. Test helpers `GOOD_METRICS`, `add_version(db, version, status="candidate", metrics=None, detector="text", activated=False)`, `seed_shadow(db, version, n, agree, active_label="hate")`.
 
-- [ ] **Step 1: Test helpers**
+- [x] **Step 1: Test helpers**
 
 Append to `apps/api/tests/helpers_governance.py` (add `from datetime import UTC` to the `datetime` import and `ModelVersion, ShadowPrediction` to the models import):
 
@@ -1875,7 +1875,7 @@ def seed_shadow(db, version: str, n: int, agree: int, active_label: str = "hate"
     db.commit()
 ```
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `apps/api/tests/test_governance.py`:
 
@@ -2045,12 +2045,12 @@ def test_shadow_report(db, api_key):
     assert rep["min_predictions"] == 1000 and rep["min_agreement"] == 0.85
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.services.governance'`.
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 `apps/api/moderation_api/services/governance.py`:
 
@@ -2312,12 +2312,12 @@ def promote(
     return mv
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance.py -q`
 Expected: PASS.
 
-- [ ] **Step 6: Spec 09**
+- [x] **Step 6: Spec 09**
 
 In `docs/spec/09-review-governance.md`, under "Model versioning and promotion" add:
 
@@ -2337,7 +2337,7 @@ Allowed transitions (enforced by `services/governance.py`, used by both the cons
 Shadow report fields: `n_predictions`, `agreement`, `label_distribution` (shadow vs live label), `latency_ms` (shadow model p50/p95 vs whole live request p50/p95), `review` (accuracy of shadow and live labels on items reviewed `agreed`/`overturned`).
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/governance.py apps/api/tests/test_governance.py apps/api/tests/helpers_governance.py docs/spec/09-review-governance.md
