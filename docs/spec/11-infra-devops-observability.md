@@ -24,7 +24,7 @@
 | `LOG_LEVEL` | `INFO` | |
 | `TEXT_DETECTOR` / `TEXT_MODEL_PATH` | `stub` / `./artifacts/text` | see 04 |
 | `IMAGE_DETECTOR` / `IMAGE_MODEL_PATH` / `IMAGE_DETECTOR_URL` | `none` / `./artifacts/image` / `` | `HttpDetector` when URL set |
-| `THREAD_DETECTOR` | `none` | |
+| `THREAD_DETECTOR` / `THREAD_DETECTOR_TIMEOUT_S` | `none` / `15` | `none`, `stub`, `v1` <!-- changed during Phase 4 --> |
 | `LANGID_DETECTOR` / `LANGID_MODEL_PATH` | `heuristic` / `./artifacts/langid` | |
 | `REQUIRE_DETECTORS` | `text` | comma list; `/health` 503 if any missing |
 | `DETECTOR_TIMEOUT_S` / `IMAGE_DETECTOR_TIMEOUT_S` | `5` / `15` | |

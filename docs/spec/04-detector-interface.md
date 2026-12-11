@@ -100,6 +100,8 @@ Configuration (env vars, see `11-infra-devops-observability.md`):
 | `THREAD_DETECTOR` | `none`, `stub`, `v1` | `none` |
 | `LANGID_DETECTOR` | `heuristic`, `charngram` | `heuristic` |
 
+<!-- added during Phase 4 --> `THREAD_DETECTOR=stub` and `v1` build the same `ThreadV1Detector` (it has no artifact; with `TEXT_DETECTOR=stub` it is deterministic). Its timeout is `THREAD_DETECTOR_TIMEOUT_S` (default 15 s), because it runs the text detector on up to 200 messages.
+
 `none` means the endpoint returns `503 detector_unavailable` and `/health` reports `"missing"` without failing overall unless `REQUIRE_DETECTORS` lists it.
 
 ## Stub detector (Phase 0)

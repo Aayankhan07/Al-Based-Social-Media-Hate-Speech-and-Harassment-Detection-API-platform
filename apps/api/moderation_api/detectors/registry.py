@@ -50,7 +50,17 @@ class DetectorRegistry:
         if img is not None:
             img.load()
             self._detectors["image"] = img
-        # the thread detector is registered in Phase 4.
+        if s.thread_detector in ("v1", "stub"):
+            # DECISION: v1 has no artifact of its own, so "stub" (spec 04) is the same rules;
+            # with TEXT_DETECTOR=stub it is fully deterministic.
+            from moderation_api.detectors.thread import ThreadV1Detector
+            from moderation_api.langid import build_langid
+
+            thr: Detector = ThreadV1Detector(self._detectors["text"], build_langid(s).detect)
+            thr.load()
+            self._detectors["thread"] = thr
+        elif s.thread_detector != "none":
+            raise ValueError(f"unknown THREAD_DETECTOR={s.thread_detector!r}")
         if s.shadow_text_detector != "none":
             shadow = self._text_detector(
                 s.shadow_text_detector, s.shadow_text_model_path, shadow=True

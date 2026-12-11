@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     require_detectors: str = "text"
     detector_timeout_s: float = 5.0
     image_detector_timeout_s: float = 15.0
+    thread_detector_timeout_s: float = 15.0
     onnx_threads: int = 2
 
     rate_limit_default_per_min: int = 60
