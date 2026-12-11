@@ -282,3 +282,5 @@ Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; dist
 
 - Breaking changes require `/v2`. Adding optional fields is not breaking.
 - `model_version` may change at any time; clients must not parse it.
+<!-- added during Phase 3 -->
+- The "every response carries `model_version`" rule applies to moderation responses. The console governance endpoints (`/v1/me`, `/v1/review/*`, `/v1/models/*`) are not moderation responses and do not carry it (review items and model-version rows report their own `model_version` where relevant).

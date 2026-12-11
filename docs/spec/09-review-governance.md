@@ -64,7 +64,7 @@ Feedback from `/v1/feedback` creates a review item with reason `feedback`; the r
 
 ## Retraining loop
 
-`ml/data/export_review.py` exports `agreed` + `overturned` items (with `input_text`, only from keys with `store_inputs=true`) into `data/processed/review_<date>.jsonl` with `dataset = "review"`. These join the training set in the next `finetune_xlmr.py` run with weight 2.0 for overturned items.
+`ml/moderation_ml/data/export_review.py` exports `agreed` + `overturned` items (with `input_text`, only from keys with `store_inputs=true`) into `data/processed/review_<date>.jsonl` with `dataset = "review"`. These join the training set in the next `finetune_xlmr.py` run with weight 2.0 for overturned items.
 
 <!-- added during Phase 3 -->
 Actual path: `ml/moderation_ml/data/export_review.py` (`python -m moderation_ml.data.export_review`, needs `DATABASE_URL`). Each run exports only items not in an earlier `review_*.jsonl`, text requests only, languages `en|ur|ur-Latn`, skipping texts that duplicate a dev/test record; every record has `split = "train"` and `source_label` = review status, from which `finetune_xlmr.py` derives the 2.0 weight for overturned items. The manifest `ml/data/manifests/review_<date>.sha256` is committed (ids, labels and splits only). Export within 30 days of review: the purge removes inputs after that.
