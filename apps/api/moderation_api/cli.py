@@ -23,8 +23,16 @@ def _session_factory():
 
 def create_user(args) -> None:
     with _session_factory()() as db:
-        db.merge(User(id=args.id, email=args.email, role=args.role))
-        db.commit()
+        existing = db.get(User, args.id)
+        if existing is not None:
+            if existing.role != args.role:
+                sys.exit(
+                    f"user {args.id} already exists with role {existing.role}; "
+                    "use set-role to change it (audited)"
+                )
+        else:
+            db.add(User(id=args.id, email=args.email, role=args.role))
+            db.commit()
     print(f"user {args.id} ready")
 
 
@@ -122,7 +130,7 @@ def main(argv: list[str] | None = None) -> None:
     u = sub.add_parser("create-user")
     u.add_argument("--id", required=True)
     u.add_argument("--email", required=True)
-    u.add_argument("--role", default="developer")
+    u.add_argument("--role", default="developer", choices=sorted(ROLE_RANK))
     u.set_defaults(fn=create_user)
     k = sub.add_parser("create-key")
     k.add_argument("--user-id", required=True)

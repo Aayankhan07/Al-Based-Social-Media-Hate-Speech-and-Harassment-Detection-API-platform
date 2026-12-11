@@ -66,3 +66,19 @@ def test_cli_models_promote_and_report(app, capsys, monkeypatch):
     with pytest.raises(SystemExit) as e:
         main(["promote", "t2", "active"])
     assert e.value.code == 1 and "shadow first" in capsys.readouterr().out
+
+
+def test_cli_create_user_rejects_unknown_role(app, monkeypatch):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    with pytest.raises(SystemExit):
+        main(["create-user", "--id", "u_bad", "--email", "b@example.com", "--role", "root"])
+
+
+def test_cli_create_user_does_not_change_existing_role(app, monkeypatch):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    main(["create-user", "--id", "u_keep", "--email", "k@example.com", "--role", "admin"])
+    with pytest.raises(SystemExit) as e:
+        main(["create-user", "--id", "u_keep", "--email", "k@example.com", "--role", "developer"])
+    assert "set-role" in str(e.value)
+    with app.state.session_factory() as db:
+        assert db.get(User, "u_keep").role == "admin"
