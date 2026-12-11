@@ -4110,7 +4110,7 @@ git commit -m "feat(console): role-aware navigation and the /review queue page"
 - Consumes: `/v1/models*` (Task 7); `RoleGate` (Task 13); `ModelVersion`, `ShadowReport`, `Problem.reasons` (Task 13); e2e seed rows (Task 13).
 - Produces: `transitions(mv: ModelVersion, detectorHasActive: boolean): Transition[]` with `Transition = { to: "shadow" | "active" | "retired"; label: string }`; `pct(x: number | null): string`; `gates(r: ShadowReport): { predictions: boolean; agreement: boolean }`; `needsOverrideOnly(reasons: string[]): boolean`.
 
-- [ ] **Step 1: Write the failing unit test**
+- [x] **Step 1: Write the failing unit test**
 
 `apps/console/src/lib/models.test.ts`:
 
@@ -4157,7 +4157,7 @@ it("detects a block that only needs an override note", () => {
 Run: `cd apps/console && npx vitest run src/lib/models.test.ts`
 Expected: FAIL — "Failed to resolve import ./models".
 
-- [ ] **Step 2: Implement the helpers**
+- [x] **Step 2: Implement the helpers**
 
 `apps/console/src/lib/models.ts`:
 
@@ -4207,7 +4207,7 @@ export function needsOverrideOnly(reasons: string[]): boolean {
 Run: `cd apps/console && npx vitest run src/lib/models.test.ts`
 Expected: PASS.
 
-- [ ] **Step 3: Components and pages**
+- [x] **Step 3: Components and pages**
 
 `apps/console/src/components/models-table.tsx`:
 
@@ -4463,7 +4463,7 @@ export default function ShadowReportPage() {
 }
 ```
 
-- [ ] **Step 4: E2E**
+- [x] **Step 4: E2E**
 
 `apps/console/e2e/models.spec.ts`:
 
@@ -4491,16 +4491,16 @@ test("admin starts a shadow, reads the report and is blocked from activating", a
 
 (The Playwright database is fresh per run, so the candidate always starts as `candidate`.)
 
-- [ ] **Step 5: Run tests, typecheck, lint, e2e**
+- [x] **Step 5: Run tests, typecheck, lint, e2e**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test`
 Expected: PASS (all specs, including keys, playground, playground-image, usage, review, models).
 
-- [ ] **Step 6: Spec 10**
+- [x] **Step 6: Spec 10**
 
 In `docs/spec/10-developer-console.md` change the `/admin/models` row's purpose to "model versions, promote to shadow/active, roll back, retire; shadow report at `/admin/models/<version>` <!-- changed during Phase 3 -->". Under the Phase 3 note from Task 13 add: "Promotion buttons follow the transitions table in 09; a `409 promotion_blocked` shows its `reasons`; when low agreement is the only reason the console asks for an override note."
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/console/src/lib/models.ts apps/console/src/lib/models.test.ts apps/console/src/components/models-table.tsx apps/console/src/components/shadow-report.tsx apps/console/src/app/admin/models/page.tsx "apps/console/src/app/admin/models/[version]/page.tsx" apps/console/e2e/models.spec.ts docs/spec/10-developer-console.md
