@@ -1450,7 +1450,7 @@ git commit -m "feat(api): review queue, decisions with blind second review, stat
 - Consumes: `write_audit` (Task 2), `DECIDED` (Task 4), `make_request` (Task 1).
 - Produces: `DELETED_EXPLANATION: dict`; `redact_explanation(expl: dict) -> dict`; `purge_inputs(db, *, now: datetime, retention_days: int, actor_id: str = "system:purge") -> int`; `DELETE /v1/requests/{id}` → 204; CLI `purge-inputs [--days N]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_retention.py`:
 
@@ -1589,12 +1589,12 @@ def test_cli_purge_inputs(app, capsys, monkeypatch):
     assert "purged inputs of 0 requests" in capsys.readouterr().out
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_retention.py tests/test_cli.py -q`
 Expected: FAIL — `ModuleNotFoundError: moderation_api.services.retention`, 405 on `DELETE /v1/requests/{id}`.
 
-- [ ] **Step 3: Retention service**
+- [x] **Step 3: Retention service**
 
 `apps/api/moderation_api/services/retention.py`:
 
@@ -1668,7 +1668,7 @@ def purge_inputs(
     return count
 ```
 
-- [ ] **Step 4: Redact at write time and protect deletions**
+- [x] **Step 4: Redact at write time and protect deletions**
 
 In `apps/api/moderation_api/services/logging.py` import `from moderation_api.services.retention import redact_explanation` and in `record_request` replace `explanation=out.explanation.model_dump(),` with `explanation=explanation,`, computing it before `db.add(`:
 
@@ -1691,7 +1691,7 @@ In `apps/api/moderation_api/services/explanations.py` import `from moderation_ap
             db.commit()
 ```
 
-- [ ] **Step 5: `DELETE /v1/requests/{id}`**
+- [x] **Step 5: `DELETE /v1/requests/{id}`**
 
 In `apps/api/moderation_api/routers/requests.py` add imports `from fastapi import Response`, `from moderation_api.services.audit import write_audit`, `from moderation_api.services.retention import scrub_request` and the route:
 
@@ -1715,7 +1715,7 @@ def delete_inputs(
     return Response(status_code=204)
 ```
 
-- [ ] **Step 6: `purge-inputs` CLI and the schedule**
+- [x] **Step 6: `purge-inputs` CLI and the schedule**
 
 In `apps/api/moderation_api/cli.py` add `from datetime import UTC, datetime` and `from moderation_api.services.retention import purge_inputs`, plus:
 
@@ -1761,12 +1761,12 @@ jobs:
           cd apps/api && python -m moderation_api.cli purge-inputs
 ```
 
-- [ ] **Step 7: Run tests to verify they pass**
+- [x] **Step 7: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_retention.py tests/test_cli.py tests/test_deferred_explanations.py tests/test_logging.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 8: Spec 02 and 13**
+- [x] **Step 8: Spec 02 and 13**
 
 In `docs/spec/02-api-contract.md`:
 - In the `Explanation` method list add: "`deleted` (the stored inputs were deleted or purged; offsets and texts are gone) <!-- added during Phase 3 -->".
@@ -1788,7 +1788,7 @@ In `docs/spec/13-privacy-security.md`, under "Data handling in the API" add:
 - The purge keeps inputs of review items that are pending or awaiting a second review, and of items reviewed within the last `INPUT_RETENTION_DAYS`; it also replaces the stored explanation with `{"method": "deleted"}`. It runs daily from `.github/workflows/purge-inputs.yml` (repository secret `DATABASE_URL`) and writes one `inputs.purged` audit row per run.
 ```
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/retention.py apps/api/moderation_api/routers/requests.py apps/api/moderation_api/services/logging.py apps/api/moderation_api/services/explanations.py apps/api/moderation_api/cli.py apps/api/tests/test_retention.py apps/api/tests/test_cli.py .github/workflows/purge-inputs.yml docs/spec/02-api-contract.md docs/spec/13-privacy-security.md
