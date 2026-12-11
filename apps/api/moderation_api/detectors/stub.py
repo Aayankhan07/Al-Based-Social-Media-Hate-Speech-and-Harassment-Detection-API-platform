@@ -19,8 +19,10 @@ class StubTextDetector:
     name = "text"
     version = "text-stub-0.0.1"
 
-    def __init__(self) -> None:
+    def __init__(self, version: str | None = None) -> None:
         self._loaded = False
+        if version:
+            self.version = version
 
     def load(self) -> None:
         self._loaded = True

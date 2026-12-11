@@ -27,6 +27,7 @@ from moderation_api.schemas.moderate import (
 )
 from moderation_api.services.explanations import complete_explanation
 from moderation_api.services.logging import record_request, review_reason, sample_hit
+from moderation_api.services.shadow import run_shadow
 
 router = APIRouter(prefix="/v1")
 
@@ -83,6 +84,9 @@ def moderate_text(
         latency_ms=latency_ms,
         reason=review_reason(decision, sampled),
     )
+    if registry.shadow("text") is not None:
+        # Runs after the response is sent; the shadow sees exactly the live input.
+        background.add_task(run_shadow, request.app, request_id, "text", inp)
     if out.explanation.method == "pending":
         # Runs after the response is sent; the raw text stays in memory only.
         background.add_task(complete_explanation, request.app, request_id, inp, out)

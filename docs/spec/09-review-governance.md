@@ -74,6 +74,8 @@ States: `candidate → shadow → active → retired`.
 
 1. `ml/export/register.py` registers a candidate with metrics and artifact URI.
 2. Promotion to `shadow` (admin action in console or `python -m moderation_api.cli promote <version> shadow`): the API loads the shadow model alongside the active one; every live request is also scored by the shadow model asynchronously and stored in `shadow_predictions`.
+<!-- added during Phase 3 -->
+The shadow model is configured at deploy time, not loaded by the database change: `SHADOW_TEXT_DETECTOR=onnx` and `SHADOW_TEXT_MODEL_PATH` (artifact folder `text-shadow/` in `HF_MODEL_REPO`) load it at start next to the active text model. Promote the version to `shadow` first, then set the variables and restart. Each live text request is scored by it in a background task after the response; failures are logged and dropped. Only the text detector has a shadow in Phase 3. The shadow adds one model call per request on the same CPU, so watch p95 latency while it runs.
 3. Shadow report (`/admin/models/<version>` in console): agreement rate with active, label distribution shift, latency, and accuracy on review items decided during the shadow window.
 4. Promotion to `active` requires: ≥ 1,000 shadow predictions, agreement ≥ 85% or an explicit override note, no metric in `metrics.json` worse than the active version by more than 2 points, robustness and bias suites within thresholds.
 5. Previous active → `retired`; rollback = promote the retired version back to active (artifacts are kept).

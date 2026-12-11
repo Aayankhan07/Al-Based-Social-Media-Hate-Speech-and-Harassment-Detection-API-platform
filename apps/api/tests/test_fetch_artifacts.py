@@ -64,3 +64,20 @@ def test_fetches_image_artifacts_when_clip(tmp_path):
     (tmp_path / "image").mkdir()
     (tmp_path / "image" / "fusion_head.pt").write_bytes(b"x")
     assert fa.fetch(env, download=lambda **kw: calls.append(kw)) == "present"
+
+
+def test_downloads_shadow_text(tmp_path):
+    text_dir = tmp_path / "artifacts" / "text"
+    text_dir.mkdir(parents=True)
+    (text_dir / "model.onnx").write_bytes(b"x")
+    calls = []
+    env = {
+        "TEXT_DETECTOR": "onnx",
+        "TEXT_MODEL_PATH": str(text_dir),
+        "SHADOW_TEXT_DETECTOR": "onnx",
+        "SHADOW_TEXT_MODEL_PATH": str(tmp_path / "artifacts" / "text-shadow"),
+        "HF_MODEL_REPO": "o/r",
+    }
+    assert fa.fetch(env, download=lambda **kw: calls.append(kw)) == "downloaded"
+    assert set(calls[0]["allow_patterns"]) == {"text-shadow/*", "text-shadow/**"}
+    assert calls[0]["local_dir"] == str(tmp_path / "artifacts")

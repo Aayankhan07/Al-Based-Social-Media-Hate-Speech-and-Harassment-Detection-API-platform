@@ -10,7 +10,11 @@ and `langid/`. A custom IMAGE_MODEL_PATH must therefore end in `image` and share
 of the text directory (the repo's folder names are fixed).
 
 Env: TEXT_DETECTOR, TEXT_MODEL_PATH (default ./artifacts/text), IMAGE_DETECTOR,
-IMAGE_MODEL_PATH (default ./artifacts/image), HF_MODEL_REPO, HF_TOKEN.
+IMAGE_MODEL_PATH (default ./artifacts/image), SHADOW_TEXT_DETECTOR, SHADOW_TEXT_MODEL_PATH,
+HF_MODEL_REPO, HF_TOKEN.
+
+SHADOW_TEXT_DETECTOR=onnx also downloads `text-shadow/` into SHADOW_TEXT_MODEL_PATH (default
+./artifacts/text-shadow, same parent as the text directory).
 """
 
 import os
@@ -23,11 +27,21 @@ def fetch(env: Mapping[str, str], download: Callable | None = None) -> str:
     patterns: list[str] = []
     text_dir = Path(env.get("TEXT_MODEL_PATH") or "./artifacts/text")
     image_dir = Path(env.get("IMAGE_MODEL_PATH") or "./artifacts/image")
+    shadow_dir = Path(env.get("SHADOW_TEXT_MODEL_PATH") or "./artifacts/text-shadow")
     if env.get("TEXT_DETECTOR", "stub") == "onnx" and not (text_dir / "model.onnx").exists():
         patterns += ["text/*", "text/**", "langid/*"]
     if env.get("IMAGE_DETECTOR", "none") == "clip" and not (image_dir / "fusion_head.pt").exists():
         patterns += ["image/*", "image/**"]
-    needed = env.get("TEXT_DETECTOR", "stub") == "onnx" or env.get("IMAGE_DETECTOR") == "clip"
+    if (
+        env.get("SHADOW_TEXT_DETECTOR", "none") == "onnx"
+        and not (shadow_dir / "model.onnx").exists()
+    ):
+        patterns += ["text-shadow/*", "text-shadow/**"]
+    needed = (
+        env.get("TEXT_DETECTOR", "stub") == "onnx"
+        or env.get("IMAGE_DETECTOR") == "clip"
+        or env.get("SHADOW_TEXT_DETECTOR") == "onnx"
+    )
     if not needed:
         return "not-needed"
     if not patterns:

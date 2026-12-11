@@ -11,6 +11,7 @@ from moderation_api.detectors.base import (
 from moderation_api.settings import Settings
 
 _KNOWN = ("text", "image", "thread")
+SHADOW_STUB_VERSION = "text-stub-shadow-0.0.2"
 
 
 class DetectorTimeout(Exception):
@@ -21,25 +22,12 @@ class DetectorRegistry:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._detectors: dict[str, Detector] = {}
+        self._shadows: dict[str, Detector] = {}
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="detector")
 
     def load_all(self) -> None:
         s = self._settings
-        if s.text_detector == "stub":
-            from moderation_api.detectors.stub import StubTextDetector
-
-            det: Detector = StubTextDetector()
-        elif s.text_detector == "onnx":
-            from moderation_api.detectors.text_onnx import OnnxTextDetector
-
-            det = OnnxTextDetector(
-                s.text_model_path,
-                threads=s.onnx_threads,
-                model_file=s.text_model_file,
-                defer_explanations=s.text_explanations == "deferred",
-            )
-        else:
-            raise ValueError(f"unknown TEXT_DETECTOR={s.text_detector!r}")
+        det = self._text_detector(s.text_detector, s.text_model_path)
         det.load()
         self._detectors["text"] = det
         if s.image_detector == "stub":
@@ -63,6 +51,40 @@ class DetectorRegistry:
             img.load()
             self._detectors["image"] = img
         # the thread detector is registered in Phase 4.
+        if s.shadow_text_detector != "none":
+            shadow = self._text_detector(
+                s.shadow_text_detector, s.shadow_text_model_path, shadow=True
+            )
+            shadow.load()
+            self._shadows["text"] = shadow
+
+    def _text_detector(self, kind: str, path: str, *, shadow: bool = False) -> Detector:
+        s = self._settings
+        if kind == "stub":
+            from moderation_api.detectors.stub import StubTextDetector
+
+            return StubTextDetector(version=SHADOW_STUB_VERSION if shadow else None)
+        if kind == "onnx":
+            from moderation_api.detectors.text_onnx import OnnxTextDetector
+
+            return OnnxTextDetector(
+                path,
+                threads=s.onnx_threads,
+                model_file=s.text_model_file,
+                # A shadow never computes explanations: nobody reads them.
+                defer_explanations=shadow or s.text_explanations == "deferred",
+            )
+        prefix = "SHADOW_TEXT_DETECTOR" if shadow else "TEXT_DETECTOR"
+        raise ValueError(f"unknown {prefix}={kind!r}")
+
+    def shadow(self, name: str) -> Detector | None:
+        return self._shadows.get(name)
+
+    def versions(self) -> dict[str, str]:
+        return {name: d.version for name, d in self._detectors.items()}
+
+    def shadow_versions(self) -> dict[str, str]:
+        return {name: d.version for name, d in self._shadows.items()}
 
     def get(self, name: str) -> Detector:
         return self._detectors[name]

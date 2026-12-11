@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # "deferred": flagged texts get explanation.method="pending" and spans arrive via
     # GET /v1/requests/{id}/explanation; "sync": spans are computed inside the request.
     text_explanations: str = "deferred"
+    # Phase 3: a second text model scored on every live text request (spec 09, shadow).
+    shadow_text_detector: str = "none"  # none | stub | onnx
+    shadow_text_model_path: str = "./artifacts/text-shadow"
     image_detector: str = "none"
     image_model_path: str = "./artifacts/image"
     image_detector_url: str = ""

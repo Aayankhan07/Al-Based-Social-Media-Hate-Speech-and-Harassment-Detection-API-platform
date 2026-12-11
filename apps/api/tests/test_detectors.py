@@ -102,3 +102,8 @@ def test_image_none_and_unknown():
     assert _registry(image_detector="none").health()["image"] == "missing"
     with pytest.raises(ValueError, match="IMAGE_DETECTOR"):
         _registry(image_detector="bogus")
+
+
+def test_no_shadow_detector_by_default(app):
+    assert app.state.registry.shadow("text") is None
+    assert app.state.registry.shadow_versions() == {}
