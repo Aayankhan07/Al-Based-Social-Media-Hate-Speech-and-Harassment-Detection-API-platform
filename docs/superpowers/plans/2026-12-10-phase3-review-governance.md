@@ -3027,7 +3027,7 @@ git commit -m "feat(api): ENFORCE_ACTIVE_VERSION refuses to start on artifact/re
 - Consumes: tables `model_versions`, `audit_log` (Task 1).
 - Produces: `register.main(["--artifact", DIR, "--uri", URI, "--detector", D, "--actor", A])` inserts a `candidate` row and an `audit_log` row (`action = "model.registered"`, `subject = version`, `detail = {"detector", "artifact_uri"}`) in one transaction.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_register.py`:
 
@@ -3074,12 +3074,12 @@ def test_register_writes_candidate_and_audit(tmp_path, monkeypatch):
     assert json.loads(au[4]) == {"detector": "text", "artifact_uri": uri}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_register.py -q`
 Expected: FAIL — `error: unrecognized arguments: --actor owner`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ml/moderation_ml/export/register.py` add `import uuid`, add the argument `p.add_argument("--actor", default="cli", help="who registers (written to audit_log)")` after `--uri`, and inside the existing `with eng.begin() as c:` block, after the `INSERT INTO model_versions` execute, add:
 
@@ -3099,12 +3099,12 @@ In `ml/moderation_ml/export/register.py` add `import uuid`, add the argument `p.
         )
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_register.py tests/test_export_smoke.py -q`
 Expected: PASS. Then `make ml-test` — PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/export/register.py ml/tests/test_register.py
