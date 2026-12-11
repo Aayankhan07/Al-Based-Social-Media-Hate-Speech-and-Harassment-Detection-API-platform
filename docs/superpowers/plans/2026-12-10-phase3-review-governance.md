@@ -2635,7 +2635,7 @@ git commit -m "feat(api): model version endpoints and governance CLI (models, pr
 - Consumes: `ShadowPrediction` (Task 1).
 - Produces: settings `shadow_text_detector: str = "none"` (`none|stub|onnx`), `shadow_text_model_path: str = "./artifacts/text-shadow"`; `StubTextDetector(version: str | None = None)`; stub shadow version string `"text-stub-shadow-0.0.2"`; `DetectorRegistry.shadow(name) -> Detector | None`, `.versions() -> dict[str, str]`, `.shadow_versions() -> dict[str, str]`; `run_shadow(app, request_id: str, name: str, inp: DetectorInput) -> None`; `fetch_artifacts` downloads `text-shadow/` when `SHADOW_TEXT_DETECTOR=onnx`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_shadow.py`:
 
@@ -2702,12 +2702,12 @@ def test_downloads_shadow_text(tmp_path):
     assert calls[0]["local_dir"] == str(tmp_path / "artifacts")
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_shadow.py tests/test_detectors.py tests/test_fetch_artifacts.py -q`
 Expected: FAIL — `AttributeError: 'DetectorRegistry' object has no attribute 'shadow'` (and the settings fixture override fails to set an unknown field: `ValueError: "Settings" object has no field "shadow_text_detector"`).
 
-- [ ] **Step 3: Settings and stub**
+- [x] **Step 3: Settings and stub**
 
 In `apps/api/moderation_api/settings.py` add after `text_explanations`:
 
@@ -2728,7 +2728,7 @@ In `apps/api/moderation_api/detectors/stub.py` replace `__init__`:
 
 In `apps/api/.env.example` add the lines `SHADOW_TEXT_DETECTOR=none` and `SHADOW_TEXT_MODEL_PATH=./artifacts/text-shadow`.
 
-- [ ] **Step 4: Registry**
+- [x] **Step 4: Registry**
 
 In `apps/api/moderation_api/detectors/registry.py`:
 - add `SHADOW_STUB_VERSION = "text-stub-shadow-0.0.2"` under `_KNOWN`;
@@ -2786,7 +2786,7 @@ In `apps/api/moderation_api/detectors/registry.py`:
 
 (If Phase 2 changed the `OnnxTextDetector(...)` arguments in `load_all`, carry those arguments into `_text_detector` unchanged and keep only the `defer_explanations` line above as new.)
 
-- [ ] **Step 5: Shadow service and wiring**
+- [x] **Step 5: Shadow service and wiring**
 
 `apps/api/moderation_api/services/shadow.py`:
 
@@ -2840,7 +2840,7 @@ In `apps/api/moderation_api/routers/moderate.py` import `from moderation_api.ser
         background.add_task(run_shadow, request.app, request_id, "text", inp)
 ```
 
-- [ ] **Step 6: Artifact download**
+- [x] **Step 6: Artifact download**
 
 In `apps/api/scripts/fetch_artifacts.py`:
 - in the docstring add: "`SHADOW_TEXT_DETECTOR=onnx` also downloads `text-shadow/` into `SHADOW_TEXT_MODEL_PATH` (default `./artifacts/text-shadow`, same parent as the text directory)." and add `SHADOW_TEXT_DETECTOR, SHADOW_TEXT_MODEL_PATH` to the Env line;
@@ -2854,12 +2854,12 @@ In `apps/api/scripts/fetch_artifacts.py`:
 
 - extend `needed` with `or env.get("SHADOW_TEXT_DETECTOR") == "onnx"`. (`root` already resolves to the text directory's parent because `"text-shadow/*"` starts with `"text"`.)
 
-- [ ] **Step 7: Run tests to verify they pass**
+- [x] **Step 7: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_shadow.py tests/test_detectors.py tests/test_fetch_artifacts.py tests/test_moderate_text.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 8: Spec 09**
+- [x] **Step 8: Spec 09**
 
 Under step 2 of "Model versioning and promotion" in `docs/spec/09-review-governance.md` add:
 
@@ -2868,7 +2868,7 @@ Under step 2 of "Model versioning and promotion" in `docs/spec/09-review-governa
 The shadow model is configured at deploy time, not loaded by the database change: `SHADOW_TEXT_DETECTOR=onnx` and `SHADOW_TEXT_MODEL_PATH` (artifact folder `text-shadow/` in `HF_MODEL_REPO`) load it at start next to the active text model. Promote the version to `shadow` first, then set the variables and restart. Each live text request is scored by it in a background task after the response; failures are logged and dropped. Only the text detector has a shadow in Phase 3. The shadow adds one model call per request on the same CPU, so watch p95 latency while it runs.
 ```
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/shadow.py apps/api/moderation_api/settings.py apps/api/moderation_api/detectors/stub.py apps/api/moderation_api/detectors/registry.py apps/api/moderation_api/routers/moderate.py apps/api/scripts/fetch_artifacts.py apps/api/.env.example apps/api/tests/test_shadow.py apps/api/tests/test_detectors.py apps/api/tests/test_fetch_artifacts.py docs/spec/09-review-governance.md
