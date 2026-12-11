@@ -1,0 +1,21 @@
+name: purge-inputs
+# Daily retention job (spec 13): nulls stored inputs older than INPUT_RETENTION_DAYS (30).
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+concurrency: { group: purge-inputs, cancel-in-progress: false }
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ./apps/api
+      - name: purge
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "set repository secret DATABASE_URL (Supabase pooler URI)"; exit 1; }
+          cd apps/api && python -m moderation_api.cli purge-inputs

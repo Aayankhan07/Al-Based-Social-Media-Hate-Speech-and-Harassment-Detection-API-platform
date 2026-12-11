@@ -1,6 +1,7 @@
 import argparse
 import getpass
 import sys
+from datetime import UTC, datetime
 
 from moderation_api.auth import generate_key
 from moderation_api.auth_console import ROLE_RANK
@@ -8,6 +9,7 @@ from moderation_api.db.models import ApiKey, User
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.ids import new_id
 from moderation_api.services.audit import write_audit
+from moderation_api.services.retention import purge_inputs
 from moderation_api.settings import get_settings
 
 
@@ -69,6 +71,13 @@ def set_role(args) -> None:
     print(f"user {args.id} role {args.role}")
 
 
+def purge(args) -> None:
+    days = args.days if args.days is not None else get_settings().input_retention_days
+    with _session_factory()() as db:
+        n = purge_inputs(db, now=datetime.now(UTC), retention_days=days)
+    print(f"purged inputs of {n} requests older than {days} days")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="moderation_api.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -88,6 +97,9 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--email", help="needed only when the user has never signed in")
     r.add_argument("--actor", default=_default_actor())
     r.set_defaults(fn=set_role)
+    g = sub.add_parser("purge-inputs", help="null stored inputs past INPUT_RETENTION_DAYS")
+    g.add_argument("--days", type=int, default=None)
+    g.set_defaults(fn=purge)
     args = p.parse_args(argv)
     args.fn(args)
 

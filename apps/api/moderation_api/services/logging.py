@@ -7,6 +7,7 @@ from moderation_api.db.models import RequestRecord, ReviewItem
 from moderation_api.detectors.base import DetectorOutput
 from moderation_api.ids import new_id
 from moderation_api.schemas.common import Decision
+from moderation_api.services.retention import redact_explanation
 
 
 def sample_hit(request_id: str, rate: float) -> bool:
@@ -40,6 +41,10 @@ def record_request(
     reason: str | None,
     input_hash: str | None = None,
 ) -> None:
+    explanation = out.explanation.model_dump()
+    if not key.store_inputs:
+        # spec 13: with store_inputs off no copy of the text is persisted, including spans.
+        explanation = redact_explanation(explanation)
     db.add(
         RequestRecord(
             id=request_id,
@@ -56,7 +61,7 @@ def record_request(
             severity=decision.severity,
             recommended_action=decision.recommended_action,
             needs_review=reason is not None,
-            explanation=out.explanation.model_dump(),
+            explanation=explanation,
             input_hash=input_hash or hashlib.sha256(input_text.encode()).hexdigest(),
             input_text=input_text if key.store_inputs else None,
             context=context,

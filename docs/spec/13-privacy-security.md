@@ -14,6 +14,9 @@
 - Retention: a scheduled job (`python -m moderation_api.cli purge-inputs`, run daily by the host's cron or GitHub Actions schedule) nulls `input_text` and deletes blobs older than `INPUT_RETENTION_DAYS` (30). Review items keep their text until reviewed, then follow the same rule.
 - `input_hash` is kept indefinitely for deduplication and abuse analysis; it cannot be reversed.
 - Deletion: `DELETE /v1/requests/{id}` (Phase 3) removes stored inputs for a request owned by the key.
+<!-- added during Phase 3 -->
+- With `store_inputs = false` the stored explanation is redacted too (`normalized_text` null, span `text` empty; offsets kept).
+- The purge keeps inputs of review items that are pending or awaiting a second review, and of items reviewed within the last `INPUT_RETENTION_DAYS`; it also replaces the stored explanation with `{"method": "deleted"}`. It runs daily from `.github/workflows/purge-inputs.yml` (repository secret `DATABASE_URL`) and writes one `inputs.purged` audit row per run.
 - Logs never contain raw text at `INFO`; `DEBUG` is disabled in `prod`.
 
 ## Security

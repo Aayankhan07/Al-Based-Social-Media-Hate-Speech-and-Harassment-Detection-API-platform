@@ -40,3 +40,9 @@ def test_cli_set_role_unknown_user_needs_email(app, monkeypatch):
     monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
     with pytest.raises(SystemExit):
         main(["set-role", "--id", "u_missing", "--role", "admin"])
+
+
+def test_cli_purge_inputs(app, capsys, monkeypatch):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    main(["purge-inputs", "--days", "30"])
+    assert "purged inputs of 0 requests" in capsys.readouterr().out

@@ -95,7 +95,7 @@ Every moderation response includes:
 - `start`/`end` are character offsets into the **original** `text` (end exclusive).
 <!-- added during Phase 2 --> span `start`/`end` are Unicode code point offsets into the original text (JavaScript clients must convert from UTF-16 indices).
 - `weight` in [0, 1]; spans sorted by weight descending; at most 10 spans.
-- `method`: `occlusion` (spans present), `none` (label is `neutral`, no spans), `pending` (spans are being computed; fetch them from `GET /v1/requests/{request_id}/explanation`), `failed` (computing them failed; the decision is unaffected).
+- `method`: `occlusion` (spans present), `none` (label is `neutral`, no spans), `pending` (spans are being computed; fetch them from `GET /v1/requests/{request_id}/explanation`), `failed` (computing them failed; the decision is unaffected), `deleted` (the stored inputs were deleted or purged; offsets and texts are gone) <!-- added during Phase 3 -->.
 
 <!-- added during Phase 1: explanations are deferred by default (TEXT_EXPLANATIONS=deferred) because occlusion took ~1.7 s per flagged text on CPU, far over the 300 ms p95 target; the decision is returned immediately and spans follow. -->
 
@@ -115,6 +115,12 @@ Response `200`:
 ```
 
 - `404 not_found` if the request does not exist or belongs to another key.
+
+## DELETE /v1/requests/{request_id}
+
+<!-- added during Phase 3 -->
+
+Removes the stored inputs of one of the calling key's requests: `input_text`, `input_blob_uri`, `context` and the stored explanation (which contains the normalised text). The decision, scores and `input_hash` are kept. Authenticated with the API key; not counted against the rate limit. Response `204`. `404 not_found` if the request does not exist or belongs to another key. Recorded in the audit log.
 
 ## POST /v1/moderate/text
 
