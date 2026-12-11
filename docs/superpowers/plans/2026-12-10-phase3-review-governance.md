@@ -910,7 +910,7 @@ git commit -m "feat(api): second-review selection and Cohen's kappa"
 - Consumes: `write_audit` (Task 2), `require_reviewer` (Task 2), `selected_for_second_review`, `cohen_kappa` (Task 3), `ReviewItem.needs_second_review` (Task 1).
 - Produces: `DECIDED = ("agreed", "overturned")`, `RETRAIN_THRESHOLD = 300`; `awaiting_second(user_id: str | None = None)` (SQL condition); `queue(db, user, limit) -> list[ReviewItem]`; `item_out(db, item) -> ReviewItemOut`; `decide(db, item_id, user, action, label=None, target_groups=None, note=None) -> tuple[ReviewItem, str]` (stage `"first"|"second"`); `stats(db) -> ReviewStats`. HTTP: `GET /v1/review/queue?limit=1..50` → `{"items": [ReviewItemOut]}`; `POST /v1/review/{id}/decision` `{action, label?, target_groups?, note?}` → `ReviewDecisionOut`; `GET /v1/review/stats` → `ReviewStats`. Field names are listed in the schema file below; the console (Task 13) uses them verbatim.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_review_api.py`:
 
@@ -1069,12 +1069,12 @@ def test_queue_hides_text_of_keys_without_stored_inputs(client, auth, console_he
     assert _queue(client, console_headers())[0]["input_text"] is None
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_review_api.py -q`
 Expected: FAIL — 404 on `/v1/review/queue` and `ModuleNotFoundError: moderation_api.services.review` for the monkeypatch test.
 
-- [ ] **Step 3: Schemas**
+- [x] **Step 3: Schemas**
 
 `apps/api/moderation_api/schemas/review.py`:
 
@@ -1141,7 +1141,7 @@ class ReviewStats(BaseModel):
     kappa_n: int
 ```
 
-- [ ] **Step 4: Service**
+- [x] **Step 4: Service**
 
 `apps/api/moderation_api/services/review.py`:
 
@@ -1343,7 +1343,7 @@ def stats(db: Session) -> ReviewStats:
     )
 ```
 
-- [ ] **Step 5: Router**
+- [x] **Step 5: Router**
 
 `apps/api/moderation_api/routers/review.py`:
 
@@ -1403,12 +1403,12 @@ def get_stats(
 
 In `apps/api/moderation_api/main.py` change the router import to `from moderation_api.routers import feedback, health, keys, me, moderate, requests, review, usage` and add `app.include_router(review.router)` after `app.include_router(me.router)`.
 
-- [ ] **Step 6: Run tests to verify they pass**
+- [x] **Step 6: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_review_api.py tests/test_feedback.py -q`
 Expected: PASS. Then `make test` and `make lint` — PASS.
 
-- [ ] **Step 7: Spec 02 and 09**
+- [x] **Step 7: Spec 02 and 09**
 
 In `docs/spec/02-api-contract.md` add after the "Key management" section:
 
@@ -1433,7 +1433,7 @@ In `docs/spec/09-review-governance.md`, under "Review queue", add:
 - Retrain counter ("new reviewed items"): `agreed`/`overturned` text items whose input is stored, reviewed after the newest `text` row in `model_versions`.
 ```
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add apps/api/moderation_api/schemas/review.py apps/api/moderation_api/services/review.py apps/api/moderation_api/routers/review.py apps/api/moderation_api/main.py apps/api/tests/test_review_api.py docs/spec/02-api-contract.md docs/spec/09-review-governance.md
