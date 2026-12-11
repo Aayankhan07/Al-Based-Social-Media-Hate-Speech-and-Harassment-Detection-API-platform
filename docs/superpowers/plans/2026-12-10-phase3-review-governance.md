@@ -4520,7 +4520,7 @@ git commit -m "feat(console): /admin/models with promotion and the shadow report
 **Interfaces:**
 - Produces: `read_texts(path: Path) -> list[str]` (plain lines or JSONL objects with `"text"`, blank lines skipped, each cut to 10,000 chars); `replay(texts, post, rate_per_min, sleep=time.sleep) -> dict[str, int]` (`sent`, `ok`, `failed`; honours `Retry-After` on 429); CLI `python scripts/replay_texts.py --file F --base-url URL [--rate 50] [--limit N]` with the key in `MODERATION_API_KEY`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_replay_texts.py`:
 
@@ -4564,12 +4564,12 @@ def test_replay_paces_and_backs_off():
     assert sleeps == [1.0, 7.0, 1.0, 1.0]
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_replay_texts.py -q`
 Expected: FAIL — `FileNotFoundError` for `scripts/replay_texts.py`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/api/scripts/replay_texts.py`:
 
@@ -4651,12 +4651,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_replay_texts.py -q`
 Expected: PASS. Then `make test` and `make lint` — PASS.
 
-- [ ] **Step 5: Governance runbook in `docs/deploy.md`**
+- [x] **Step 5: Governance runbook in `docs/deploy.md`**
 
 Change the `ENFORCE_ACTIVE_VERSION` row of the Space variables table to `` `true` after the bootstrap in section 6 (Phase 3) `` and add rows `` | `SHADOW_TEXT_DETECTOR` | variable | `none`; `onnx` while a text candidate is in shadow | `` and `` | `SHADOW_TEXT_MODEL_PATH` | variable | `./artifacts/text-shadow` (default) | ``. Append a new section:
 
@@ -4693,7 +4693,7 @@ All commands run from the repository root with `DATABASE_URL` set to the Supabas
 **Retention purge.** Add the repository secret `DATABASE_URL` (pooler URI) in GitHub → Settings → Secrets and variables → Actions. `.github/workflows/purge-inputs.yml` runs daily at 03:17 UTC; run it once by hand (Actions → purge-inputs → Run workflow) and check the log line `purged inputs of N requests`.
 ```
 
-- [ ] **Step 6: Report skeleton and plan index**
+- [x] **Step 6: Report skeleton and plan index**
 
 `docs/phase-reports/phase3.md`:
 
@@ -4744,7 +4744,7 @@ Status: **in progress**. Code is in place; the full cycle (exit criterion 1) nee
 
 In `docs/superpowers/plans/README.md` change the Phase 3 row to `| 3 Review and governance | \`2026-12-10-phase3-review-governance.md\` | ready (planned early by owner request; run after Phase 2) |`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/api/scripts/replay_texts.py apps/api/tests/test_replay_texts.py docs/deploy.md docs/phase-reports/phase3.md docs/superpowers/plans/README.md
