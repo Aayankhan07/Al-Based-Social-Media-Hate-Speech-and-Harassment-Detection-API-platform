@@ -29,10 +29,12 @@ test("reviewer overturns a flagged item", async ({ page, request }) => {
     await expect(card).not.toHaveAttribute("data-item-id", id ?? "");
   }
   await expect(page.getByTestId("review-input")).toContainText(marker);
+  const ourId = await card.getAttribute("data-item-id");
   await page.getByRole("button", { name: "Overturn" }).click();
   await page.getByLabel("Correct label").selectOption("neutral");
   await page.getByRole("button", { name: "Submit overturn" }).click();
-  await expect(page.getByText("Saved")).toBeVisible();
+  // Assert on the outcome (our card is gone), not on stacked "Saved" toasts.
+  await expect(page.locator(`[data-testid="review-item"][data-item-id="${ourId}"]`)).toHaveCount(0);
 
   const stats = await (await request.get(`${API}/v1/review/stats`, { headers: jwt })).json();
   expect(stats.overturned).toBeGreaterThanOrEqual(1);
