@@ -3371,7 +3371,7 @@ git commit -m "feat(ml): incremental export of reviewed items for retraining"
 - Consumes: `record_weight` (Task 11).
 - Produces: `weighted_ce(logits, labels, class_w, sample_w) -> torch.Tensor` (equals `nn.CrossEntropyLoss(weight=class_w)` when every sample weight is 1); `RecDataset.__getitem__` returns a `"weight"` key; `collate` returns `enc["weight"]` (float tensor).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_review_weight.py`:
 
@@ -3418,12 +3418,12 @@ def test_dataset_items_carry_weights():
     assert [ds[i]["weight"] for i in range(3)] == [2.0, 1.0, 1.0]
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_review_weight.py -q`
 Expected: FAIL — `AttributeError: module ... has no attribute 'weighted_ce'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `ml/moderation_ml/train/finetune_xlmr.py` (keep every Phase 2 change; add only the marked lines):
 
@@ -3450,12 +3450,12 @@ def weighted_ce(logits, labels, class_w, sample_w):
                 )
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_review_weight.py tests/test_finetune_smoke.py -q`
 Expected: PASS (the Phase 2 tests `tests/test_finetune_augment.py`, if present, still pass: run `make ml-test`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/train/finetune_xlmr.py ml/tests/test_review_weight.py
