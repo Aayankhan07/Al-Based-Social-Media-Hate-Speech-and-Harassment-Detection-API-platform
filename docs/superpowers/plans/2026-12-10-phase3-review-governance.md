@@ -2885,7 +2885,7 @@ git commit -m "feat(api): shadow text detector scored on live requests"
 - Consumes: `DetectorRegistry.versions()`, `.shadow_versions()` (Task 8); `Settings.enforce_active_version` (exists, default `False`).
 - Produces: `version_problems(db, loaded: dict[str, str], shadows: dict[str, str]) -> list[str]`; `create_app` raises `RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: …")` when it is non-empty.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_enforce_version.py`:
 
@@ -2959,12 +2959,12 @@ def test_not_enforced_by_default(tmp_path):
     create_app(Settings(_env_file=None, env="test", text_detector="stub", database_url=url))
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_enforce_version.py -q`
 Expected: FAIL — the three `pytest.raises(RuntimeError)` tests fail with "DID NOT RAISE".
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Append to `apps/api/moderation_api/services/governance.py`:
 
@@ -3001,12 +3001,12 @@ In `apps/api/moderation_api/main.py` import `from moderation_api.services.govern
             raise RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: " + "; ".join(problems))
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_enforce_version.py -q`
 Expected: PASS. Then `make test` and `make lint` — PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/moderation_api/services/governance.py apps/api/moderation_api/main.py apps/api/tests/test_enforce_version.py
