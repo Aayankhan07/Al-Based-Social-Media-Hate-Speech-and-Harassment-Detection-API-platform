@@ -12,6 +12,7 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
 
+from moderation_ml.data.export_review import record_weight
 from moderation_ml.eval.adversarial import random_attack
 from moderation_ml.schema import LABELS, TARGET_GROUPS, Record, read_jsonl
 
@@ -88,6 +89,7 @@ class RecDataset(Dataset):
             "label": LABELS.index(r.label),
             "targets": [1.0 if t in r.target_groups else 0.0 for t in TARGET_GROUPS],
             "has_targets": 1.0 if r.dataset in ("hatexplain", "own", "review") else 0.0,
+            "weight": record_weight(r),
         }
 
 
@@ -103,6 +105,7 @@ def collate(tok):
         enc["label"] = torch.tensor([b["label"] for b in batch])
         enc["targets"] = torch.tensor([b["targets"] for b in batch])
         enc["has_targets"] = torch.tensor([b["has_targets"] for b in batch])
+        enc["weight"] = torch.tensor([b["weight"] for b in batch], dtype=torch.float)
         return enc
 
     return _c
@@ -114,6 +117,15 @@ def class_weights(recs: list[Record]) -> torch.Tensor:
     )
     w = 1.0 / torch.sqrt(counts.clamp(min=1))
     return w / w.mean()
+
+
+def weighted_ce(logits, labels, class_w, sample_w):
+    """Class-weighted cross-entropy with per-sample weights (spec 09: overturned items x2).
+
+    Normalised like nn.CrossEntropyLoss(weight=class_w), so unit sample weights change nothing.
+    """
+    per = nn.functional.cross_entropy(logits, labels, weight=class_w, reduction="none")
+    return (per * sample_w).sum() / (class_w[labels] * sample_w).sum()
 
 
 @torch.no_grad()
@@ -149,7 +161,7 @@ def train(a: TrainArgs) -> Path:
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     steps = max(1, a.epochs * math.ceil(len(tr) / a.batch_size))
     sched = get_linear_schedule_with_warmup(opt, int(0.06 * steps), steps)
-    ce = nn.CrossEntropyLoss(weight=class_weights(tr).to(a.device))
+    class_w = class_weights(tr).to(a.device)
     bce = nn.BCEWithLogitsLoss(reduction="none")
     best, bad = -1.0, 0
     a.out_dir.mkdir(parents=True, exist_ok=True)
@@ -165,7 +177,9 @@ def train(a: TrainArgs) -> Path:
                 logits, tlogits = model(
                     b["input_ids"].to(a.device), b["attention_mask"].to(a.device)
                 )
-                loss = ce(logits.float(), b["label"].to(a.device))
+                loss = weighted_ce(
+                    logits.float(), b["label"].to(a.device), class_w, b["weight"].to(a.device)
+                )
                 tloss = bce(tlogits.float(), b["targets"].to(a.device)).mean(-1)
                 loss = loss + a.target_loss_weight * (tloss * b["has_targets"].to(a.device)).mean()
             scaler.scale(loss).backward()
