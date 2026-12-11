@@ -12,7 +12,13 @@ from moderation_api.db.models import ApiKey, ModelVersion, User
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.ids import new_id
 from moderation_api.services.audit import write_audit
-from moderation_api.services.governance import PromotionBlocked, get_version, promote, shadow_report
+from moderation_api.services.governance import (
+    PromotionBlocked,
+    PromotionConflict,
+    get_version,
+    promote,
+    shadow_report,
+)
 from moderation_api.services.retention import purge_inputs
 from moderation_api.settings import get_settings
 
@@ -106,6 +112,9 @@ def promote_cmd(args) -> None:
             mv = promote(db, args.version, args.status, actor_id=args.actor, note=args.note)
         except LookupError:
             print(f"model version {args.version} not found")
+            sys.exit(1)
+        except PromotionConflict as e:
+            print(f"promotion conflict: {e}")
             sys.exit(1)
         except PromotionBlocked as e:
             print("promotion blocked:")

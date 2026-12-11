@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from moderation_api.db.models import ModelVersion, RequestRecord, ReviewItem, ShadowPrediction
@@ -23,6 +24,10 @@ class PromotionBlocked(Exception):
     def __init__(self, reasons: list[str]):
         super().__init__("; ".join(reasons))
         self.reasons = reasons
+
+
+class PromotionConflict(Exception):
+    """A concurrent promotion took the one-active (or one-shadow) slot first."""
 
 
 def _f1_values(m: dict) -> dict[str, float]:
@@ -169,7 +174,7 @@ def _activation_checks(
     if n < MIN_SHADOW_PREDICTIONS:
         reasons.append(f"{n} shadow predictions; need at least {MIN_SHADOW_PREDICTIONS}")
     low = agreement is None or agreement < MIN_AGREEMENT
-    if low and not note:
+    if low and not (note and note.strip()):
         shown = "n/a" if agreement is None else f"{agreement:.1%}"
         reasons.append(
             f"agreement with active {shown} is below {MIN_AGREEMENT:.0%}; "
@@ -183,13 +188,14 @@ def _activation_checks(
     return {
         "n_shadow": n,
         "agreement": None if agreement is None else round(agreement, 4),
-        "override": bool(low and note),
+        "override": bool(low and note and note.strip()),
     }
 
 
 def promote(
     db: Session, version: str, to: str, *, actor_id: str, note: str | None = None
 ) -> ModelVersion:
+    note = (note or "").strip() or None  # a blank note is no note (it must not lift the gate)
     if to not in TARGET_STATUSES:
         raise PromotionBlocked([f"unknown target status {to!r}"])
     mv = get_version(db, version)
@@ -230,30 +236,34 @@ def promote(
     else:
         raise PromotionBlocked([f"cannot move {frm} to {to}"])
 
-    now = datetime.now(UTC)
-    if to == "active":
-        if active is not None:
-            active.status, active.retired_at = "retired", now
-            write_audit(
-                db,
-                actor_id=actor_id,
-                action="model.status_changed",
-                subject=active.version,
-                detail={"from": "active", "to": "retired", "replaced_by": mv.version},
-            )
-            db.flush()  # free the one-active index slot before taking it
-        mv.activated_at, mv.retired_at = now, None
-    elif to == "retired":
-        mv.retired_at = now
-    mv.status = to
-    write_audit(
-        db,
-        actor_id=actor_id,
-        action="model.status_changed",
-        subject=mv.version,
-        detail={"from": frm, "to": to, "note": note, "checks": checks},
-    )
-    db.commit()
+    try:
+        now = datetime.now(UTC)
+        if to == "active":
+            if active is not None:
+                active.status, active.retired_at = "retired", now
+                write_audit(
+                    db,
+                    actor_id=actor_id,
+                    action="model.status_changed",
+                    subject=active.version,
+                    detail={"from": "active", "to": "retired", "replaced_by": mv.version},
+                )
+                db.flush()  # free the one-active index slot before taking it
+            mv.activated_at, mv.retired_at = now, None
+        elif to == "retired":
+            mv.retired_at = now
+        mv.status = to
+        write_audit(
+            db,
+            actor_id=actor_id,
+            action="model.status_changed",
+            subject=mv.version,
+            detail={"from": frm, "to": to, "note": note, "checks": checks},
+        )
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise PromotionConflict("another promotion changed this detector; retry") from e
     return mv
 
 

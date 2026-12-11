@@ -7,7 +7,12 @@ from moderation_api.db.models import ModelVersion, User
 from moderation_api.db.session import get_db
 from moderation_api.errors import ApiError
 from moderation_api.schemas.models import ModelVersionOut, PromoteIn, ShadowReportOut
-from moderation_api.services.governance import PromotionBlocked, promote, shadow_report
+from moderation_api.services.governance import (
+    PromotionBlocked,
+    PromotionConflict,
+    promote,
+    shadow_report,
+)
 
 router = APIRouter(prefix="/v1/models")
 
@@ -69,4 +74,6 @@ def post_promote(
         raise ApiError(
             409, "promotion_blocked", "; ".join(e.reasons), extra={"reasons": e.reasons}
         ) from e
+    except PromotionConflict as e:
+        raise ApiError(409, "conflict", str(e)) from e
     return to_out(mv)

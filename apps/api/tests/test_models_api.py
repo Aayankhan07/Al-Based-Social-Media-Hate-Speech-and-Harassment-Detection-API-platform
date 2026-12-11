@@ -38,3 +38,20 @@ def test_unknown_version_and_bad_target(client, console_headers):
     )
     assert client.get("/v1/models/nope/shadow-report", headers=h).status_code == 404
     assert client.post("/v1/models/x/promote", json={"to": "deleted"}, headers=h).status_code == 400
+
+
+def test_promotion_conflict_is_409_conflict(client, console_headers, db, monkeypatch):
+    from moderation_api.services.governance import PromotionConflict
+
+    add_version(db, "t1", "candidate")
+
+    def racing(*a, **k):
+        raise PromotionConflict("another promotion changed this detector; retry")
+
+    monkeypatch.setattr("moderation_api.routers.models.promote", racing)
+    r = client.post(
+        "/v1/models/t1/promote",
+        json={"to": "shadow"},
+        headers=console_headers("u_admin", "admin"),
+    )
+    assert r.status_code == 409 and r.json()["type"].endswith("/conflict")

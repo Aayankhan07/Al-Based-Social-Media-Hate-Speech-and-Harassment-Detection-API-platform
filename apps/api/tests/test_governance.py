@@ -2,10 +2,12 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from moderation_api.db.models import AuditLog, ModelVersion, ReviewItem
 from moderation_api.services.governance import (
     PromotionBlocked,
+    PromotionConflict,
     metric_regressions,
     percentile,
     promote,
@@ -103,6 +105,29 @@ def test_low_agreement_needs_override_note(db, api_key):
     assert mv.status == "active"
     row = db.query(AuditLog).filter_by(subject="t2").one()
     assert row.detail["checks"]["override"] is True and row.detail["note"].startswith("disagree")
+
+
+def test_whitespace_override_note_does_not_lift_the_gate(db, api_key):
+    add_version(db, "t1", "active")
+    add_version(db, "t2", "shadow")
+    seed_shadow(db, "t2", n=1000, agree=800)
+    with pytest.raises(PromotionBlocked, match="override note"):
+        promote(db, "t2", "active", actor_id="u", note="   \n ")
+
+
+def test_racing_promotion_becomes_promotion_conflict(db, api_key, monkeypatch):
+    add_version(db, "t1", "active")
+    add_version(db, "t2", "shadow")
+    seed_shadow(db, "t2", n=1000, agree=950)
+
+    def boom():
+        raise IntegrityError("flush", {}, Exception("uq_one_active"))
+
+    monkeypatch.setattr(db, "flush", boom)
+    with pytest.raises(PromotionConflict):
+        promote(db, "t2", "active", actor_id="u")
+    monkeypatch.undo()
+    assert _status(db, "t1") == "active" and _status(db, "t2") == "shadow"
 
 
 def test_metric_regression_blocks_activation(db, api_key):
