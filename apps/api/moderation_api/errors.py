@@ -18,16 +18,27 @@ _TITLES = {
     "not_found": "Not found",
     "internal_error": "Internal server error",
     "detector_unavailable": "Detector unavailable",
+    "forbidden": "Forbidden",
+    "conflict": "Conflict",
+    "promotion_blocked": "Promotion blocked",
 }
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, type_: str, detail: str, headers: dict | None = None):
+    def __init__(
+        self,
+        status: int,
+        type_: str,
+        detail: str,
+        headers: dict | None = None,
+        extra: dict | None = None,
+    ):
         self.status = status
         self.type = type_
         self.title = _TITLES.get(type_, type_)
         self.detail = detail
         self.headers = headers or {}
+        self.extra = extra or {}
 
 
 def problem(request: Request, status: int, type_: str, detail: str, **extra) -> JSONResponse:
@@ -47,7 +58,7 @@ def problem(request: Request, status: int, type_: str, detail: str, **extra) -> 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError):
-        resp = problem(request, exc.status, exc.type, exc.detail)
+        resp = problem(request, exc.status, exc.type, exc.detail, **exc.extra)
         for k, v in exc.headers.items():
             resp.headers[k] = v
         return resp

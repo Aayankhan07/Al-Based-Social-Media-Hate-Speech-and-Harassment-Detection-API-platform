@@ -67,3 +67,26 @@ def api_key(db) -> str:
 @pytest.fixture
 def auth(api_key) -> dict:
     return {"Authorization": f"Bearer {api_key}"}
+
+
+@pytest.fixture
+def console_headers(settings, db):
+    """Build console (JWT) headers for a user with a role; creates the user if needed."""
+    import jwt
+
+    from moderation_api.db.models import User
+
+    settings.supabase_jwt_secret = "test-secret"
+
+    def make(user_id: str = "u_reviewer", role: str = "reviewer") -> dict:
+        if db.get(User, user_id) is None:
+            db.add(User(id=user_id, email=f"{user_id}@example.com", role=role))
+            db.commit()
+        tok = jwt.encode(
+            {"sub": user_id, "email": f"{user_id}@example.com", "aud": "authenticated"},
+            "test-secret",
+            algorithm="HS256",
+        )
+        return {"Authorization": f"Bearer {tok}"}
+
+    return make

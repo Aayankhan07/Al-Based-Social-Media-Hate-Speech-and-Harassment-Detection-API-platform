@@ -1,10 +1,13 @@
 import argparse
+import getpass
 import sys
 
 from moderation_api.auth import generate_key
+from moderation_api.auth_console import ROLE_RANK
 from moderation_api.db.models import ApiKey, User
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.ids import new_id
+from moderation_api.services.audit import write_audit
 from moderation_api.settings import get_settings
 
 
@@ -37,6 +40,35 @@ def create_key(args) -> None:
     print(key)
 
 
+def _default_actor() -> str:
+    try:
+        return f"cli:{getpass.getuser()}"
+    except (OSError, KeyError):  # no login name in some containers
+        return "cli"
+
+
+def set_role(args) -> None:
+    with _session_factory()() as db:
+        user = db.get(User, args.id)
+        old = user.role if user else None
+        if user is None:
+            if not args.email:
+                sys.exit(f"user {args.id} not found; pass --email to create it")
+            user = User(id=args.id, email=args.email, role=args.role)
+            db.add(user)
+        else:
+            user.role = args.role
+        write_audit(
+            db,
+            actor_id=args.actor,
+            action="user.role_changed",
+            subject=args.id,
+            detail={"from": old, "to": args.role},
+        )
+        db.commit()
+    print(f"user {args.id} role {args.role}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="moderation_api.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -50,6 +82,12 @@ def main(argv: list[str] | None = None) -> None:
     k.add_argument("--name", required=True)
     k.add_argument("--env", choices=["live", "test"], default="test")
     k.set_defaults(fn=create_key)
+    r = sub.add_parser("set-role", help="grant a console role (audited)")
+    r.add_argument("--id", required=True, help="Supabase auth user id")
+    r.add_argument("--role", required=True, choices=sorted(ROLE_RANK))
+    r.add_argument("--email", help="needed only when the user has never signed in")
+    r.add_argument("--actor", default=_default_actor())
+    r.set_defaults(fn=set_role)
     args = p.parse_args(argv)
     args.fn(args)
 

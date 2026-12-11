@@ -35,6 +35,9 @@ Errors use RFC 9457 problem details, content type `application/problem+json`:
 | --- | --- | --- |
 | 400 | `validation_error` | body fails schema; `errors` array lists fields |
 | 401 | `unauthorized` / `key_revoked` | auth failure |
+| 403 | `forbidden` | console user lacks the role the endpoint needs (`reviewer` or `admin`) <!-- added during Phase 3 --> |
+| 409 | `conflict` | review item already decided <!-- added during Phase 3 --> |
+| 409 | `promotion_blocked` | model promotion rule not met; body has `reasons: [string]` <!-- added during Phase 3 --> |
 | 413 | `payload_too_large` | text > 10,000 chars, image > 5 MB, thread > 200 messages |
 | 415 | `unsupported_media_type` | image not PNG/JPEG/WEBP |
 | 422 | `unsupported_language` | `language` not in `auto|en|ur|ur-Latn` |
@@ -240,6 +243,8 @@ Query: `from` (date), `to` (date), default last 30 days.
 - `POST /v1/keys` `{ "name": "prod", "environment": "live" }` → `201` `{ "id", "name", "prefix", "key": "<shown once>", "created_at" }`
 - `GET /v1/keys` → list without secrets
 - `DELETE /v1/keys/{id}` → `204` (revokes)
+- `GET /v1/me` → `{ "id", "email", "role": "developer | reviewer | admin" }` (console session; used by the console to show role pages) <!-- added during Phase 3 -->
+- Key revocation is written to the audit log (`key.revoked`). <!-- added during Phase 3 -->
 
 Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; distinguished from API keys by prefix (`mk_` vs JWT).
 

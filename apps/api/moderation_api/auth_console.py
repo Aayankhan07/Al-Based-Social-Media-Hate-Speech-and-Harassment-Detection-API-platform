@@ -56,3 +56,23 @@ def require_console_user(request: Request, db: Session = Depends(get_db)) -> Use
         db.add(user)
         db.commit()
     return user
+
+
+# DECISION: roles are ranked; an admin can do everything a reviewer can.
+ROLE_RANK = {"developer": 0, "reviewer": 1, "admin": 2}
+
+
+def require_role(role: str):
+    """Console dependency: the signed-in user must hold `role` or a higher one."""
+    needed = ROLE_RANK[role]
+
+    def _dependency(user: User = Depends(require_console_user)) -> User:
+        if ROLE_RANK.get(user.role, 0) < needed:
+            raise ApiError(403, "forbidden", f"requires the {role} role")
+        return user
+
+    return _dependency
+
+
+require_reviewer = require_role("reviewer")
+require_admin = require_role("admin")

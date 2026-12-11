@@ -10,6 +10,7 @@ from moderation_api.db.session import get_db
 from moderation_api.errors import ApiError
 from moderation_api.ids import new_id
 from moderation_api.schemas.keys import KeyCreate, KeyCreated, KeyOut
+from moderation_api.services.audit import write_audit
 
 router = APIRouter(prefix="/v1/keys")
 
@@ -68,6 +69,9 @@ def revoke(
     if row is None or row.user_id != user.id:
         raise ApiError(404, "not_found", "key not found")
     row.revoked_at = datetime.now(UTC)
+    write_audit(
+        db, actor_id=user.id, action="key.revoked", subject=row.id, detail={"prefix": row.prefix}
+    )
     db.commit()
     request.app.state.key_cache.drop(row.prefix)
     return Response(status_code=204)
