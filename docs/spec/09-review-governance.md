@@ -78,6 +78,20 @@ States: `candidate → shadow → active → retired`.
 4. Promotion to `active` requires: ≥ 1,000 shadow predictions, agreement ≥ 85% or an explicit override note, no metric in `metrics.json` worse than the active version by more than 2 points, robustness and bias suites within thresholds.
 5. Previous active → `retired`; rollback = promote the retired version back to active (artifacts are kept).
 
+<!-- added during Phase 3 -->
+Allowed transitions (enforced by `services/governance.py`, used by both the console and the CLI; every change writes `model.status_changed` to the audit log):
+
+| from | to | rule |
+| --- | --- | --- |
+| candidate | shadow | at most one shadow per detector |
+| candidate | active | only when the detector has no active version (bootstrap) |
+| shadow | active | ≥ 1,000 shadow predictions; agreement with the live label ≥ 85% or an override note; every `macro_f1` under `overall`, `per_language`, `per_dataset` of the active version's metrics no more than 0.02 above the candidate's (missing = worse); for `text`, `robustness.passed` and `bias.templates.passed` true |
+| retired | active | only a version that was active before (rollback; no gates) |
+| candidate, shadow | retired | always |
+| active | retired | refused: promote another version instead |
+
+Shadow report fields: `n_predictions`, `agreement`, `label_distribution` (shadow vs live label), `latency_ms` (shadow model p50/p95 vs whole live request p50/p95), `review` (accuracy of shadow and live labels on items reviewed `agreed`/`overturned`).
+
 The API enforces `ENFORCE_ACTIVE_VERSION=true` in production: it refuses to start if the loaded artifact's `version.txt` is not the `active` row.
 
 ## Audit log
