@@ -113,6 +113,16 @@ SOURCES: dict[str, dict] = {
             "ruold.csv with columns text,label"
         ),
     },
+    # Instagram cyberbullying sessions (Hosseinmardi et al.) for the thread detector
+    # (docs/spec/06-thread-detector.md). Access is by request; the loader is written once the
+    # file is in hand and its columns are known.
+    "instagram_sessions": {
+        "files": ["sessions.csv"],
+        "fetch": _manual(
+            "request the Instagram cyberbullying session dataset (Hosseinmardi et al.) from "
+            "the dataset authors and save the session file they send as sessions.csv"
+        ),
+    },
 }
 
 

@@ -9,6 +9,7 @@ def test_sources_known():
         "jigsaw_bias",
         "hocurdu",
         "ruold",
+        "instagram_sessions",
         "ruhsold",
         "urdu_abusive",
         "hs_urdu",
@@ -42,3 +43,10 @@ def test_extract_all_unpacks_nested_zips(tmp_path):
     extract_all(tmp_path)
     assert (tmp_path / "train.csv").read_text().startswith("id,comment_text")
     assert not list(tmp_path.glob("*.zip"))
+
+
+def test_instagram_sessions_is_a_manual_step(tmp_path):
+    import pytest
+
+    with pytest.raises(SystemExit, match="dataset authors"):
+        download("instagram_sessions", tmp_path)

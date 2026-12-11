@@ -35,6 +35,8 @@ Dataset: Instagram cyberbullying sessions (Hosseinmardi et al.; 2,218 sessions, 
 
 Metrics (`ml/eval/evaluate_thread.py`): precision/recall/F1 of `harassment_score ≥ 0.5` against session labels; precision of `offenders[0]` against annotated bully where available; latency per 50-message thread (target p95 < 1.5 s on CPU).
 
+<!-- added during Phase 4 --> Paths follow the package layout: `ml/moderation_ml/data/synth_threads.py` and `ml/moderation_ml/eval/evaluate_thread.py`. The `own` set is not ready, so synthetic sessions draw messages (≤ 280 characters) from the **test split** of the processed datasets, per language. Patterns are balanced: `none`, `single_incident`, `repeated_targeting` (one author, 3–5 attacks), `pile_on` (3–5 authors, one attack each). Half the attacks come from `offensive` (mild) messages. Structures are balanced too: `reply` (attacks reply to the victim), `mention` (`@victim`), `order` (no reply/mention, so the order heuristic must find the target). Session label 1 = `repeated_targeting` or `pile_on`. Instagram sessions: `download.py` has a manual entry; the loader is added when the file is obtained.
+
 Phase 4 exit: session-level F1 ≥ 0.70 or, with the synthetic set, a written analysis of failure modes.
 
 ## Later (not v1)
