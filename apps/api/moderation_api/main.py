@@ -20,6 +20,7 @@ from moderation_api.routers import (
     review,
     usage,
 )
+from moderation_api.services.governance import version_problems
 from moderation_api.settings import Settings, get_settings
 
 
@@ -49,6 +50,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     registry = DetectorRegistry(settings)
     registry.load_all()
     app.state.registry = registry
+    if settings.enforce_active_version:
+        with app.state.session_factory() as db:
+            problems = version_problems(db, registry.versions(), registry.shadow_versions())
+        if problems:
+            raise RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: " + "; ".join(problems))
     app.state.limiter = TokenBucketLimiter()
     app.state.key_cache = KeyCache()
     app.state.langid = build_langid(settings)

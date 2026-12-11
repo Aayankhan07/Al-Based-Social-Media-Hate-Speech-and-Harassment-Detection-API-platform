@@ -255,3 +255,23 @@ def promote(
     )
     db.commit()
     return mv
+
+
+def version_problems(db: Session, loaded: dict[str, str], shadows: dict[str, str]) -> list[str]:
+    """Why the loaded artifacts do not match model_versions (empty when they do)."""
+    out = []
+    for name, version in sorted(loaded.items()):
+        row = db.scalar(
+            select(ModelVersion).where(
+                ModelVersion.detector == name, ModelVersion.status == "active"
+            )
+        )
+        if row is None:
+            out.append(f"no active {name} version in model_versions (loaded {version})")
+        elif row.version != version:
+            out.append(f"loaded {name} artifact {version} is not the active version {row.version}")
+    for name, version in sorted(shadows.items()):
+        row = db.scalar(select(ModelVersion).where(ModelVersion.version == version))
+        if row is None or row.detector != name or row.status != "shadow":
+            out.append(f"shadow {name} artifact {version} is not a {name} version in shadow status")
+    return out
