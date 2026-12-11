@@ -20,10 +20,10 @@ Supabase Auth: Google sign-in or email magic link. <!-- added during Phase 1: Go
 | `/docs` | embeds the API's `/docs` (Swagger UI) and a hand-written quickstart | `/openapi.json` |
 | `/evaluation` | public model card: per-language F1, confusion matrix, robustness table, bias table, latency, benchmark vs external moderators; data from `metrics.json` of the active version served by `GET /v1/models/active` (added Phase 7) | `/v1/models/active` |
 | `/review` (role reviewer) | queue of `review_items`: input, model decision, explanation; buttons Agree / Overturn / Skip; agreement κ | `/v1/review/*` (added Phase 3) |
-| `/admin/models` (role admin) | model versions, promote to shadow/active, shadow report, retire | `/v1/models/*` (Phase 3) |
+| `/admin/models` (role admin) | model versions, promote to shadow/active, roll back, retire; shadow report at `/admin/models/<version>` <!-- changed during Phase 3 --> | `/v1/models/*` (Phase 3) |
 
 <!-- added during Phase 3 -->
-The header shows "Review" for reviewers and admins and "Models" for admins, from `GET /v1/me`. `/review` shows one item at a time (input with highlighted spans, model decision, the developer's correction for feedback items, a "second review" badge), a stats line (pending, κ with n, "reviewed since the last model / 300"), and Agree / Overturn (label, target groups for hate, note) / Skip. Users without the role see how an admin grants it.
+The header shows "Review" for reviewers and admins and "Models" for admins, from `GET /v1/me`. `/review` shows one item at a time (input with highlighted spans, model decision, the developer's correction for feedback items, a "second review" badge), a stats line (pending, κ with n, "reviewed since the last model / 300"), and Agree / Overturn (label, target groups for hate, note) / Skip. Users without the role see how an admin grants it. Promotion buttons follow the transitions table in 09; a `409 promotion_blocked` shows its `reasons`; when low agreement is the only reason the console asks for an override note.
 
 ### UX rules
 
