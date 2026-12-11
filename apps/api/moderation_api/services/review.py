@@ -64,7 +64,9 @@ def item_out(db: Session, item: ReviewItem) -> ReviewItemOut:
         id=item.id,
         request_id=req.id,
         reason=item.reason,
-        status=item.status,
+        # DECISION: second-stage items report status "pending" so the blind second
+        # reviewer cannot infer the first reviewer's agree/overturn choice.
+        status="pending" if item.status in DECIDED else item.status,
         stage="first" if item.status == "pending" else "second",
         created_at=_iso(item.created_at),
         endpoint=req.endpoint,

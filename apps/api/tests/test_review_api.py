@@ -157,3 +157,20 @@ def test_queue_hides_text_of_keys_without_stored_inputs(client, auth, console_he
     db.commit()
     flag(client, auth)
     assert _queue(client, console_headers())[0]["input_text"] is None
+
+
+def test_second_stage_item_does_not_reveal_first_decision(
+    client, auth, console_headers, monkeypatch
+):
+    monkeypatch.setattr(
+        "moderation_api.services.review.selected_for_second_review", lambda _id: True
+    )
+    flag(client, auth)
+    a, b = console_headers("u_a"), console_headers("u_b")
+    item = _queue(client, a)[0]
+    _decide(client, a, item["id"], action="overturn", label="neutral", note="private note")
+    second = _queue(client, b)[0]
+    assert second["stage"] == "second" and second["status"] == "pending"
+    for leaked in ("first_label", "final_label", "reviewer_note", "reviewer_id"):
+        assert leaked not in second
+    assert "private note" not in str(second) and "overturned" not in str(second)
