@@ -11,6 +11,7 @@ dependencies = [
   "kaggle>=1.6", "six",  # kaggle 2.x imports six without declaring it
   "google-api-python-client>=2.140", "tqdm>=4.66", "openpyxl>=3.1",
   "sqlalchemy>=2.0", "psycopg[binary]>=3.2",
+  "pillow>=10",  # meme images (Phase 5)
 ]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
