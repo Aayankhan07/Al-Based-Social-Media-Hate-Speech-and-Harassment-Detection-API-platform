@@ -8,7 +8,7 @@ One plan per phase. Each plan is task-by-task, test-first, with exact file paths
 | 1 Text core | `2026-12-05-phase1-text-core.md` | ready |
 | 2 Robustness and bias | written at phase start from `docs/spec/08-robustness-bias.md` | pending |
 | 3 Review and governance | `2026-12-10-phase3-review-governance.md` | ready (planned early by owner request; run after Phase 2) |
-| 4 Thread detection | from `docs/spec/06-thread-detector.md` | pending |
+| 4 Thread detection | `2026-12-10-phase4-thread-detection.md` | in progress (agent tasks done; deploy, k6 and latency open) |
 | 5 Images and memes | `2026-12-10-phase5-images-memes.md` | ready (run before 2–4 by owner decision) |
 | 6 Operations and scale | from `docs/spec/11-infra-devops-observability.md` | pending |
 | 7 Benchmark, security, release | from `docs/spec/12`, `13`, `10` | pending |

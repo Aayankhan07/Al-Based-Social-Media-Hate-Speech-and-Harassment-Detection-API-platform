@@ -79,7 +79,7 @@ docs/superpowers/plans/README.md (status)
 - Consumes: `DetectorOutput`, `ThreadMessage` from `moderation_api/detectors/base.py`.
 - Produces: `Pattern = Literal["none", "single_incident", "repeated_targeting", "pile_on"]`; `MULTIPLIER: dict[str, float]`; `message_weight(scores: dict[str, float]) -> float`; `noisy_or(weights: list[float]) -> float`; `resolve_targets(messages: list[ThreadMessage], display_names: dict[str, str]) -> dict[str, str | None]`; `analyse_thread(messages: list[ThreadMessage], outputs: list[DetectorOutput], display_names: dict[str, str] | None = None) -> ThreadResult`. Models: `AuthorScore(author_id: str, score: float, message_ids: list[str])`, `Edge(source: str, target: str, weight: float, count: int, message_ids: list[str])`, `ThreadResult(harassment_score: float, pattern: Pattern, targets: list[AuthorScore], offenders: list[AuthorScore], edges: list[Edge])`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_thread_graph.py`:
 
@@ -201,12 +201,12 @@ def test_one_output_per_message():
         analyse_thread([_m(1, "u1"), _m(2, "u2")], [_out()])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_thread_graph.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_api.detectors.thread_graph'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `apps/api/moderation_api/detectors/thread_graph.py`:
 
@@ -406,12 +406,12 @@ def analyse_thread(
     )
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && pytest tests/test_thread_graph.py -v`
 Expected: PASS (9 tests)
 
-- [ ] **Step 5: Lint and commit**
+- [x] **Step 5: Lint and commit**
 
 ```bash
 cd apps/api && ruff format . && ruff check . && cd ../..
@@ -429,7 +429,7 @@ git commit -m "feat(api): thread graph analysis (targets, abuse graph, patterns,
 - Consumes: `analyse_thread`, `ThreadResult` (Task 1); `normalize(text) -> str` from `moderation_api/normalize.py`; any `Detector` named `"text"`.
 - Produces: `DetectorInput.context: dict | None = None`; `MessageResult(id: str, language: str, normalized_text: str, output: DetectorOutput)`; `ThreadV1Detector(text_detector: Detector, detect_language: Callable[[str], str], batch_size: int = 32)` with `name = "thread"`, `version = "thread-v1+<text version>"` after `load()`, `predict(inp) -> DetectorOutput` where `out.extra["thread"]` is a `ThreadResult` and `out.extra["messages"]` is a `list[MessageResult]` in input order. `context["display_names"]` (dict) is passed to `analyse_thread`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_thread_detector.py`:
 
@@ -564,12 +564,12 @@ def test_predict_batch():
     assert [o.label for o in outs] == ["harassment", "harassment"]
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_thread_detector.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_api.detectors.thread'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `apps/api/moderation_api/detectors/base.py`, add one field to `DetectorInput` after `messages`:
 
@@ -678,12 +678,12 @@ class ThreadV1Detector:
         return [self.predict(i) for i in inps]
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && pytest tests/test_thread_detector.py tests/test_detectors.py -v`
 Expected: PASS (all; `test_detectors.py` is unchanged and still passes with the new optional field)
 
-- [ ] **Step 5: Spec notes**
+- [x] **Step 5: Spec notes**
 
 In `docs/spec/04-detector-interface.md`, under the `DetectorInput` code block, add:
 
@@ -702,7 +702,7 @@ In `docs/spec/06-thread-detector.md`, at the end of "Algorithm (v1, no new train
 - Per-message explanations are the text detector's synchronous ones; a deferred (`pending`) explanation is reported as `skipped`.
 ```
 
-- [ ] **Step 6: Lint and commit**
+- [x] **Step 6: Lint and commit**
 
 ```bash
 cd apps/api && ruff format . && ruff check . && cd ../..
@@ -720,7 +720,7 @@ git commit -m "feat(api): ThreadV1Detector over the registered text detector"
 - Consumes: `ThreadV1Detector` (Task 2); `build_langid(settings).detect` from `moderation_api/langid.py`.
 - Produces: `Settings.thread_detector_timeout_s: float = 15.0`; `THREAD_DETECTOR` values `none` (default) / `stub` / `v1`; `registry.get("thread")` / `registry.has("thread")`; `/health` reports `"thread": "ok"` when enabled.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_thread_registry.py`:
 
@@ -768,12 +768,12 @@ def test_registry_run_validates_thread_output():
     assert out.label == "harassment"  # single_incident: 0.9 * 0.7 = 0.63
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_thread_registry.py -v`
 Expected: FAIL. `health()["thread"] == "missing"` for `v1`/`stub`, no `ValueError` for `gru`, and `AttributeError: 'Settings' object has no attribute 'thread_detector_timeout_s'`.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `apps/api/moderation_api/settings.py`: after `image_detector_timeout_s: float = 15.0`, add:
 
@@ -799,12 +799,12 @@ Expected: FAIL. `health()["thread"] == "missing"` for `v1`/`stub`, no `ValueErro
 
 `apps/api/.env.example`: after `THREAD_DETECTOR=none`, add `THREAD_DETECTOR_TIMEOUT_S=15`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && pytest tests/test_thread_registry.py tests/test_detectors.py tests/test_health.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Spec notes**
+- [x] **Step 5: Spec notes**
 
 In `docs/spec/04-detector-interface.md`, under the configuration table, add:
 
@@ -818,7 +818,7 @@ In `docs/spec/11-infra-devops-observability.md`, change the `THREAD_DETECTOR` ro
 | `THREAD_DETECTOR` / `THREAD_DETECTOR_TIMEOUT_S` | `none` / `15` | `none`, `stub`, `v1` <!-- changed during Phase 4 --> |
 ```
 
-- [ ] **Step 6: Lint and commit**
+- [x] **Step 6: Lint and commit**
 
 ```bash
 cd apps/api && ruff format . && ruff check . && cd ../..
@@ -836,7 +836,7 @@ git commit -m "feat(api): register the thread detector (THREAD_DETECTOR=v1|stub)
 - Consumes: `registry.run("thread", inp, settings.thread_detector_timeout_s)`; `out.extra["thread"]: ThreadResult`, `out.extra["messages"]: list[MessageResult]` (Task 2); `decide`, `sample_hit`, `review_reason`, `record_request` (existing).
 - Produces: request `ThreadModerationRequest(messages: list[ThreadMessageIn] (min 2), language: str = "auto", context: dict | None)`, where `ThreadMessageIn(id, author_id, text (min 1), reply_to: str | None, timestamp: str | None (ISO-8601))`. Response `ThreadModerationResponse(request_id, model_version, messages: list[ThreadMessageResult(id, language_detected, decision: Decision, explanation: ExplanationOut)], thread: ThreadSummary(harassment_score, severity, recommended_action, targets: list[ThreadAuthorOut(author_id, score, message_ids)], offenders, pattern, edges: list[ThreadEdgeOut(source, target, weight, count, message_ids)]), latency_ms, created_at)`. The console (Task 8) mirrors these names.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_thread_endpoint.py`:
 
@@ -958,12 +958,12 @@ def test_health_reports_thread(client):
     assert client.get("/health").json()["detectors"]["thread"] == "ok"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && pytest tests/test_thread_endpoint.py -v`
 Expected: FAIL. `POST /v1/moderate/thread` returns 404 (`assert 404 == 200`). `test_health_reports_thread` passes already.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `apps/api/moderation_api/schemas/moderate.py`: change the imports and append the thread models:
 
@@ -1188,12 +1188,12 @@ def moderate_thread(
     )
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/api && pytest tests/test_thread_endpoint.py -v && cd ../.. && make test`
 Expected: PASS. `make test` stays at coverage ≥ 85 %.
 
-- [ ] **Step 5: Spec notes**
+- [x] **Step 5: Spec notes**
 
 In `docs/spec/02-api-contract.md`, under the `POST /v1/moderate/thread` section (after the `pattern` line), add:
 
@@ -1207,7 +1207,7 @@ In `docs/spec/02-api-contract.md`, under the `POST /v1/moderate/thread` section 
 - A thread request counts as one request for rate limiting and usage.
 ```
 
-- [ ] **Step 6: Lint and commit**
+- [x] **Step 6: Lint and commit**
 
 ```bash
 cd apps/api && ruff format . && ruff check . && cd ../..
@@ -1227,7 +1227,7 @@ git commit -m "feat(api): POST /v1/moderate/thread"
 - Consumes: `Record`, `read_jsonl` from `moderation_ml/schema.py`.
 - Produces: `PATTERNS`, `STRUCTURES`, `POSITIVE`, `SEED = 20261205`, `MAX_CHARS = 280`; `SessionMessage(id, author_id, text, reply_to, timestamp, source_label)`; `Session(id, dataset, language, pattern, structure, label: int, target: str | None, offenders: list[str], messages: list[SessionMessage])`; `Pools(neutral, abusive, mild)` (dataclass of `list[tuple[str, str]]` = (text, label)); `build_pools(records, split="test", language=None) -> Pools`; `synth_session(rng, pools, pattern, structure, sid, n_messages, language, dataset="synthetic") -> Session`; `synth_sessions(pools, n, seed=SEED, language="en", min_messages=6, max_messages=30, dataset="synthetic") -> list[Session]`; `read_sessions(path)`, `write_sessions(path, sessions)`, `write_session_manifest(path, sessions) -> str`; CLI `python -m moderation_ml.data.synth_threads`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_synth_threads.py`:
 
@@ -1344,12 +1344,12 @@ def test_instagram_sessions_is_a_manual_step(tmp_path):
 
 and add `"instagram_sessions",` to the set in `test_sources_known`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_synth_threads.py tests/test_download.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.data.synth_threads'`, `KeyError: 'instagram_sessions'`, and the `test_sources_known` set mismatch.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/data/synth_threads.py`:
 
@@ -1600,12 +1600,12 @@ In `ml/moderation_ml/data/download.py`, add to `SOURCES` after `"ruold"`:
     },
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && ruff format . && ruff check . && pytest tests/test_synth_threads.py tests/test_download.py -v`
 Expected: PASS
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/06-thread-detector.md`, under "Evaluation", add:
 
@@ -1613,7 +1613,7 @@ In `docs/spec/06-thread-detector.md`, under "Evaluation", add:
 <!-- added during Phase 4 --> Paths follow the package layout: `ml/moderation_ml/data/synth_threads.py` and `ml/moderation_ml/eval/evaluate_thread.py`. The `own` set is not ready, so synthetic sessions draw messages (≤ 280 characters) from the **test split** of the processed datasets, per language. Patterns are balanced: `none`, `single_incident`, `repeated_targeting` (one author, 3–5 attacks), `pile_on` (3–5 authors, one attack each). Half the attacks come from `offensive` (mild) messages. Structures are balanced too: `reply` (attacks reply to the victim), `mention` (`@victim`), `order` (no reply/mention, so the order heuristic must find the target). Session label 1 = `repeated_targeting` or `pile_on`. Instagram sessions: `download.py` has a manual entry; the loader is added when the file is obtained.
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/data/synth_threads.py ml/moderation_ml/data/download.py ml/tests/test_synth_threads.py ml/tests/test_download.py docs/spec/06-thread-detector.md
@@ -1629,7 +1629,7 @@ git commit -m "feat(ml): synthetic labelled thread sessions; Instagram sessions 
 - Consumes: `Session`, `SessionMessage`, `read_sessions`, `POSITIVE` (Task 5); `ThreadV1Detector` (Task 2); `StubTextDetector`, `OnnxTextDetector`, `detect_language` from `moderation_api`.
 - Produces: `THRESHOLD = 0.5`; `SessionPrediction(id, score, pattern, offenders: list[str], targets: list[str], flagged_ids: list[str])`; `build_detector(kind: "stub" | "onnx", artifact: Path | None = None, model_file="model.onnx") -> ThreadV1Detector`; `predict_session(detector, session) -> SessionPrediction`; `failure_reason(session, pred, threshold=0.5) -> str | None` (one of `text_model_missed_attacks`, `target_misresolved`, `pattern_rule_not_met`, `below_threshold`, `single_strong_message`, `neutral_messages_flagged`, `other_false_positive`); `compute_thread_metrics(sessions, preds, threshold=0.5) -> dict` with keys `threshold, overall, per_language, per_structure, per_pattern, pattern_confusion, offender_precision_at_1, offender_coverage, target_accuracy, failures`; `latency_threads(sessions, size=50, n=30) -> list[list[ThreadMessage]]`; `measure_latency(detector, threads) -> {"n", "p50", "p95"}` (ms); CLI `python -m moderation_ml.eval.evaluate_thread`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_evaluate_thread.py`:
 
@@ -1776,12 +1776,12 @@ def test_latency_threads_and_measure():
     assert lat["n"] == 2 and lat["p95"] >= lat["p50"] >= 0
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && pytest tests/test_evaluate_thread.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.evaluate_thread'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/evaluate_thread.py`:
 
@@ -2018,12 +2018,12 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && ruff format . && ruff check . && pytest tests/test_evaluate_thread.py -v`
 Expected: PASS (4 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/evaluate_thread.py ml/tests/test_evaluate_thread.py ml/tests/test_synth_threads.py
@@ -2035,7 +2035,7 @@ git commit -m "feat(ml): thread evaluation (session F1, attribution, latency, fa
 No new code. Produces the numbers and the failure analysis for the report. Run from the repo root in the ml environment (`make ml-install` done).
 
 - [ ] **Step 1 (owner, optional, does not block):** request the Instagram cyberbullying session dataset from its authors (see the `instagram_sessions` note in `ml/moderation_ml/data/download.py`). If it arrives during the phase, write its loader (a new task: tests first, map its session labels to `Session.label`, `pattern="none"` when unknown), add it to this evaluation, and report it separately. If not, the report says evaluation is synthetic-only.
-- [ ] **Step 2: Generate synthetic sessions.**
+- [x] **Step 2: Generate synthetic sessions.**
   ```bash
   python -m moderation_ml.data.synth_threads --records data/processed/davidson.jsonl data/processed/hatexplain.jsonl data/processed/jigsaw.jsonl data/processed/ruhsold.jsonl data/processed/urdu_abusive.jsonl data/processed/hs_urdu.jsonl
   ```
@@ -2044,13 +2044,13 @@ No new code. Produces the numbers and the failure analysis for the report. Run f
   git add ml/data/manifests/synthetic_threads.sha256
   git commit -m "chore(ml): synthetic thread session manifest"
   ```
-- [ ] **Step 3 (owner if no `HF_TOKEN` in the environment): text artifact.** Evaluation needs the deployed text model. If `data/artifacts/text/model.onnx` (or the file the Space uses via `TEXT_MODEL_FILE`) is missing, run `hf download Aynkhn/moderation-artifacts --include "text/*" --local-dir data/artifacts` (private repo; needs the owner's token). Agents without the token stop here, leave Steps 4–5 open, and continue with Tasks 8–9.
-- [ ] **Step 4: Evaluate.**
+- [x] **Step 3 (owner if no `HF_TOKEN` in the environment): text artifact.** Evaluation needs the deployed text model. If `data/artifacts/text/model.onnx` (or the file the Space uses via `TEXT_MODEL_FILE`) is missing, run `hf download Aynkhn/moderation-artifacts --include "text/*" --local-dir data/artifacts` (private repo; needs the owner's token). Agents without the token stop here, leave Steps 4–5 open, and continue with Tasks 8–9.
+- [x] **Step 4: Evaluate.**
   ```bash
   python -m moderation_ml.eval.evaluate_thread --text onnx --artifact data/artifacts/text --model-file model.onnx
   ```
   (Use the same model file name as `TEXT_MODEL_FILE` on the Space.) Expected: prints `model_version` (`thread-v1+text-xlmr-…`), `overall`, `offender_precision_at_1`, `latency_50`, `failures`; writes `data/eval/thread/metrics.json` and `failures.jsonl`. Gates: `overall.f1 ≥ 0.70` and `latency_50.p95 < 1500` (laptop CPU). If p95 ≥ 1500: re-run with the other model file (int8 vs fp32, via `--model-file`) and record both runs. The `ONNX_THREADS` comparison happens on the Space in Task 10. Do **not** change spec 06 constants to raise F1.
-- [ ] **Step 5: Failure analysis.** From `metrics.json` and `failures.jsonl` (ids and numbers only, so no raw text goes into the report), write the analysis for the report: F1 per language and per structure; `pattern_confusion`; counts per failure reason, each with a one-paragraph explanation of the mechanism. Expected mechanisms: `single_strong_message` (one strong message gives 0.9 × 0.7 = 0.63 ≥ 0.5 by spec 06's multiplier), `target_misresolved` under the `order` structure (each pile-on attacker "targets" the previous attacker), `pattern_rule_not_met` (mild attacks: offensive weight is 0.5 × p, so the mean stays below 0.5), and `text_model_missed_attacks` (per-message recall). Also say why synthetic sessions overstate real-world performance: messages are independent comments stitched together, and attack texts come from labelled abusive datasets.
+- [x] **Step 5: Failure analysis.** From `metrics.json` and `failures.jsonl` (ids and numbers only, so no raw text goes into the report), write the analysis for the report: F1 per language and per structure; `pattern_confusion`; counts per failure reason, each with a one-paragraph explanation of the mechanism. Expected mechanisms: `single_strong_message` (one strong message gives 0.9 × 0.7 = 0.63 ≥ 0.5 by spec 06's multiplier), `target_misresolved` under the `order` structure (each pile-on attacker "targets" the previous attacker), `pattern_rule_not_met` (mild attacks: offensive weight is 0.5 × p, so the mean stays below 0.5), and `text_model_missed_attacks` (per-message recall). Also say why synthetic sessions overstate real-world performance: messages are independent comments stitched together, and attack texts come from labelled abusive datasets.
 
 ## Track C — Console
 
@@ -2064,7 +2064,7 @@ No new code. Produces the numbers and the failure analysis for the report. Run f
 - Consumes: `apiFetch` from `src/lib/api.ts`; API response from Task 4.
 - Produces (types.ts): `ThreadMessageIn`, `ThreadAuthor`, `ThreadEdge`, `ThreadPattern`, `ThreadModerationResponse`. (thread.ts): `parseThread(input: string): ThreadMessageIn[]`; `type Point = { x: number; y: number }`; `circleLayout(ids: string[], size: number): Record<string, Point>`; `edgeWidth(weight: number, max: number): number` (1–6); `shorten(from: Point, to: Point, pad: number): Point`; `graphAuthors(messages: ThreadMessageIn[], edges: ThreadEdge[]): string[]`; `moderateThread(messages, language, key): Promise<ThreadModerationResponse>`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/console/src/lib/thread.test.ts`:
 
@@ -2133,12 +2133,12 @@ it("posts the thread as JSON with the key", async () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/console && npx vitest run src/lib/thread.test.ts`
 Expected: FAIL with `Failed to resolve import "./thread"`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 Append to `apps/console/src/lib/types.ts`:
 
@@ -2265,12 +2265,12 @@ export function moderateThread(messages: ThreadMessageIn[], language: string, ke
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd apps/console && npx vitest run src/lib/thread.test.ts && npm run typecheck`
 Expected: PASS (6 tests); typecheck clean
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/console/src/lib/types.ts apps/console/src/lib/thread.ts apps/console/src/lib/thread.test.ts
@@ -2287,7 +2287,7 @@ git commit -m "feat(console): thread client (parse, graph layout, moderateThread
 - Consumes: Task 8 exports; `FeedbackDialog`, `Badge`, `Card*`, `Button`, `Label`, `Textarea` (existing components).
 - Produces: `ThreadGraph({ authors, edges, offenders, targets })` with `data-testid="graph-node"` (`data-author`) and `data-testid="graph-edge"` (`data-source`, `data-target`); `ThreadPlayground({ apiKey })` with textarea label "Thread messages", button "Moderate thread", test ids `thread-pattern`, `thread-score`, `thread-offenders`, `thread-targets`, `message-label`.
 
-- [ ] **Step 1: Write the failing E2E test**
+- [x] **Step 1: Write the failing E2E test**
 
 `apps/console/e2e/playground-thread.spec.ts`:
 
@@ -2331,12 +2331,12 @@ test("moderate a thread and see the abuse graph", async ({ page }) => {
 
 In `apps/console/playwright.config.ts`, add to the API web server `env`: `THREAD_DETECTOR: "stub",`.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `cd apps/console && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test e2e/playground-thread.spec.ts`
 Expected: FAIL. `getByRole('tab', { name: 'Thread' })` is not found (timeout).
 
-- [ ] **Step 3: Write the components and the tab**
+- [x] **Step 3: Write the components and the tab**
 
 `apps/console/src/components/thread-graph.tsx`:
 
@@ -2638,12 +2638,12 @@ and after the image `TabsContent`:
 
 If `fill="context-stroke"` in the marker renders black in the browser you check with, replace it with `fill="currentColor"` and add `className="text-destructive"` to the `<marker>`.
 
-- [ ] **Step 4: Run all console checks**
+- [x] **Step 4: Run all console checks**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test`
 Expected: PASS. The existing text and image playground specs still pass: inactive tab panels are not mounted, so "Moderate" and "Moderate image" stay unique.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/console/src apps/console/e2e/playground-thread.spec.ts apps/console/playwright.config.ts
@@ -2658,7 +2658,7 @@ git commit -m "feat(console): playground Thread tab with abuse graph view"
 - Create: `infra/k6/thread.js`, `docs/phase-reports/phase4.md`
 - Modify: `docs/spec/14-roadmap-gates.md` (plan link, ticks), `docs/superpowers/plans/README.md` (status)
 
-- [ ] **Step 1: k6 script** `infra/k6/thread.js`
+- [x] **Step 1: k6 script** `infra/k6/thread.js`
 
 ```js
 import http from "k6/http";
@@ -2710,8 +2710,8 @@ export function handleSummary(data) {
 - [ ] **Step 2 (owner): Deploy.** On the Hugging Face Space set `THREAD_DETECTOR=v1` (optionally `REQUIRE_DETECTORS=text,thread`) and redeploy (push to `main` after the phase branch is merged, as for earlier phases). Wait for `RUNNING`; `curl https://<space>.hf.space/health` → `"thread": "ok"`.
 - [ ] **Step 3 (owner): Smoke test.** In the console playground Thread tab, moderate three threads you write yourself: a calm conversation, one author repeatedly insulting another, and several authors piling on one. Record pattern, offenders, targets, score and latency for each. Do not paste real collected comments into the report.
 - [ ] **Step 4 (owner or agent with the API key): Latency.** `k6 run -e API_BASE_URL=https://<space>.hf.space -e API_KEY=… -e SUMMARY_PATH=infra/k6/results/<date>-thread.json infra/k6/thread.js`, then query server-side `latency_ms` p50/p95 for `endpoint = 'thread'` in that window. Exit check: p95 < 1.5 s for 50 messages. If not met, record the laptop figure from Task 7 next to it, then try `ONNX_THREADS` = 2 vs 4 on the Space and document.
-- [ ] **Step 5: Report and gates.** Create `docs/phase-reports/phase4.md` with: what shipped (endpoint, detector, console tab); synthetic dataset (languages, pool sizes, session counts per pattern/structure, manifest hash, limitation that it is synthetic); metrics from Task 7 (overall and per-language/structure F1, pattern confusion, offender precision@1 and coverage, target accuracy); the failure analysis (Task 7 Step 5); latency (Task 7 laptop, k6 and server-side from this task); Instagram status (obtained or not); known gaps. In `docs/spec/14-roadmap-gates.md`, add under `## Phase 4 — Thread detection` the line `Plan: \`docs/superpowers/plans/2026-12-10-phase4-thread-detection.md\``. Tick the boxes that are met; leave the others open with a one-line reason. For F1, the box is met by F1 ≥ 0.70 **or** the written failure analysis. In `docs/superpowers/plans/README.md`, set Phase 4's plan to `2026-12-10-phase4-thread-detection.md` and its status to `done` or `in progress`. (The owner moves this plan file from `.superpowers/sdd/pending-plans/` to `docs/superpowers/plans/` when approving it.)
-- [ ] **Step 6: Commit**
+- [x] **Step 5: Report and gates.** Create `docs/phase-reports/phase4.md` with: what shipped (endpoint, detector, console tab); synthetic dataset (languages, pool sizes, session counts per pattern/structure, manifest hash, limitation that it is synthetic); metrics from Task 7 (overall and per-language/structure F1, pattern confusion, offender precision@1 and coverage, target accuracy); the failure analysis (Task 7 Step 5); latency (Task 7 laptop, k6 and server-side from this task); Instagram status (obtained or not); known gaps. In `docs/spec/14-roadmap-gates.md`, add under `## Phase 4 — Thread detection` the line `Plan: \`docs/superpowers/plans/2026-12-10-phase4-thread-detection.md\``. Tick the boxes that are met; leave the others open with a one-line reason. For F1, the box is met by F1 ≥ 0.70 **or** the written failure analysis. In `docs/superpowers/plans/README.md`, set Phase 4's plan to `2026-12-10-phase4-thread-detection.md` and its status to `done` or `in progress`. (The owner moves this plan file from `.superpowers/sdd/pending-plans/` to `docs/superpowers/plans/` when approving it.)
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/k6/thread.js infra/k6/results docs/phase-reports/phase4.md docs/spec/14-roadmap-gates.md docs/superpowers/plans/README.md
@@ -2723,10 +2723,10 @@ git commit -m "docs: Phase 4 thread detection results, latency and exit status"
 ## Phase 4 exit checklist
 
 - [ ] `/v1/moderate/thread` live (Tasks 4, 10)
-- [ ] Patterns and offender attribution tested on synthetic sessions (unit: Tasks 1, 2, 4, 6; dataset: Tasks 5, 7) and Instagram sessions if obtained (Task 7 Step 1)
-- [ ] Session-level F1 ≥ 0.70, or the documented failure analysis (Tasks 7, 10)
+- [x] Patterns and offender attribution tested on synthetic sessions (unit: Tasks 1, 2, 4, 6; dataset: Tasks 5, 7) and Instagram sessions if obtained (Task 7 Step 1)
+- [x] Session-level F1 ≥ 0.70, or the documented failure analysis (Tasks 7, 10)
 - [ ] p95 < 1.5 s for 50 messages (Task 7 laptop, Task 10 k6 + server-side)
-- [ ] Console playground Thread tab with graph view; Playwright passes (Task 9)
+- [x] Console playground Thread tab with graph view; Playwright passes (Task 9)
 
 ## Self-review notes
 

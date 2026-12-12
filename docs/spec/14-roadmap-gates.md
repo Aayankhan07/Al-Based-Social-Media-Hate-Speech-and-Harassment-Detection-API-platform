@@ -55,11 +55,12 @@ Exit criteria:
 ## Phase 4 — Thread detection
 
 Spec: `06-thread-detector.md`.
+Plan: `docs/superpowers/plans/2026-12-10-phase4-thread-detection.md`
 
 Exit criteria:
-- [ ] `/v1/moderate/thread` live; patterns and offender attribution tested on synthetic and (if obtained) Instagram sessions.
-- [ ] Session-level F1 ≥ 0.70 or documented failure analysis; p95 < 1.5 s for 50 messages.
-- [ ] Console playground thread tab with graph view.
+- [ ] `/v1/moderate/thread` live; patterns and offender attribution tested on synthetic and (if obtained) Instagram sessions. — tested on synthetic sessions (Instagram not obtained); not yet deployed (owner).
+- [ ] Session-level F1 ≥ 0.70 or documented failure analysis; p95 < 1.5 s for 50 messages. — F1 0.703 on a 300-session synthetic sample, with failure analysis (`docs/phase-reports/phase4.md`); p95 8.2 s on laptop CPU, Space not measured yet.
+- [x] Console playground thread tab with graph view.
 
 ## Phase 5 — Images and memes
 
