@@ -74,3 +74,74 @@ def test_crop_to_full_tall_image():
 
     r = crop_to_full(Region(x=0.5, y=0.0, w=0.5, h=0.5, weight=1.0), 100, 200)
     assert (r.x, r.y, r.w, r.h) == (0.5, 0.25, 0.5, 0.25)
+
+
+def _box(x):
+    return [[x, 0], [x + 10, 0], [x + 10, 5], [x, 5]]
+
+
+def test_pick_ocr_lines_uses_urdu_only_when_it_is_urdu_script_and_more_confident():
+    from moderation_api.detectors.image_utils import pick_ocr_lines
+
+    latin = [(_box(0), "DON'T START", 0.91), (_box(20), "pl1ak", 0.20), (_box(40), "i [ove", 0.19)]
+    urdu = [
+        (_box(20), "پاکستان", 0.85),
+        # The Arabic-script model turns English into Arabic-letter junk at near-zero confidence.
+        (_box(40), "ۂپ[ تش[٥ا", 0.0),
+    ]
+    assert pick_ocr_lines(latin, urdu) == [
+        (_box(0), "DON'T START", 0.91),
+        (_box(20), "پاکستان", 0.85),
+        (_box(40), "i [ove", 0.19),
+    ]
+
+
+def test_pick_ocr_lines_keeps_latin_when_urdu_read_is_not_urdu_script():
+    from moderation_api.detectors.image_utils import pick_ocr_lines
+
+    assert pick_ocr_lines([(_box(0), "cupcake", 0.30)], [(_box(0), "CUPC4KE", 0.95)]) == [
+        (_box(0), "cupcake", 0.30)
+    ]
+
+
+class _FakeReader:
+    def __init__(self, reads):
+        self.reads, self.detected, self.asked = reads, 0, []
+
+    def detect(self, img, **kw):
+        self.detected += 1
+        self.detect_kw = kw
+        return [[[0, 10, 0, 5], [20, 30, 0, 5]]], [[]]
+
+    def recognize(self, img, horizontal_list, free_list):
+        self.asked.append(horizontal_list)
+        return [(_box(h[0]), *self.reads[h[0]]) for h in horizontal_list]
+
+
+def test_two_script_ocr_detects_once_and_reads_urdu_only_where_latin_is_unsure():
+    from moderation_api.detectors.image_utils import two_script_ocr
+
+    latin = _FakeReader({0: ("CUPCAKE", 0.9), 20: ("x1", 0.1)})
+    urdu = _FakeReader({0: ("never asked", 1.0), 20: ("اردو", 0.8)})
+    ocr = two_script_ocr(latin, urdu)
+    assert [t for _, t, _ in ocr(np.zeros((5, 40, 3)))] == ["CUPCAKE", "اردو"]
+    assert (latin.detected, urdu.detected) == (1, 0)
+    assert urdu.asked == [[[20, 30, 0, 5]]]
+
+
+def test_two_script_ocr_skips_urdu_when_latin_is_confident_everywhere():
+    from moderation_api.detectors.image_utils import two_script_ocr
+
+    latin = _FakeReader({0: ("a", 0.9), 20: ("b", 0.8)})
+    urdu = _FakeReader({})
+    assert [t for _, t, _ in two_script_ocr(latin, urdu)(np.zeros((5, 40, 3)))] == ["a", "b"]
+    assert urdu.asked == []
+    assert [t for _, t, _ in two_script_ocr(latin, None)(np.zeros((5, 40, 3)))] == ["a", "b"]
+
+
+def test_two_script_ocr_passes_the_detection_canvas_size():
+    from moderation_api.detectors.image_utils import two_script_ocr
+
+    latin = _FakeReader({0: ("a", 0.9), 20: ("b", 0.8)})
+    two_script_ocr(latin, None, canvas_size=640)(np.zeros((5, 40, 3)))
+    assert latin.detect_kw == {"canvas_size": 640}
