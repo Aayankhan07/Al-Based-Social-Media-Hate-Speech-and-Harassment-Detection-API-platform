@@ -20,6 +20,7 @@ export default defineConfig({
         DATABASE_URL: `sqlite:///${dbFile}`,
         TEXT_DETECTOR: "stub",
         IMAGE_DETECTOR: "stub",
+        THREAD_DETECTOR: "stub",
         SUPABASE_JWT_SECRET: "test-secret",
         CORS_ORIGINS: "http://localhost:3100",
         REVIEW_SAMPLE_RATE: "0",
@@ -28,7 +29,8 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: "npm run build && node scripts/prepare-standalone.mjs && node .next/standalone/server.js",
+      command:
+        "npm run build && node scripts/prepare-standalone.mjs && node .next/standalone/server.js",
       url: "http://localhost:3100",
       env: {
         NEXT_PUBLIC_E2E: "1",

@@ -7,6 +7,7 @@ import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ImagePlayground } from "@/components/image-playground";
 import { KeyPicker } from "@/components/key-picker";
+import { ThreadPlayground } from "@/components/thread-playground";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -77,6 +78,7 @@ export default function PlaygroundPage() {
         <TabsList>
           <TabsTrigger value="text">Text</TabsTrigger>
           <TabsTrigger value="image">Image</TabsTrigger>
+          <TabsTrigger value="thread">Thread</TabsTrigger>
         </TabsList>
         <TabsContent value="text">
           <div className="grid gap-8 md:grid-cols-2">
@@ -157,6 +159,9 @@ export default function PlaygroundPage() {
         </TabsContent>
         <TabsContent value="image">
           <ImagePlayground apiKey={apiKey} />
+        </TabsContent>
+        <TabsContent value="thread">
+          <ThreadPlayground apiKey={apiKey} />
         </TabsContent>
       </Tabs>
     </div>
