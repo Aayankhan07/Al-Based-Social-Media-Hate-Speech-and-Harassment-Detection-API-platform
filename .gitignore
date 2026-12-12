@@ -40,6 +40,7 @@ Thumbs.db
 infra/k6/results/*/raw/
 infra/k6/results/latest.json
 infra/k6/results/latest-image.json
+infra/k6/results/latest-thread.json
 
 # subagent workspaces
 .superpowers/
