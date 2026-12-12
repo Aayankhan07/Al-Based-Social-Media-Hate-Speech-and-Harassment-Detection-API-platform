@@ -7,7 +7,13 @@ export type KeyOut = {
   revoked_at: string | null;
 };
 
-export type KeyCreated = { id: string; name: string; prefix: string; key: string; created_at: string };
+export type KeyCreated = {
+  id: string;
+  name: string;
+  prefix: string;
+  key: string;
+  created_at: string;
+};
 
 export type Span = { start: number; end: number; text: string; weight: number };
 
@@ -50,7 +56,13 @@ export type UsageDay = {
   by_label: Record<string, number>;
 };
 
-export type Usage = { key_prefix: string; from: string; to: string; days: UsageDay[]; total: number };
+export type Usage = {
+  key_prefix: string;
+  from: string;
+  to: string;
+  days: UsageDay[];
+  total: number;
+};
 
 export type Role = "developer" | "reviewer" | "admin";
 
@@ -71,7 +83,11 @@ export type ReviewItem = {
   input_text: string | null;
   decision: Decision;
   explanation: Explanation;
-  feedback: { correct_label: string; correct_target_groups: string[] | null; note: string | null } | null;
+  feedback: {
+    correct_label: string;
+    correct_target_groups: string[] | null;
+    note: string | null;
+  } | null;
 };
 
 export type ReviewStats = {
@@ -108,8 +124,53 @@ export type ShadowReport = {
   n_predictions: number;
   agreement: number | null;
   label_distribution: { shadow: Record<string, number>; active: Record<string, number> };
-  latency_ms: Record<"shadow_model_p50" | "shadow_model_p95" | "active_request_p50" | "active_request_p95", number | null>;
+  latency_ms: Record<
+    "shadow_model_p50" | "shadow_model_p95" | "active_request_p50" | "active_request_p95",
+    number | null
+  >;
   review: { n: number; shadow_accuracy: number | null; active_accuracy: number | null };
   min_predictions: number;
   min_agreement: number;
+};
+
+export type ThreadMessageIn = {
+  id: string;
+  author_id: string;
+  text: string;
+  reply_to: string | null;
+  timestamp?: string | null;
+};
+
+export type ThreadAuthor = { author_id: string; score: number; message_ids: string[] };
+
+export type ThreadEdge = {
+  source: string;
+  target: string;
+  weight: number;
+  count: number;
+  message_ids: string[];
+};
+
+export type ThreadPattern = "none" | "single_incident" | "repeated_targeting" | "pile_on";
+
+export type ThreadModerationResponse = {
+  request_id: string;
+  model_version: string;
+  messages: {
+    id: string;
+    language_detected: string;
+    decision: Decision;
+    explanation: Explanation;
+  }[];
+  thread: {
+    harassment_score: number;
+    severity: string;
+    recommended_action: string;
+    targets: ThreadAuthor[];
+    offenders: ThreadAuthor[];
+    pattern: ThreadPattern;
+    edges: ThreadEdge[];
+  };
+  latency_ms: number;
+  created_at: string;
 };
