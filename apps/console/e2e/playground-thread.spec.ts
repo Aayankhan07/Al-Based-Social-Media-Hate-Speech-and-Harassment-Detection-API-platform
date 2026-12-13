@@ -2,15 +2,8 @@ import { expect, test } from "@playwright/test";
 import { signIn } from "./session";
 
 test("moderate a thread and see the abuse graph", async ({ page }) => {
-  await signIn(page, "/keys", "u_thread");
-  await page.getByRole("button", { name: "Create key" }).click();
-  await page.getByLabel("Name").fill("threads");
-  await page.getByRole("button", { name: "Create", exact: true }).click();
-  const key = (await page.getByTestId("new-key").textContent())!.trim();
-  await page.getByRole("button", { name: "Done" }).click();
-
-  await page.goto("/playground");
-  await page.getByLabel("API key").fill(key);
+  await signIn(page, "/playground", "u_thread");
+  await expect(page.getByTestId("playground-key-status")).toContainText("Connected");
   await page.getByRole("tab", { name: "Thread" }).click();
   await page
     .getByLabel("Thread messages")

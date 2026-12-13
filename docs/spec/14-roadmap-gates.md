@@ -34,13 +34,14 @@ Exit criteria:
 ## Phase 2 — Robustness and bias
 
 Spec: `08-robustness-bias.md`, normalisation in `05`.
+Plan: `docs/superpowers/plans/2026-12-10-phase2-robustness-bias.md`
 
 Deliverables: full normaliser with `OffsetMap`, Roman Urdu variant lexicon, adversarial suite, bias suite, adversarial augmentation flag, retrained model version.
 
 Exit criteria:
-- [ ] Mean adversarial drop < 10 points; no attack > 20.
-- [ ] Template FPR ≤ 5% overall, no group > 15%; per-group table in `metrics.json`.
-- [ ] Spans still map to original offsets after every normalisation step (property tests).
+- [x] Mean adversarial drop < 10 points; no attack > 20. — `text-xlmr-2026.12.13-f23d`: mean 0.8, worst spacing 3.44.
+- [ ] Template FPR ≤ 5% overall, no group > 15%; per-group table in `metrics.json`. — not met: overall 0.055, sexual_orientation 0.344 (see `docs/phase-reports/phase2.md`).
+- [x] Spans still map to original offsets after every normalisation step (property tests).
 
 ## Phase 3 — Human review and governance
 
