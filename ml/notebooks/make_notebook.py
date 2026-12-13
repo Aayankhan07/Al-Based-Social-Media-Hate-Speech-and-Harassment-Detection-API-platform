@@ -72,8 +72,7 @@ run("nvidia-smi --query-gpu=name,memory.total --format=csv")""",
     (
         "code",
         """if not os.path.isdir(REPO_DIR):
-    # Phase 2 retrain runs from its branch; remove "-b phase2-robustness" once it is merged.
-    run(f"git clone -q -b phase2-robustness https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}")
+    run(f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}")
 else:
     run(f"git -C {REPO_DIR} pull -q")
 os.chdir(REPO_DIR)
