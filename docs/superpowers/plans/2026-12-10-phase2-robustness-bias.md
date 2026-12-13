@@ -2908,7 +2908,7 @@ ml/.venv/Scripts/python -c "from huggingface_hub import snapshot_download; snaps
 
 Expected: the version the owner reported in Task 14. If this fails with 401/403, or the version is still `text-xlmr-2026.12.09-09a2` because the upload was held back, stop: **owner step** (log in with `hf auth login`, or copy the Kaggle output `artifacts/` to `data/artifacts-phase2/`).
 
-- [ ] **Step 2: Suites incl. Jigsaw AUCs on the new model (background)**
+- [x] **Step 2: Suites incl. Jigsaw AUCs on the new model (background)**
 
 ```bash
 ml/.venv/Scripts/python -m moderation_ml.eval.evaluate --predictor onnx --artifact data/artifacts-phase2/text --data data/processed --only-suites --out data/eval/phase2-model-suites.json --jigsaw-bias data/raw/jigsaw_bias/train.csv

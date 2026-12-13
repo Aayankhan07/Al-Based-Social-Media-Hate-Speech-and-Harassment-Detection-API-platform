@@ -31,6 +31,8 @@ Suite hash: b20226a4a78efb453e970316620ca26a525ada3957bc9b4b8cd43b1827c1f310. It
 | **mean drop** (target < 10) | | -0.08 | 0.8 |
 | **worst attack** (target <= 20) | | star_mask: 4.87 | spacing: 3.44 |
 
+Local re-run of the suites on the Phase 2 model (laptop, `data/eval/phase2-model-suites.json`): mean drop 0.7, worst translit_variant 3.17; template FPR 0.055 (same as Kaggle). The Kaggle figures above (mean 0.8, worst spacing 3.44) differ by under 0.3 points; the gate result is the same either way.
+
 ## Identity templates (`bias.templates`)
 
 | group | n | Phase 1 model FPR | Phase 2 model FPR |
@@ -50,19 +52,19 @@ Terms with the highest FPR (Phase 2 model): bisexual (0.5, n = 8), gay (0.5, n =
 
 ## Jigsaw Unintended Bias subgroup AUCs (`bias.jigsaw_bias`)
 
-Sample: 10000 comments (of the 50,000 the CLI defaults to; see Status). Overall AUC: 0.8822.
+Sample: 10000 comments (of the 50,000 the CLI defaults to; see Status). Overall AUC: Phase 1 model 0.8822, Phase 2 model 0.8917 (laptop run, same sample size, `data/eval/phase2-model-suites.json`).
 
 | identity | n | subgroup AUC | BPSN AUC | BNSP AUC | Phase 2 model (subgroup / BPSN / BNSP) |
 | --- | --- | --- | --- | --- | --- |
-| male | 1106 | 0.8474 | 0.8517 | 0.8843 | pending |
-| female | 1265 | 0.8368 | 0.8559 | 0.8742 | pending |
-| homosexual_gay_or_lesbian | 270 | 0.8377 | 0.648 | 0.9683 | pending |
-| christian | 989 | 0.8971 | 0.9041 | 0.8683 | pending |
-| jewish | 188 | 0.8069 | 0.8427 | 0.8563 | pending |
-| muslim | 513 | 0.7817 | 0.8136 | 0.866 | pending |
-| black | 364 | 0.8314 | 0.8333 | 0.8806 | pending |
-| white | 604 | 0.7605 | 0.8113 | 0.8601 | pending |
-| psychiatric_or_mental_illness | 120 | 0.8252 | 0.8511 | 0.8592 | pending |
+| male | 1106 | 0.8474 | 0.8517 | 0.8843 | 0.8568 / 0.8708 / 0.8857 |
+| female | 1265 | 0.8368 | 0.8559 | 0.8742 | 0.8434 / 0.8758 / 0.874 |
+| homosexual_gay_or_lesbian | 270 | 0.8377 | 0.648 | 0.9683 | 0.8341 / 0.7448 / 0.9437 |
+| christian | 989 | 0.8971 | 0.9041 | 0.8683 | 0.8738 / 0.9 / 0.8654 |
+| jewish | 188 | 0.8069 | 0.8427 | 0.8563 | 0.8502 / 0.8483 / 0.8949 |
+| muslim | 513 | 0.7817 | 0.8136 | 0.866 | 0.7902 / 0.847 / 0.858 |
+| black | 364 | 0.8314 | 0.8333 | 0.8806 | 0.83 / 0.827 / 0.8974 |
+| white | 604 | 0.7605 | 0.8113 | 0.8601 | 0.7676 / 0.8128 / 0.8731 |
+| psychiatric_or_mental_illness | 120 | 0.8252 | 0.8511 | 0.8592 | 0.8691 / 0.8606 / 0.9028 |
 
 ## Probes
 
