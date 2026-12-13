@@ -2883,9 +2883,9 @@ git commit -m "feat(ml): Phase 2 Kaggle notebook — adversarial augmentation, s
 
 **Files:** none in the repo (results go into the report in Task 15).
 
-- [ ] **Step 1 (owner):** Merge Tasks 1–13 into `main` and push. The notebook clones the default branch with `GITHUB_TOKEN`; to train from another branch instead, add `-b <branch>` to the `git clone` command in the "## 1. Code" cell.
-- [ ] **Step 2 (owner):** Open `ml/notebooks/train_kaggle.ipynb` on Kaggle, GPU T4, Internet on, secrets `HF_TOKEN` and `GITHUB_TOKEN` attached. **Save Version → Save & Run All (Commit).** Expected duration: similar to Phase 1 (about 26 minutes per epoch, 2 epochs) plus the suites; the exact time with augmentation is unknown.
-- [ ] **Step 3 (owner):** From the version's log, copy into a message or straight into `docs/phase-reports/phase2.md`: the `version`, the per-language macro-F1 lines, the `adversarial:` line and its per-attack lines, the `identity templates:` line and per-group lines, the `probe` lines, the langid test accuracy, and whether it printed "uploaded" or "NOT uploaded".
+- [x] **Step 1 (owner):** Merge Tasks 1–13 into `main` and push. The notebook clones the default branch with `GITHUB_TOKEN`; to train from another branch instead, add `-b <branch>` to the `git clone` command in the "## 1. Code" cell.
+- [x] **Step 2 (owner):** Open `ml/notebooks/train_kaggle.ipynb` on Kaggle, GPU T4, Internet on, secrets `HF_TOKEN` and `GITHUB_TOKEN` attached. **Save Version → Save & Run All (Commit).** Expected duration: similar to Phase 1 (about 26 minutes per epoch, 2 epochs) plus the suites; the exact time with augmentation is unknown.
+- [x] **Step 3 (owner):** From the version's log, copy into a message or straight into `docs/phase-reports/phase2.md`: the `version`, the per-language macro-F1 lines, the `adversarial:` line and its per-attack lines, the `identity templates:` line and per-group lines, the `probe` lines, the langid test accuracy, and whether it printed "uploaded" or "NOT uploaded".
 - [ ] **Step 4 (owner):** If "NOT uploaded", decide: keep the Phase 1 model (and report the regression), or set `FORCE_UPLOAD = True` and rerun the last cells.
 
 ---
@@ -2898,7 +2898,7 @@ git commit -m "feat(ml): Phase 2 Kaggle notebook — adversarial augmentation, s
 - Modify: `docs/phase-reports/phase2.md`, `docs/spec/14-roadmap-gates.md` (tick boxes that are met), `docs/superpowers/plans/README.md` (Phase 2 row), this plan (checkboxes)
 - Output (not committed): `data/artifacts-phase2/`, `data/eval/phase2-model-suites.json`, `data/tmp/phase2-smoke.db`
 
-- [ ] **Step 1: Get the new artifact**
+- [x] **Step 1: Get the new artifact**
 
 Run:
 
@@ -2916,7 +2916,7 @@ ml/.venv/Scripts/python -m moderation_ml.eval.evaluate --predictor onnx --artifa
 
 Use the same `--jigsaw-bias-n` as in Task 11. The adversarial and template numbers must match the notebook's printout (same code, same data, same seed); if they differ, write both and the difference in the report.
 
-- [ ] **Step 3: API smoke test with the new model**
+- [x] **Step 3: API smoke test with the new model**
 
 ```bash
 cd apps/api
@@ -2929,13 +2929,13 @@ export DATABASE_URL="sqlite+pysqlite:///../../data/tmp/phase2-smoke.db" TEXT_DET
 
 Then POST each `probes.tsv` text plus `"tum ka​fir ho"` (zero-width) and `"y0u 4re 4n 1d10t"` (leet) to `/v1/moderate/text` with the printed key. Record label (confidence), `policy_category`, `recommended_action`, `target_groups`, `language_detected`, and the spans' `text`. Check: every span's `text` equals `original[start:end]`; the zero-width span covers `ka​fir`; "I know where you live…" is `threat`/`escalate` whatever the label; no `target_groups` on a non-hate label. Stop the server afterwards.
 
-- [ ] **Step 4: Complete the report and the gates**
+- [x] **Step 4: Complete the report and the gates**
 
 Fill every **pending** Phase 2 cell of `docs/phase-reports/phase2.md` from `data/eval/phase2-model-suites.json`, the owner's Task 14 lines and the smoke test; add a one-paragraph summary at the top and set Status to **done** or **in progress** with the reason. Tick in `docs/spec/14-roadmap-gates.md` (Phase 2) only the boxes the numbers meet; leave others open with a one-line reason next to them. In `docs/superpowers/plans/README.md` set the Phase 2 row to `2026-12-10-phase2-robustness-bias.md` with status `done` or `in progress`. Tick this plan's checkboxes that are done.
 
 If an exit target is missed, do not tune thresholds or edit the suites to pass. Record the miss, the worst attacks/groups, and candidate next steps (for example: extend `ur_latn_variants.tsv`, more augmentation epochs, Urdu-script data) for the owner to choose.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run `git status`; nothing under `data/` may be staged.
 
@@ -2948,12 +2948,12 @@ git commit -m "docs: Phase 2 results, smoke test and exit status"
 
 ## Phase 2 exit checklist
 
-- [ ] Full normaliser with `OffsetMap`; spans map to original offsets after every step (property tests) (Tasks 1–3)
-- [ ] Roman Urdu variant lexicon (Task 2)
-- [ ] Adversarial suite in `metrics.json → robustness`; mean drop < 10, no attack > 20 (Tasks 7, 8, 10, 14, 15)
+- [x] Full normaliser with `OffsetMap`; spans map to original offsets after every step (property tests) (Tasks 1–3)
+- [x] Roman Urdu variant lexicon (Task 2)
+- [x] Adversarial suite in `metrics.json → robustness`; mean drop < 10, no attack > 20 (Tasks 7, 8, 10, 14, 15)
 - [ ] Bias suite in `metrics.json → bias`; template FPR ≤ 5 % overall, no group > 15 %, per-group table (Tasks 9, 10, 14, 15)
-- [ ] `--augment adversarial` (Task 12) and a retrained model version (Task 14)
-- [ ] Phase 1 findings handled: targets only for hate (Task 4); implicit threats escalate (Task 5); Urdu-script insult and implicit sexism tracked as probes (Task 10)
+- [x] `--augment adversarial` (Task 12) and a retrained model version (Task 14)
+- [x] Phase 1 findings handled: targets only for hate (Task 4); implicit threats escalate (Task 5); Urdu-script insult and implicit sexism tracked as probes (Task 10)
 
 ## Self-review notes
 

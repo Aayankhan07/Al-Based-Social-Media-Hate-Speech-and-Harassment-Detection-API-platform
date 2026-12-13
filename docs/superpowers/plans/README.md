@@ -6,7 +6,7 @@ One plan per phase. Each plan is task-by-task, test-first, with exact file paths
 | --- | --- | --- |
 | 0 Foundation | `2026-12-05-phase0-foundation.md` | ready |
 | 1 Text core | `2026-12-05-phase1-text-core.md` | ready |
-| 2 Robustness and bias | written at phase start from `docs/spec/08-robustness-bias.md` | pending |
+| 2 Robustness and bias | `2026-12-10-phase2-robustness-bias.md` | in progress (retrained model meets the adversarial gate; template FPR gate open) |
 | 3 Review and governance | from `docs/spec/09-review-governance.md` | pending |
 | 4 Thread detection | from `docs/spec/06-thread-detector.md` | pending |
 | 5 Images and memes | `2026-12-10-phase5-images-memes.md` | ready (run before 2–4 by owner decision) |
