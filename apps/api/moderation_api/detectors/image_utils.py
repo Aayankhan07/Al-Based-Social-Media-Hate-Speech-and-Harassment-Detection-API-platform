@@ -1,5 +1,6 @@
 """Image helpers with no torch/PIL dependency, so the API and its tests run without them."""
 
+import re
 from collections import deque
 from dataclasses import dataclass
 
@@ -39,6 +40,53 @@ class OcrWord:
     w: float
     h: float
     conf: float
+
+
+_ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _is_urdu_script(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and sum(bool(_ARABIC.match(c)) for c in letters) / len(letters) >= 0.5
+
+
+# A Latin read below this confidence is retried with the Urdu (Arabic-script) recogniser.
+LATIN_SURE = 0.5
+
+
+def pick_ocr_lines(latin: list, urdu: list) -> list:
+    """Merges easyocr results of the Latin (English) and Arabic-script (Urdu) recognisers for
+    the same boxes. The Arabic-script model turns English into Arabic-letter junk at low
+    confidence, so its read wins only if it is Urdu script and more confident than the Latin."""
+    key = lambda box: tuple(tuple(round(float(v)) for v in p) for p in box)  # noqa: E731
+    ur_by_box = {key(b): (b, t, c) for b, t, c in urdu}
+    out = []
+    for b, t, c in latin:
+        u = ur_by_box.get(key(b))
+        better = u is not None and _is_urdu_script(u[1]) and float(u[2]) > float(c)
+        out.append(u if better else (b, t, c))
+    return out
+
+
+def two_script_ocr(latin_reader, urdu_reader, canvas_size: int = 2560):
+    """OCR callable in easyocr's `readtext` format. Text boxes are detected once and read by
+    the fast Latin recogniser; only boxes it reads with confidence below `LATIN_SURE` are
+    re-read by the (slow) Urdu recogniser, and `pick_ocr_lines` keeps the better read.
+    Detection dominates the cost on CPU; a smaller `canvas_size` makes it faster."""
+
+    def ocr(img):
+        horizontal, free = latin_reader.detect(img, canvas_size=canvas_size)
+        latin = latin_reader.recognize(img, horizontal_list=horizontal[0], free_list=free[0])
+        if urdu_reader is None:
+            return latin
+        unsure = [b for b, _, c in latin if float(c) < LATIN_SURE]
+        if not unsure:
+            return latin
+        h_list = [[b[0][0], b[1][0], b[0][1], b[2][1]] for b in unsure]
+        urdu = urdu_reader.recognize(img, horizontal_list=h_list, free_list=[])
+        return pick_ocr_lines(latin, urdu)
+
+    return ocr
 
 
 def join_text(words: list[OcrWord], caption: str | None) -> tuple[str, list[tuple[int, int]]]:
