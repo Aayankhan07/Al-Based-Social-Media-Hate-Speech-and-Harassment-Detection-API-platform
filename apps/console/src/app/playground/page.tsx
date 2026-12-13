@@ -6,7 +6,7 @@ import { DecisionCard } from "@/components/decision-card";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ImagePlayground } from "@/components/image-playground";
-import { KeyPicker } from "@/components/key-picker";
+import { PlaygroundKeyPicker } from "@/components/playground-key-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -71,7 +71,7 @@ export default function PlaygroundPage() {
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">Playground</h1>
       <div className="max-w-md">
-        <KeyPicker value={apiKey} onChange={setApiKey} />
+        <PlaygroundKeyPicker value={apiKey} onChange={setApiKey} />
       </div>
       <Tabs defaultValue="text">
         <TabsList>

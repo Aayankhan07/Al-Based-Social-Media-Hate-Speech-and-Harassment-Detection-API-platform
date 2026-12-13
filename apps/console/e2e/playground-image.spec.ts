@@ -8,15 +8,9 @@ const PNG = Buffer.from(
 );
 
 test("moderate an image and see the region overlay", async ({ page }) => {
-  await signIn(page, "/keys", "u_img");
-  await page.getByRole("button", { name: "Create key" }).click();
-  await page.getByLabel("Name").fill("images");
-  await page.getByRole("button", { name: "Create", exact: true }).click();
-  const key = (await page.getByTestId("new-key").textContent())!.trim();
-  await page.getByRole("button", { name: "Done" }).click();
-
-  await page.goto("/playground");
-  await page.getByLabel("API key").fill(key);
+  await signIn(page, "/playground", "u_img");
+  // The playground connects with an auto-created test key; nothing is pasted.
+  await expect(page.getByTestId("playground-key-status")).toContainText("Connected");
   await page.getByRole("tab", { name: "Image" }).click();
   await page
     .getByLabel("Image file")

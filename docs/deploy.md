@@ -76,7 +76,7 @@ At start the container runs `scripts/fetch_artifacts.py` (downloads `text/` and 
 The deploy workflow builds the Space without the image stack by default. To serve images:
 
 1. Build once locally first: `docker build --build-arg WITH_IMAGE=1 apps/api`.
-2. Enable image builds for the Space by re-adding `sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` to the workflow's prepare step in `.github/workflows/deploy-api.yml`.
+2. Image builds are enabled in the workflow's prepare step (`sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` in `.github/workflows/deploy-api.yml`). <!-- changed during Phase 5: enabled after the Space ran IMAGE_DETECTOR=clip on 2026-12-12 -->
 3. Upload `image/` (including `version.txt`) to `HF_MODEL_REPO`, and only then set `IMAGE_DETECTOR=clip` on the Space; otherwise startup fails for all detectors. `image/` is fetched from `HF_MODEL_REPO` at start.
 
 `TEXT_EXPLANATIONS` also controls whether image explanations are deferred (`deferred`) or computed inline (`sync`).
