@@ -122,7 +122,7 @@ if backup and not TRAIN_AGAIN:
 else:
     run(
         f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
-        f" --data data/processed --out {OUT}/xlmr --epochs 2 --batch-size 32 --max-len 128"
+        f" --data data/processed --out {OUT}/xlmr --epochs 3 --batch-size 32 --max-len 128"
         " --augment adversarial"
     )
     # Back up right away: a later failure or a lost session must not cost another training run.
