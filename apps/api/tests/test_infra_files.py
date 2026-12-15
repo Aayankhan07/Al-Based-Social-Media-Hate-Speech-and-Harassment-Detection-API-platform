@@ -71,3 +71,19 @@ def test_makefile_recipes_are_clean_and_phase6_targets_exist():
     ):
         i = lines.index(f"{target}:")
         assert lines[i + 1].startswith("\t") and lines[i + 1].strip(), target
+
+
+def test_deploy_runs_only_for_pushes_to_this_repository_or_manual_dispatch():
+    jobs = _yaml(REPO / ".github" / "workflows" / "deploy-api.yml")["jobs"]
+    for name in ("space", "image-space"):
+        cond = jobs[name]["if"]
+        assert "workflow_dispatch" in cond
+        assert "github.event.workflow_run.event == 'push'" in cond, name
+        assert "head_repository.full_name == github.repository" in cond, name
+        assert "conclusion == 'success'" in cond, name
+
+
+def test_ci_and_deploy_workflows_have_least_privilege_permissions():
+    for name in ("ci.yml", "deploy-api.yml"):
+        wf = _yaml(REPO / ".github" / "workflows" / name)
+        assert wf["permissions"] == {"contents": "read"}, name
