@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from moderation_api.body_limit import enforce_cap
 from moderation_api.detectors.base import DetectorOutput
 from moderation_api.detectors.image_utils import InvalidImage
 from moderation_api.detectors.registry import DetectorRegistry, DetectorTimeout
@@ -82,35 +83,14 @@ class _GuardMiddleware:
         if not self._authorized(headers):
             await self._reply(send, 401, "unauthorized")
             return
-        declared = headers.get(b"content-length", b"")
-        if declared.isdigit() and int(declared) > self.max_bytes:
-            await self._reply(send, 413, "payload_too_large")
-            return
-        received = 0
-        refused = False
-
-        async def counting_receive():
-            nonlocal received, refused
-            message = await receive()
-            if message["type"] == "http.request" and not refused:
-                received += len(message.get("body", b""))
-                if received > self.max_bytes:
-                    # DECISION: answer here and report a disconnect to the app. An exception
-                    # from receive() would be turned into a 400 by FastAPI's body parsing.
-                    refused = True
-                    await self._reply(send, 413, "payload_too_large")
-                    return {"type": "http.disconnect"}
-            return message
-
-        async def guarded_send(message):
-            if not refused:  # the app's own reply to the aborted body is dropped
-                await send(message)
-
-        try:
-            await self.app(scope, counting_receive, guarded_send)
-        except Exception:
-            if not refused:
-                raise
+        await enforce_cap(
+            self.app,
+            scope,
+            receive,
+            send,
+            max_bytes=self.max_bytes,
+            refuse=lambda send_: self._reply(send_, 413, "payload_too_large"),
+        )
 
 
 def create_detector_app(settings: Settings | None = None) -> FastAPI:

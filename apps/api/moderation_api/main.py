@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from moderation_api.auth import KeyCache
+from moderation_api.body_limit import BodyLimitMiddleware
 from moderation_api.db.session import make_engine, make_session_factory
 from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
@@ -51,8 +52,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title="Moderation API", version="1.0.0")
-    # Added first = innermost: its 429s still get X-Request-Id, CORS headers, an access-log line
+    # Added after the body cap, so it runs first: its 429s still get X-Request-Id, CORS headers, an access-log line
     # and HTTP metrics from the middleware around it.
+    # The body cap is innermost of all: the per-address limiter (next) runs first, so an
+    # over-limit caller is answered 429 without the body being looked at.
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(IpRateLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(AccessLogMiddleware)

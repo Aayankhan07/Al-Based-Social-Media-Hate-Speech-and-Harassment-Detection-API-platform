@@ -147,10 +147,8 @@ async def moderate_image(
     key: ApiKeyContext = Depends(rate_limit),
     db: Session = Depends(get_db),
 ) -> ImageModerationResponse:
-    limit = request.app.state.settings.max_image_bytes * 4 // 3 + 64 * 1024
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdigit() and int(declared) > limit:
-        raise ApiError(413, "payload_too_large", "request body is too large")
+    # The body-size cap (base64 of max_image_bytes plus 64 KiB) is enforced before this runs, by
+    # BodyLimitMiddleware.
     data, caption, language = await _read_image_request(request)
     return await run_in_threadpool(
         _moderate_image, request, background, key, db, data, caption, language

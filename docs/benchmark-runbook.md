@@ -109,4 +109,6 @@ DATABASE_URL=<production> apps/api/.venv/Scripts/python -m moderation_api.cli at
   <active text version> docs/benchmark/<date>.json --key benchmark --actor <your user id>
 ```
 
+`attach-metrics` refuses a benchmark whose `systems.ours.version` is missing or differs from `<active text version>`: the run must be measured on that exact artifact (rerun `ours` with the right `--artifact` if it says so).
+
 Then open the console `/evaluation` page and check the benchmark table.

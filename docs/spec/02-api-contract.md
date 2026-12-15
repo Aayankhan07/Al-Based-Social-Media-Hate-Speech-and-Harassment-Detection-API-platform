@@ -42,7 +42,7 @@ Errors use RFC 9457 problem details, content type `application/problem+json`:
 | 403 | `forbidden` | console user lacks the role the endpoint needs (`reviewer` or `admin`) <!-- added during Phase 3 --> |
 | 409 | `conflict` | review item already decided <!-- added during Phase 3 --> |
 | 409 | `promotion_blocked` | model promotion rule not met; body has `reasons: [string]` <!-- added during Phase 3 --> |
-| 413 | `payload_too_large` | text > 10,000 chars, image > 5 MB, thread > 200 messages |
+| 413 | `payload_too_large` | text > 10,000 chars, image > 5 MB, thread > 200 messages; or a request body over the size cap (below), refused before it is parsed and before authentication <!-- added during Phase 7 --> |
 | 415 | `unsupported_media_type` | image not PNG/JPEG/WEBP |
 | 422 | `unsupported_language` | `language` not in `auto|en|ur|ur-Latn` |
 | 429 | `rate_limited` | see above |
@@ -50,6 +50,8 @@ Errors use RFC 9457 problem details, content type `application/problem+json`:
 | 503 | `detector_unavailable` | detector failed health check or timed out |
 | 503 | `rate_limiter_unavailable` | `postgres` rate limiter errored or timed out; `Retry-After: 1` <!-- added during Phase 6 --> |
 | 503 | `key_creation_failed` | `POST /v1/keys` drew a lookup prefix that already exists five times in a row; retry <!-- added during Phase 7 --> |
+
+Request body cap <!-- added during Phase 7 -->: a pure ASGI middleware (`body_limit.py`) refuses an over-size body with 413 `payload_too_large` before FastAPI parses it and before the key is checked. It checks `Content-Length` and, for chunked bodies or an untrusted length, counts bytes and stops reading when the cap is passed. It sits just outside the routes and inside the per-address limiter, so the 413 carries `X-Request-Id`, CORS headers, an access-log line and HTTP metrics. Caps are derived from the settings on every request: image route `MAX_IMAGE_BYTES` x 4/3 + 64 KiB (as before); thread route `MAX_THREAD_MESSAGES` x (`MAX_TEXT_CHARS` x 12 + 2 KiB) + 64 KiB (escaped ASCII JSON spends up to 12 bytes on one astral character); every other route the larger of 256 KiB and `MAX_TEXT_CHARS` x 12 + 64 KiB. Valid requests are unaffected.
 
 ## Common response fields
 
@@ -297,7 +299,7 @@ No authentication. Model card data for the console `/evaluation` page.
 { "models": [ { "detector": "text", "model_version": "text-xlmr-...", "activated_at": "...", "metrics": { "...": "public metrics.json blocks" } } ] }
 ```
 
-One entry per detector that has an `active` version (if several rows were ever active, the latest `activated_at` wins), sorted by detector. `metrics` holds only these top-level blocks of `metrics.json`: `version, overall, per_language, per_dataset, confusion, latency_cpu_ms, quantized, robustness, bias, benchmark`. `bias` keeps only `templates` and `jigsaw_bias` (and is dropped if it is not an object). Inside the kept blocks these keys are removed at any depth, because the evaluation writers put text samples, local paths or commands next to the numbers: `text, texts, items, examples, samples, sample, command, manifests, sessions_file, path, paths, file, artifact_uri, training_data_hash, data_hash`. So the `probes` block (hand-written probe texts), `artifact_uri`, `training_data_hash` and the benchmark run's `command` and `manifests` are never exposed; `items_sha256` and `suite_sha256` may be. `Cache-Control: public, max-age=60`. The `benchmark` block is attached with `python -m moderation_api.cli attach-metrics VERSION FILE --key benchmark [--actor ID]` (audited; the file must be a JSON object with a `systems` object and no NaN/Infinity).
+One entry per detector that has an `active` version (if several rows were ever active, the latest `activated_at` wins), sorted by detector. `metrics` holds only these top-level blocks of `metrics.json`: `version, overall, per_language, per_dataset, confusion, latency_cpu_ms, quantized, robustness, bias, benchmark`. `bias` keeps only `templates` and `jigsaw_bias` (and is dropped if it is not an object). Inside the kept blocks these keys are removed at any depth, because the evaluation writers put text samples, local paths or commands next to the numbers: `text, texts, items, examples, samples, sample, command, manifests, sessions_file, path, paths, file, artifact_uri, training_data_hash, data_hash`. So the `probes` block (hand-written probe texts), `artifact_uri`, `training_data_hash` and the benchmark run's `command` and `manifests` are never exposed; `items_sha256` and `suite_sha256` may be. `Cache-Control: public, max-age=60`. The `benchmark` block is attached with `python -m moderation_api.cli attach-metrics VERSION FILE --key benchmark [--actor ID]` (audited; the file must be a JSON object with a `systems` object and no NaN/Infinity, and `systems.ours.version` must be present and equal to `VERSION`, so a benchmark measured on another artifact cannot be attached) <!-- added during Phase 7 -->.
 
 ## Operational endpoints (no auth)
 
