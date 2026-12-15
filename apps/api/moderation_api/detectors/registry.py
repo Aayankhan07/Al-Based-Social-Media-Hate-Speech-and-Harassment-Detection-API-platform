@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutTimeout
+from time import perf_counter
 
 from moderation_api.detectors.base import (
     LABELS,
@@ -8,6 +9,7 @@ from moderation_api.detectors.base import (
     DetectorOutput,
     Explanation,
 )
+from moderation_api.detectors.image_utils import InvalidImage
 from moderation_api.settings import Settings
 
 _KNOWN = ("text", "image", "thread")
@@ -127,9 +129,21 @@ class DetectorRegistry:
         return explain(inp, out) if explain else out.explanation
 
     def run(self, name: str, inp: DetectorInput, timeout_s: float) -> DetectorOutput:
-        out = run_with_timeout(self.get(name), inp, timeout_s, pool=self._pool)
-        self.validate_output(out)
-        return out
+        # Imported here: ml installs this package without its dependencies and imports detectors.
+        from moderation_api.observability import DETECTOR_ERRORS, DETECTOR_LATENCY
+
+        t0 = perf_counter()
+        try:
+            out = run_with_timeout(self.get(name), inp, timeout_s, pool=self._pool)
+            self.validate_output(out)
+            return out
+        except InvalidImage:
+            raise  # the client's file, not a detector failure
+        except Exception:
+            DETECTOR_ERRORS.labels(name).inc()
+            raise
+        finally:
+            DETECTOR_LATENCY.labels(name).observe(perf_counter() - t0)
 
 
 def run_with_timeout(

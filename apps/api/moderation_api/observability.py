@@ -16,6 +16,9 @@ from prometheus_client import (
 )
 from prometheus_fastapi_instrumentator import metrics
 from prometheus_fastapi_instrumentator.middleware import PrometheusInstrumentatorMiddleware
+from sqlalchemy import event
+
+from moderation_api.db.models import RequestRecord, ReviewItem
 
 # DECISION: counters are created once per process (module globals); the HTTP metrics get a fresh
 # registry per app so tests can build many apps without "Duplicated timeseries" errors.
@@ -94,3 +97,16 @@ def setup_metrics(app: FastAPI) -> CollectorRegistry:
         return Response(body, media_type=CONTENT_TYPE_LATEST)
 
     return registry
+
+
+# DECISION: count at insert time so every endpoint (text, image, thread) and every review path
+# (policy, sampling, feedback) is covered without router edits. A rolled-back insert can
+# over-count by one, which is fine for monitoring.
+@event.listens_for(RequestRecord, "after_insert")
+def _count_request(mapper, connection, target) -> None:
+    MODERATION_LABELS.labels(target.endpoint, target.label).inc()
+
+
+@event.listens_for(ReviewItem, "after_insert")
+def _count_review_item(mapper, connection, target) -> None:
+    REVIEW_ITEMS_CREATED.labels(target.reason).inc()

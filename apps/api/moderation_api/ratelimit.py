@@ -39,6 +39,9 @@ def rate_limit(
     response.headers["X-RateLimit-Limit"] = str(key.rate_limit_per_min)
     response.headers["X-RateLimit-Remaining"] = str(remaining)
     if not allowed:
+        from moderation_api.observability import RATE_LIMITED
+
+        RATE_LIMITED.inc()
         raise ApiError(
             429,
             "rate_limited",
