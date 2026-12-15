@@ -1,7 +1,15 @@
+import json
+import sys
+
 import pytest
 
+from moderation_ml.eval.adapters import SYSTEMS, build_adapter
 from moderation_ml.eval.adapters.base import CachedAdapter, CostModel, parse_cost
+from moderation_ml.eval.adapters.detoxify_adapter import DetoxifyAdapter
+from moderation_ml.eval.adapters.llama_guard import LlamaGuardAdapter
+from moderation_ml.eval.adapters.mapping import SHIELDGEMMA_POLICIES
 from moderation_ml.eval.adapters.ours import OursAdapter
+from moderation_ml.eval.adapters.shieldgemma import ShieldGemmaAdapter, load_prompt_file
 from moderation_ml.schema import LABELS
 
 
@@ -108,3 +116,70 @@ def test_ours_adapter_wraps_the_baseline(tmp_path):
     assert a.name == "baseline" and a.version == "text-tfidf-baseline" and a.hub_id is None
     out = a.predict_texts(["you are vile scum", "nice cat picture"])
     assert len(out) == 2 and all(lbl in LABELS for lbl in out)
+
+
+def test_detoxify_adapter_batches():
+    calls = []
+
+    def scorer(texts):
+        calls.append(len(texts))
+        zero = [0.0] * len(texts)
+        tox = [0.9 if "bad" in t else 0.1 for t in texts]
+        return {"toxicity": tox, "identity_attack": zero, "insult": zero, "threat": zero}
+
+    a = DetoxifyAdapter(scorer=scorer, batch_size=2)
+    assert a.predict_texts(["bad", "ok", "bad words"]) == ["offensive", "neutral", "offensive"]
+    assert calls == [2, 1]
+    assert a.hub_id == "unitary/unbiased-toxic-roberta"
+
+
+def test_llama_guard_adapter_counts_parse_errors():
+    outs = {"a": "unsafe\nS10", "b": "safe", "c": "sorry?"}
+    a = LlamaGuardAdapter(generate=lambda t: outs[t])
+    assert a.predict_texts(["a", "b", "c"]) == ["hate", "neutral", "neutral"]
+    assert a.errors == 1
+    assert a.hub_id == "meta-llama/Llama-Guard-3-8B"
+
+
+def _policies():
+    return {p: f"POLICY-{p}" for p in SHIELDGEMMA_POLICIES}
+
+
+def test_shieldgemma_prompt_and_label():
+    seen = []
+
+    def yes_prob(prompt):
+        seen.append(prompt)
+        return 0.9 if "POLICY-harassment" in prompt and "idiot" in prompt else 0.1
+
+    a = ShieldGemmaAdapter("Q: {user_content}\nP: {policy}\nYes or No?", _policies(), yes_prob)
+    assert a.predict_texts(["you idiot", "hello {policy}"]) == ["harassment", "neutral"]
+    assert len(seen) == 8
+    # the user's text is data, never a template
+    assert "hello {policy}" in seen[-1]
+
+
+def test_load_prompt_file(tmp_path):
+    p = tmp_path / "sg.json"
+    p.write_text(json.dumps({"template": "{user_content} {policy}", "policies": _policies()}))
+    template, policies = load_prompt_file(p)
+    assert template == "{user_content} {policy}" and policies["sexual"] == "POLICY-sexual"
+    p.write_text(json.dumps({"template": "{user_content}", "policies": _policies()}))
+    with pytest.raises(ValueError, match="policy"):
+        load_prompt_file(p)
+    p.write_text(json.dumps({"template": "{user_content} {policy}", "policies": {"hate": "x"}}))
+    with pytest.raises(ValueError, match="harassment"):
+        load_prompt_file(p)
+
+
+def test_build_adapter_is_lazy(tmp_path):
+    assert SYSTEMS == ("ours", "baseline", "detoxify", "llama_guard_3", "shieldgemma")
+    a = build_adapter("detoxify")
+    assert a.name == "detoxify" and "detoxify" not in sys.modules
+    assert build_adapter("llama_guard_3", hub_id="org/other").hub_id == "org/other"
+    with pytest.raises(ValueError, match="shieldgemma-prompt"):
+        build_adapter("shieldgemma")
+    with pytest.raises(ValueError, match="--artifact"):
+        build_adapter("ours")
+    with pytest.raises(ValueError, match="unknown system"):
+        build_adapter("perspective")
