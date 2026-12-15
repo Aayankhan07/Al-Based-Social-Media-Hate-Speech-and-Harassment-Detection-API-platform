@@ -20,6 +20,7 @@ const NAV = [
   ["/keys", "Keys"],
   ["/usage", "Usage"],
   ["/docs", "Docs"],
+  ["/evaluation", "Evaluation"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

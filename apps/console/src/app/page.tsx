@@ -32,7 +32,13 @@ export default function Home() {
             The model makes mistakes, especially on sarcasm, reclaimed slurs and code-switched text. Use
             it to prioritise human review, not to replace it.
           </li>
-          <li>Per-language accuracy is published with each model version.</li>
+          <li>
+            Per-language accuracy, robustness, bias and a benchmark against other moderators are published on the{" "}
+            <Link href="/evaluation" className="underline">
+              Evaluation
+            </Link>{" "}
+            page.
+          </li>
         </ul>
       </section>
     </div>
