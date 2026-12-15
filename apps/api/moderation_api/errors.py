@@ -11,6 +11,7 @@ _TITLES = {
     "validation_error": "Request validation failed",
     "unauthorized": "Missing or invalid API key",
     "key_revoked": "API key revoked",
+    "key_creation_failed": "Key creation failed",
     "payload_too_large": "Payload too large",
     "unsupported_media_type": "Unsupported media type",
     "unsupported_language": "Unsupported language",

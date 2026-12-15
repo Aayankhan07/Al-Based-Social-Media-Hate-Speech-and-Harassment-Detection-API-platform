@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
-from moderation_api.auth import generate_key
+from moderation_api.auth import KeyPrefixCollision, issue_key
 from moderation_api.auth_console import require_console_user
 from moderation_api.db.models import ApiKey, User
 from moderation_api.db.session import get_db
@@ -25,20 +25,26 @@ def create(
     user: User = Depends(require_console_user),
     db: Session = Depends(get_db),
 ) -> KeyCreated:
-    key, prefix, h = generate_key(body.environment)
-    row = ApiKey(
-        id=new_id("key"),
-        user_id=user.id,
-        name=body.name,
-        environment=body.environment,
-        prefix=prefix,
-        key_hash=h,
-    )
-    db.add(row)
-    db.commit()
+    try:
+        key, row = issue_key(
+            db,
+            body.environment,
+            lambda prefix, digest: ApiKey(
+                id=new_id("key"),
+                user_id=user.id,
+                name=body.name,
+                environment=body.environment,
+                prefix=prefix,
+                key_hash=digest,
+            ),
+        )
+    except KeyPrefixCollision:
+        raise ApiError(
+            503, "key_creation_failed", "Could not allocate a unique key prefix; retry"
+        ) from None
     db.refresh(row)
     return KeyCreated(
-        id=row.id, name=row.name, prefix=prefix, key=key, created_at=_iso(row.created_at)
+        id=row.id, name=row.name, prefix=row.prefix, key=key, created_at=_iso(row.created_at)
     )
 
 

@@ -50,9 +50,12 @@ def require_console_user(request: Request, db: Session = Depends(get_db)) -> Use
     if not token or token.startswith("mk_"):
         raise ApiError(401, "unauthorized", "console session required")
     claims = _verify(token, request.app.state.settings)
-    user = db.get(User, claims["sub"])
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise ApiError(401, "unauthorized", "invalid session token")
+    user = db.get(User, sub)
     if user is None:
-        user = User(id=claims["sub"], email=claims.get("email", ""))
+        user = User(id=sub, email=claims.get("email", ""))
         db.add(user)
         db.commit()
     return user

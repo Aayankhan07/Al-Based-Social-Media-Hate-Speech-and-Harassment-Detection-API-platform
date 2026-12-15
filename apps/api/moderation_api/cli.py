@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from moderation_api.auth import generate_key
+from moderation_api.auth import KeyPrefixCollision, issue_key
 from moderation_api.auth_console import ROLE_RANK
 from moderation_api.db.models import ApiKey, ModelVersion, User
 from moderation_api.db.session import make_engine, make_session_factory
@@ -54,20 +54,23 @@ def create_user(args) -> None:
 
 
 def create_key(args) -> None:
-    key, prefix, h = generate_key(args.env)
     with _session_factory()() as db:
-        db.add(
-            ApiKey(
-                id=new_id("key"),
-                user_id=args.user_id,
-                name=args.name,
-                environment=args.env,
-                prefix=prefix,
-                key_hash=h,
-                **({"rate_limit_per_min": args.rate_limit} if args.rate_limit else {}),
+        try:
+            key, _ = issue_key(
+                db,
+                args.env,
+                lambda prefix, digest: ApiKey(
+                    id=new_id("key"),
+                    user_id=args.user_id,
+                    name=args.name,
+                    environment=args.env,
+                    prefix=prefix,
+                    key_hash=digest,
+                    **({"rate_limit_per_min": args.rate_limit} if args.rate_limit else {}),
+                ),
             )
-        )
-        db.commit()
+        except KeyPrefixCollision:
+            sys.exit("could not allocate a unique key prefix; run the command again")
     print("API key (shown once):")
     print(key)
 

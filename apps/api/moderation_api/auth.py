@@ -4,9 +4,11 @@ import secrets
 import string
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import Depends, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from moderation_api.db.models import ApiKey
@@ -28,6 +30,34 @@ def generate_key(environment: str) -> tuple[str, str, str]:
 
 def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+class KeyPrefixCollision(Exception):
+    """Every attempt drew a lookup prefix that another key already has."""
+
+
+def issue_key(
+    db: Session, environment: str, build_row: Callable[[str, str], ApiKey], attempts: int = 5
+) -> tuple[str, ApiKey]:
+    """Create a key and store its row. The lookup prefix is unique but has only 3 random
+    characters after `mk_<env>_`, so a collision is possible: draw a new key and try again."""
+    for _ in range(attempts):
+        key, prefix, digest = generate_key(environment)
+        if db.query(ApiKey.id).filter(ApiKey.prefix == prefix).first() is not None:
+            continue
+        row = build_row(prefix, digest)
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            # A concurrent request took the prefix between the check and the insert; any other
+            # integrity error (for example an unknown user) is not ours to retry.
+            if db.query(ApiKey.id).filter(ApiKey.prefix == prefix).first() is None:
+                raise
+            continue
+        return key, row
+    raise KeyPrefixCollision()
 
 
 @dataclass(frozen=True)

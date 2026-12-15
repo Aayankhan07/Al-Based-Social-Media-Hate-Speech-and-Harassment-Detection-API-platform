@@ -49,6 +49,7 @@ Errors use RFC 9457 problem details, content type `application/problem+json`:
 | 500 | `internal_error` | unexpected; always logged with `request_id` |
 | 503 | `detector_unavailable` | detector failed health check or timed out |
 | 503 | `rate_limiter_unavailable` | `postgres` rate limiter errored or timed out; `Retry-After: 1` <!-- added during Phase 6 --> |
+| 503 | `key_creation_failed` | `POST /v1/keys` drew a lookup prefix that already exists five times in a row; retry <!-- added during Phase 7 --> |
 
 ## Common response fields
 
