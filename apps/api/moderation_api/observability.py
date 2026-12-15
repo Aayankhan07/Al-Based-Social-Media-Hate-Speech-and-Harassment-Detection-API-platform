@@ -9,7 +9,7 @@ import logging
 import threading
 import time
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
@@ -100,12 +100,15 @@ def setup_metrics(app: FastAPI) -> CollectorRegistry:
     )
     app.state.metrics_registry = registry
 
-    @app.get("/metrics", include_in_schema=False)
-    def metrics_endpoint() -> Response:
-        body = generate_latest(registry) + generate_latest(PROCESS_REGISTRY)
-        return Response(body, media_type=CONTENT_TYPE_LATEST)
-
+    # DECISION: the endpoint closes over nothing. FastAPI keeps endpoint callables in a
+    # module-level cache, so a closure over the registry would keep every app's engine alive.
+    app.add_api_route("/metrics", _metrics_endpoint, methods=["GET"], include_in_schema=False)
     return registry
+
+
+def _metrics_endpoint(request: Request) -> Response:
+    body = generate_latest(request.app.state.metrics_registry) + generate_latest(PROCESS_REGISTRY)
+    return Response(body, media_type=CONTENT_TYPE_LATEST)
 
 
 # DECISION: count at insert time so every endpoint (text, image, thread) and every review path
