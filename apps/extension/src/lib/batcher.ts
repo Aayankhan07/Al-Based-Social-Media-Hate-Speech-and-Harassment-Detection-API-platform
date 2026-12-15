@@ -7,6 +7,7 @@ export class Batcher<T> {
     private readonly flush: (items: T[]) => void | Promise<void>,
     private readonly max = 20,
     private readonly waitMs = 500,
+    private readonly onError: (e: unknown) => void = () => {},
   ) {}
 
   add(item: T): void {
@@ -27,6 +28,11 @@ export class Batcher<T> {
     if (!this.queue.length) return;
     const items = this.queue;
     this.queue = [];
-    void this.flush(items);
+    // A failed flush must not become an unhandled rejection or stop later flushes.
+    try {
+      Promise.resolve(this.flush(items)).catch(this.onError);
+    } catch (e) {
+      this.onError(e);
+    }
   }
 }

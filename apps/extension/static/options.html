@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moderation API demo — options</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; color: #111; }
+      label { display: block; margin-top: 1rem; font-weight: 600; }
+      input[type="url"], input[type="password"], select { width: 100%; padding: 0.4rem; }
+      fieldset { margin-top: 1rem; }
+      #status { margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Moderation API demo</h1>
+    <p>
+      A demo client for the moderation API, not part of the API SLA. Visible YouTube comments are sent to the API you
+      configure; the extension does not store comment text. Your key is kept in this browser's extension storage.
+    </p>
+    <form id="options">
+      <label for="apiBase">API URL</label>
+      <input id="apiBase" name="apiBase" type="url" required placeholder="https://…" />
+      <label for="apiKey">API key</label>
+      <input id="apiKey" name="apiKey" type="password" required autocomplete="off" />
+      <label for="sensitivity">Blur comments when the recommended action is</label>
+      <select id="sensitivity" name="sensitivity">
+        <option value="flag">flag and above</option>
+        <option value="limit">limit and above</option>
+        <option value="remove">remove only</option>
+      </select>
+      <fieldset>
+        <legend>Languages to moderate</legend>
+        <label><input type="checkbox" name="languages" value="en" /> English</label>
+        <label><input type="checkbox" name="languages" value="ur" /> Urdu</label>
+        <label><input type="checkbox" name="languages" value="ur-Latn" /> Roman Urdu</label>
+      </fieldset>
+      <p><button type="submit">Save</button></p>
+    </form>
+    <p id="status" role="status"></p>
+    <script src="options.js"></script>
+  </body>
+</html>

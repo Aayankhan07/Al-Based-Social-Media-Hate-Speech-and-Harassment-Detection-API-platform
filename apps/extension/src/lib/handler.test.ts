@@ -150,3 +150,11 @@ describe("thread fallback and message trust", () => {
     expect(isMsg(null)).toBe(false);
   });
 });
+
+describe("ready", () => {
+  it("is true only when the settings are valid", async () => {
+    expect(await handle({ type: "ready" }, deps(() => json({})).d)).toEqual({ ready: true });
+    expect(await handle({ type: "ready" }, deps(() => json({}), { ...S, apiKey: "" }).d)).toEqual({ ready: false });
+    expect(isMsg({ type: "ready" })).toBe(true);
+  });
+});

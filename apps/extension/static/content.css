@@ -1,0 +1,10 @@
+.mod-blur { filter: blur(6px); user-select: none; }
+.mod-bar {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; padding: 4px 8px;
+  font: 12px/1.4 Roboto, Arial, sans-serif; color: #0f0f0f; background: #fff; border-radius: 8px;
+}
+.mod-bar button {
+  cursor: pointer; border: 1px solid #606060; border-radius: 12px; background: #fff; color: #0f0f0f; padding: 2px 8px;
+}
+.mod-why { flex-basis: 100%; white-space: pre-wrap; }
+.mod-why mark { background: #ffd54f; color: #000; }

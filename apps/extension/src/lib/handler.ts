@@ -1,7 +1,7 @@
 import { ApiError, getExplanation, mapLimit, moderateText, moderateThread, withRetry } from "./api";
 import { shouldBlur } from "./policy";
 import { validateSettings } from "./settings";
-import type { Decision, Explanation, ExplainReply, ModerateItem, ModerateReply, Msg, Settings, Verdict } from "./types";
+import type { Decision, Explanation, ExplainReply, ModerateItem, ModerateReply, Msg, ReadyReply, Settings, Verdict } from "./types";
 
 export type Deps = {
   settings: () => Promise<Partial<Settings>>;
@@ -64,8 +64,9 @@ async function explain(requestId: string, s: Settings, d: Deps): Promise<Explain
   return { explanation: null, error: "The explanation is still being computed; try again." };
 }
 
-export async function handle(msg: Msg, d: Deps): Promise<ModerateReply | ExplainReply> {
+export async function handle(msg: Msg, d: Deps): Promise<ModerateReply | ExplainReply | ReadyReply> {
   const v = validateSettings(await d.settings());
+  if (msg.type === "ready") return { ready: v.ok };
   if (!v.ok) return msg.type === "explain" ? { explanation: null, error: NOT_CONFIGURED } : { verdicts: {}, error: NOT_CONFIGURED };
   const s = v.settings;
   if (msg.type === "moderate") return moderateItems(msg.items, s, d);
@@ -93,6 +94,7 @@ const isStr = (x: unknown): x is string => typeof x === "string";
 export function isMsg(m: unknown): m is Msg {
   if (!m || typeof m !== "object") return false;
   const x = m as Record<string, unknown>;
+  if (x.type === "ready") return true;
   if (x.type === "explain") return isStr(x.requestId) && x.requestId.length > 0;
   if (x.type === "moderate") {
     return Array.isArray(x.items) && x.items.every((i) => i && isStr(i.id) && isStr(i.text));

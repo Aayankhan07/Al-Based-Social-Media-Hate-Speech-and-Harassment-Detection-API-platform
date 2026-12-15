@@ -20,14 +20,15 @@ export function validateSettings(
   } catch {
     errors.push("API URL is not a valid URL.");
   }
-  if (!KEY.test(raw.apiKey ?? "")) {
+  const apiKey = (raw.apiKey ?? "").trim();
+  if (!KEY.test(apiKey)) {
     errors.push("API key must look like mk_live_… or mk_test_… with 32 characters after the prefix.");
   }
   if (!SENSITIVITIES.includes(raw.sensitivity as Sensitivity)) errors.push("Choose a sensitivity.");
   const languages = (raw.languages ?? []).filter((l): l is Lang => LANGS.includes(l as Lang));
   if (!languages.length) errors.push("Choose at least one language.");
   if (errors.length) return { ok: false, errors };
-  return { ok: true, settings: { apiBase, apiKey: raw.apiKey!, sensitivity: raw.sensitivity as Sensitivity, languages } };
+  return { ok: true, settings: { apiBase, apiKey, sensitivity: raw.sensitivity as Sensitivity, languages } };
 }
 
 /** Chrome host-permission pattern for the API; no port, so it matches any port on the host. */

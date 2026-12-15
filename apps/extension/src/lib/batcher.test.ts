@@ -27,3 +27,31 @@ describe("Batcher", () => {
     expect(out[1]).toEqual([20]);
   });
 });
+
+describe("Batcher failures", () => {
+  it("does not leave a rejected flush unhandled and keeps working", async () => {
+    const seen: unknown[] = [];
+    let calls = 0;
+    const b = new Batcher<number>(
+      async () => {
+        calls++;
+        throw new Error("boom");
+      },
+      1,
+      500,
+      (e) => seen.push(e),
+    );
+    b.add(1);
+    b.add(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(2);
+    expect(seen).toHaveLength(2);
+  });
+
+  it("swallows a rejection when no handler is given", async () => {
+    const b = new Batcher<number>(() => Promise.reject(new Error("x")), 1);
+    b.add(1);
+    await new Promise((r) => setTimeout(r, 0));
+  });
+});

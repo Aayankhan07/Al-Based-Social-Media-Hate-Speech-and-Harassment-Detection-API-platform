@@ -33,6 +33,8 @@ export type ModerateItem = { id: string; text: string };
 export type Msg =
   | { type: "moderate"; items: ModerateItem[] }
   | { type: "moderate_thread"; messages: ThreadMessageIn[] }
-  | { type: "explain"; requestId: string };
+  | { type: "explain"; requestId: string }
+  | { type: "ready" };
 export type ModerateReply = { verdicts: Record<string, Verdict>; error?: string };
+export type ReadyReply = { ready: boolean };
 export type ExplainReply = { explanation: Explanation | null; error?: string };

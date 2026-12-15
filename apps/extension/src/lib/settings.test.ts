@@ -27,3 +27,11 @@ describe("originPattern", () => {
     expect(originPattern("https://api.example.org/base")).toBe("https://api.example.org/*");
   });
 });
+
+describe("validateSettings key trimming", () => {
+  it("trims the key before validating and storing", () => {
+    const key = `mk_test_${"a".repeat(32)}`;
+    const r = validateSettings({ apiBase: "https://api.example.org", apiKey: `  ${key}\n`, sensitivity: "flag", languages: ["en"] });
+    expect(r.ok && r.settings.apiKey).toBe(key);
+  });
+});
