@@ -1,6 +1,8 @@
 """Detoxify `unbiased` (spec 12: unitary/unbiased-toxic-roberta). Install the `[bench]` extra."""
 
 from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 
 from moderation_ml.eval.adapters.mapping import detoxify_label
 
@@ -15,18 +17,19 @@ class DetoxifyAdapter:
         self._scorer = scorer
         self.device = device
         self.batch_size = batch_size
-        self.version = "detoxify-unbiased"
+        # Resolved here, not on load, so the cache and the run JSON carry the package version.
+        try:
+            self.version = f"detoxify-{package_version('detoxify')}-unbiased"
+        except PackageNotFoundError:
+            self.version = "detoxify-unbiased"
 
     def _load(self) -> Scorer:
         if self._scorer is None:
-            from importlib.metadata import version
-
             from detoxify import Detoxify
 
             # DECISION: the detoxify package's "unbiased" checkpoint is the spec's model; the
             # owner confirms it matches unitary/unbiased-toxic-roberta before the run.
             self._scorer = Detoxify("unbiased", device=self.device).predict
-            self.version = f"detoxify-{version('detoxify')}-unbiased"
         return self._scorer
 
     def predict_texts(self, texts: list[str]) -> list[str]:

@@ -183,3 +183,16 @@ def test_build_adapter_is_lazy(tmp_path):
         build_adapter("ours")
     with pytest.raises(ValueError, match="unknown system"):
         build_adapter("perspective")
+
+
+def test_detoxify_version_resolved_at_init(monkeypatch):
+    import moderation_ml.eval.adapters.detoxify_adapter as mod
+
+    monkeypatch.setattr(mod, "package_version", lambda name: "0.5.2")
+    assert mod.DetoxifyAdapter(scorer=lambda t: {}).version == "detoxify-0.5.2-unbiased"
+
+    def missing(name):
+        raise mod.PackageNotFoundError(name)
+
+    monkeypatch.setattr(mod, "package_version", missing)
+    assert mod.DetoxifyAdapter(scorer=lambda t: {}).version == "detoxify-unbiased"
