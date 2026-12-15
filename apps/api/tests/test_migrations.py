@@ -3,8 +3,10 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, inspect, text
 
+from moderation_api.db.base import Base
 from moderation_api.settings import get_settings
 
 API_DIR = Path(__file__).resolve().parents[1]
@@ -67,3 +69,118 @@ def test_phase3_postgres_sql_locks_down_new_tables(monkeypatch):
         "REVOKE ALL ON public.shadow_predictions, public.audit_log FROM anon, authenticated" in sql
     )
     assert "WHERE status = 'active'" in sql
+
+
+PHASE6 = "e7b9d3a5c1f2"
+PHASE6_TABLES = {"usage_daily", "rate_limit_buckets", "metrics_history"}
+
+
+def _previous(cfg) -> str:
+    return ScriptDirectory.from_config(cfg).get_revision(PHASE6).down_revision
+
+
+def test_phase6_upgrade_and_downgrade(tmp_path, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'p6.sqlite').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    get_settings.cache_clear()
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    try:
+        command.upgrade(cfg, "head")
+        insp = inspect(create_engine(url))
+        assert PHASE6_TABLES <= set(insp.get_table_names())
+        pk = insp.get_pk_constraint("usage_daily")["constrained_columns"]
+        assert pk == ["api_key_id", "date", "endpoint", "label"]
+        uniques = {u["name"] for u in insp.get_unique_constraints("metrics_history")}
+        assert "uq_metrics_history_sample" in uniques
+        command.downgrade(cfg, _previous(cfg))
+        assert not PHASE6_TABLES & set(inspect(create_engine(url)).get_table_names())
+    finally:
+        get_settings.cache_clear()
+
+
+def test_phase6_postgres_sql_locks_down_new_tables(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/x")
+    get_settings.cache_clear()
+    buf = io.StringIO()
+    cfg = Config(str(API_DIR / "alembic.ini"), output_buffer=buf)
+    try:
+        command.upgrade(cfg, f"{_previous(cfg)}:{PHASE6}", sql=True)
+    finally:
+        get_settings.cache_clear()
+    sql = buf.getvalue()
+    for t in sorted(PHASE6_TABLES):
+        assert f"ALTER TABLE public.{t} ENABLE ROW LEVEL SECURITY" in sql
+    assert (
+        "REVOKE ALL ON public.usage_daily, public.rate_limit_buckets, public.metrics_history "
+        "FROM anon, authenticated" in sql
+    )
+
+
+def test_phase6_upgrade_keeps_existing_rows(tmp_path, monkeypatch):
+    # The migration runs at service start on a database that already holds data.
+    url = f"sqlite:///{(tmp_path / 'p6data.sqlite').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    get_settings.cache_clear()
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    try:
+        command.upgrade(cfg, _previous(cfg))
+        engine = create_engine(url)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO users (id, email, role) "
+                    "VALUES ('u_1', 'a@example.com', 'developer')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO api_keys (id, user_id, name, environment, prefix, key_hash, "
+                    "rate_limit_per_min, store_inputs) "
+                    "VALUES ('key_1', 'u_1', 'dev', 'test', 'mk_test_abc', :h, 60, 1)"
+                ),
+                {"h": "x" * 64},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO requests (id, api_key_id, endpoint, model_version, "
+                    "language_requested, language_detected, label, scores, confidence, "
+                    "target_groups, policy_category, severity, recommended_action, needs_review, "
+                    "explanation, input_hash, latency_ms) VALUES ('req_1', 'key_1', 'text', 'v', "
+                    "'auto', 'en', 'neutral', '{}', 1.0, '[]', 'none', 'none', 'allow', 0, "
+                    "'{}', 'h', 1)"
+                )
+            )
+        engine.dispose()
+        command.upgrade(cfg, "head")
+        engine = create_engine(url)
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT email FROM users")).scalars().all() == [
+                "a@example.com"
+            ]
+            assert conn.execute(text("SELECT id FROM api_keys")).scalars().all() == ["key_1"]
+            assert conn.execute(text("SELECT id FROM requests")).scalars().all() == ["req_1"]
+            for t in sorted(PHASE6_TABLES):
+                assert conn.execute(text(f"SELECT count(*) FROM {t}")).scalar() == 0
+        engine.dispose()
+    finally:
+        get_settings.cache_clear()
+
+
+def test_phase6_orm_matches_migrated_schema(tmp_path, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'p6orm.sqlite').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    get_settings.cache_clear()
+    try:
+        command.upgrade(Config(str(API_DIR / "alembic.ini")), "head")
+        insp = inspect(create_engine(url))
+        for name in sorted(PHASE6_TABLES):
+            migrated = {c["name"]: c["nullable"] for c in insp.get_columns(name)}
+            orm = {c.name: c.nullable for c in Base.metadata.tables[name].columns}
+            assert migrated.keys() == orm.keys(), name
+
+            # Phase 3 tables do the same, so only compare the columns the model declares NOT NULL.
+            for col, nullable in orm.items():
+                if not nullable:
+                    assert migrated[col] is False, (name, col)
+    finally:
+        get_settings.cache_clear()

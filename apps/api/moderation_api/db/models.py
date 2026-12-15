@@ -1,8 +1,10 @@
+import datetime as dt
 from datetime import datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -10,9 +12,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -154,3 +158,48 @@ class AuditLog(Base):
     subject: Mapped[str] = mapped_column(String, index=True)
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = _ts()
+
+
+class UsageDaily(Base):
+    """Per-key daily counts, materialised nightly from `requests` (spec 03)."""
+
+    __tablename__ = "usage_daily"
+    api_key_id: Mapped[str] = mapped_column(String, primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    endpoint: Mapped[str] = mapped_column(String, primary_key=True)
+    label: Mapped[str] = mapped_column(String, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _ts()
+
+
+class RateLimitBucket(Base):
+    """Token bucket per API key, shared by every replica (RATE_LIMIT_BACKEND=postgres)."""
+
+    __tablename__ = "rate_limit_buckets"
+    key_id: Mapped[str] = mapped_column(String, primary_key=True)
+    tokens: Mapped[float] = mapped_column(Float)
+    updated_s: Mapped[float] = mapped_column(Float)  # epoch seconds of the last refill
+    # Whether the last request was let through; lets one statement decide and report.
+    allowed: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = _ts()
+
+
+class MetricsHistory(Base):
+    """Time series of model metrics, e.g. weekly drift macro-F1 (spec 11)."""
+
+    __tablename__ = "metrics_history"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    detector: Mapped[str] = mapped_column(String)
+    model_version: Mapped[str] = mapped_column(String)
+    metric: Mapped[str] = mapped_column(String)
+    value: Mapped[float] = mapped_column(Float)
+    n: Mapped[int] = mapped_column(Integer)
+    sample_date: Mapped[dt.date] = mapped_column(Date)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        UniqueConstraint(
+            "detector", "metric", "model_version", "sample_date", name="uq_metrics_history_sample"
+        ),
+    )

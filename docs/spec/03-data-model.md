@@ -1,6 +1,6 @@
 # 03 — Data model (Postgres)
 
-All tables use `created_at timestamptz NOT NULL DEFAULT now()`. Primary keys are text ULIDs with a type prefix (`key_`, `req_`, `fb_`, `rev_`, `mv_`, `shd_`, `aud_`) except where noted. <!-- changed during Phase 3 --> JSON columns are `jsonb`.
+All tables use `created_at timestamptz NOT NULL DEFAULT now()`. Primary keys are text ULIDs with a type prefix (`key_`, `req_`, `fb_`, `rev_`, `mv_`, `shd_`, `aud_`, `mh_`) except where noted. <!-- changed during Phase 3 --> <!-- changed during Phase 6 --> JSON columns are `jsonb`.
 
 ## users
 
@@ -142,6 +142,40 @@ Row-level security: the Phase 3 migration enables RLS and revokes `anon`/`authen
 
 PK `(api_key_id, date, endpoint, label)`.
 
+<!-- added during Phase 6 --> Plus `created_at`. Materialised by `python -m moderation_api.cli rollup-usage` from `.github/workflows/usage-rollup.yml` every night (UTC): every day after the latest materialised `date` up to yesterday. Days are UTC calendar days of `requests.created_at`.
+
+## rate_limit_buckets
+
+<!-- added during Phase 6 -->
+
+| column | type | notes |
+| --- | --- | --- |
+| key_id | text PK | API key id |
+| tokens | real | tokens left after the last request |
+| updated_s | double | epoch seconds of the last refill (wall clock of the replica) |
+| allowed | boolean | whether the last request was let through (default true); lets one statement decide and report |
+
+Used only when `RATE_LIMIT_BACKEND=postgres`; one row per key, locked per request so replicas share one bucket.
+
+## metrics_history
+
+<!-- added during Phase 6 -->
+
+| column | type | notes |
+| --- | --- | --- |
+| id | text PK | `mh_` + ULID or UUID hex |
+| detector | text | `text` |
+| model_version | text | version that served the sampled requests |
+| metric | text | `drift_macro_f1` |
+| value | real | |
+| n | integer | labelled rows used |
+| sample_date | date | day the sample was drawn |
+| detail | jsonb | accuracy, per-class and per-language scores |
+
+Unique `(detector, metric, model_version, sample_date)`; re-recording a sample replaces its row.
+
 ## Migrations
 
 Alembic, one migration per phase at minimum. Initial migration creates all tables above except `shadow_predictions` and `usage_daily`, which arrive in Phase 3 and Phase 6.
+
+<!-- added during Phase 6 --> The Phase 6 migration (`e7b9d3a5c1f2`) adds `usage_daily`, `rate_limit_buckets` and `metrics_history` with RLS enabled and `anon`/`authenticated` revoked on Postgres.
