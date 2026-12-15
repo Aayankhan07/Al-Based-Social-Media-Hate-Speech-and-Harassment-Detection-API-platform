@@ -53,3 +53,24 @@ def test_metrics_use_route_templates_and_leak_no_ids_or_unknown_paths(client, au
     assert "secret-token-123" not in body
     assert "/no/such/path" not in body
     assert auth["Authorization"].split(" ", 1)[1] not in body
+
+
+def test_inprogress_gauge_is_1_during_request_and_0_after():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from moderation_api.observability import setup_metrics
+
+    bare = FastAPI()
+    registry = setup_metrics(bare)
+    labels = {"method": "GET", "handler": "/probe"}
+    seen = []
+
+    @bare.get("/probe")
+    def probe():
+        seen.append(registry.get_sample_value("http_requests_inprogress", labels))
+        return {}
+
+    TestClient(bare).get("/probe")
+    assert seen == [1.0]
+    assert registry.get_sample_value("http_requests_inprogress", labels) == 0.0
