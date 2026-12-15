@@ -82,6 +82,9 @@ def test_cache_skips_truncated_last_line(tmp_path):
     inner = Counting()
     assert CachedAdapter(inner, path).predict_texts(["ax", "b"]) == ["hate", "neutral"]
     assert inner.calls == [["b"]]
+    inner3 = Counting()
+    assert CachedAdapter(inner3, path).predict_texts(["ax", "b"]) == ["hate", "neutral"]
+    assert inner3.calls == []
 
 
 def test_cache_keeps_error_count_across_resume(tmp_path):

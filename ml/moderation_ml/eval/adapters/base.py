@@ -88,6 +88,8 @@ class CachedAdapter:
             # cached line can carry its own error flag; others are called once per batch.
             chunks = [[t] for t in todo] if hasattr(self.inner, "errors") else [todo]
             with open(self.path, "a", encoding="utf-8") as f:
+                if f.tell() and not self._ends_with_newline():
+                    f.write("\n")  # a killed run left a fragment; do not glue a record to it
                 for chunk in chunks:
                     before = getattr(self.inner, "errors", 0)
                     labels = self.inner.predict_texts(chunk)
@@ -104,3 +106,8 @@ class CachedAdapter:
                     f.flush()
         self.errors += sum(text_key(t) in self._flagged for t in texts)
         return [self._labels[text_key(t)] for t in texts]
+
+    def _ends_with_newline(self) -> bool:
+        with open(self.path, "rb") as f:
+            f.seek(-1, 2)
+            return f.read(1) == b"\n"
