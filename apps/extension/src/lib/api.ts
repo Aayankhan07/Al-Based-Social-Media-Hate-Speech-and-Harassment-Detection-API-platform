@@ -40,7 +40,6 @@ async function call<T>(s: Settings, path: string, init: RequestInit, f: typeof f
   return (await res.json()) as T;
 }
 
-const MAX_WAIT_S = 30;
 const CONTEXT = { platform: "youtube" };
 
 export function moderateText(s: Settings, text: string, f: typeof fetch = fetch): Promise<TextResult> {
@@ -57,29 +56,4 @@ export function getExplanation(
   f: typeof fetch = fetch,
 ): Promise<{ status: string; explanation: Explanation }> {
   return call(s, `/v1/requests/${encodeURIComponent(requestId)}/explanation`, { method: "GET" }, f);
-}
-
-export async function withRetry<T>(fn: () => Promise<T>, sleep: (ms: number) => Promise<void>, attempts = 3): Promise<T> {
-  for (let i = 1; ; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 429 || i >= attempts) throw e;
-      // DECISION: wait at most 30 s whatever the server asks; 1 s when it gives no Retry-After.
-      await sleep(Math.min(e.retryAfterS ?? 1, MAX_WAIT_S) * 1000);
-    }
-  }
-}
-
-export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  async function worker() {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
 }

@@ -1,4 +1,5 @@
-import { ApiError, getExplanation, mapLimit, moderateText, moderateThread, withRetry } from "./api";
+import { ApiError, getExplanation, moderateText, moderateThread } from "./api";
+import type { RequestQueue } from "./queue";
 import { shouldBlur } from "./policy";
 import { validateSettings } from "./settings";
 import type { Decision, Explanation, ExplainReply, ModerateItem, ModerateReply, Msg, ReadyReply, Settings, Verdict } from "./types";
@@ -7,11 +8,12 @@ export type Deps = {
   settings: () => Promise<Partial<Settings>>;
   fetch: typeof fetch;
   sleep: (ms: number) => Promise<void>;
+  /** One queue for every API call of the worker (concurrency, 429 pause, stop on 401/403). */
+  queue: RequestQueue;
 };
 
 export const EXPLAIN_POLL_MS = 700;
 export const EXPLAIN_POLLS = 10;
-const CONCURRENCY = 2;
 const NOT_CONFIGURED = "Open the extension options and set the API URL and key.";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -33,20 +35,29 @@ export function toVerdict(
   };
 }
 
+const credentials = (s: Settings) => `${s.apiBase}\n${s.apiKey}`;
+const isRateLimited = (e: unknown) => e instanceof ApiError && e.status === 429;
+
 async function moderateItems(items: ModerateItem[], s: Settings, d: Deps): Promise<ModerateReply> {
-  // DECISION: the API has no batch endpoint; a batch is sent as single calls, two at a time.
-  const results = await mapLimit(items, CONCURRENCY, async (it) => {
-    try {
-      const r = await withRetry(() => moderateText(s, it.text, d.fetch), d.sleep);
-      return { id: it.id, verdict: toVerdict(r, s, true) as Verdict | null, error: null as string | null };
-    } catch (e) {
-      return { id: it.id, verdict: null, error: message(e) };
-    }
-  });
+  // DECISION: the API has no batch endpoint; every item is a single call through the shared
+  // queue (two in flight over all messages), so a message holds only its own items.
+  const results = await Promise.all(
+    items.map(async (it) => {
+      try {
+        const r = await d.queue.run(() => moderateText(s, it.text, d.fetch), credentials(s));
+        return { id: it.id, verdict: toVerdict(r, s, true) as Verdict | null, error: null as string | null, retry: false };
+      } catch (e) {
+        return { id: it.id, verdict: null, error: message(e), retry: isRateLimited(e) };
+      }
+    }),
+  );
   const reply: ModerateReply = { verdicts: {} };
   for (const r of results) if (r.verdict) reply.verdicts[r.id] = r.verdict;
   const failed = results.find((r) => r.error);
   if (failed?.error) reply.error = failed.error;
+  // A comment whose request ended in a 429 is not dropped: the content script tries it again later.
+  const retry = results.filter((r) => r.retry).map((r) => r.id);
+  if (retry.length) reply.retry = retry;
   return reply;
 }
 
@@ -74,7 +85,7 @@ export async function handle(msg: Msg, d: Deps): Promise<ModerateReply | Explain
   // The thread endpoint needs at least 2 messages.
   if (msg.messages.length < 2) return moderateItems(msg.messages.map((m) => ({ id: m.id, text: m.text })), s, d);
   try {
-    const r = await withRetry(() => moderateThread(s, msg.messages, d.fetch), d.sleep);
+    const r = await d.queue.run(() => moderateThread(s, msg.messages, d.fetch), credentials(s));
     const reply: ModerateReply = { verdicts: {} };
     for (const m of r.messages) reply.verdicts[m.id] = toVerdict({ ...m, request_id: r.request_id }, s, false);
     return reply;
@@ -84,7 +95,9 @@ export async function handle(msg: Msg, d: Deps): Promise<ModerateReply | Explain
     if (e instanceof ApiError && (e.status === 404 || (e.status === 503 && e.type === "detector_unavailable"))) {
       return moderateItems(msg.messages.map((m) => ({ id: m.id, text: m.text })), s, d);
     }
-    return { verdicts: {}, error: message(e) };
+    const reply: ModerateReply = { verdicts: {}, error: message(e) };
+    if (isRateLimited(e)) reply.retry = msg.messages.map((m) => m.id);
+    return reply;
   }
 }
 

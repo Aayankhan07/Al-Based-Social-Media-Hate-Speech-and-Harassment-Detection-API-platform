@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { handle, isMsg, isTrustedSender, type Deps } from "./handler";
+import { RequestQueue } from "./queue";
 import type { ExplainReply, ModerateReply, Settings } from "./types";
 
 const S: Settings = { apiBase: "https://api.example.org", apiKey: "mk_test_" + "a".repeat(32), sensitivity: "flag", languages: ["en", "ur-Latn"] };
@@ -18,9 +19,14 @@ function textResult(id: string, action: string, lang = "en", method = "pending")
 
 function deps(route: (url: string, init?: RequestInit) => Response, settings: Partial<Settings> = S) {
   const calls: string[] = [];
+  let t = 0;
+  const sleep = vi.fn(async (ms: number) => {
+    t += ms;
+  });
   const d: Deps = {
     settings: async () => settings,
-    sleep: vi.fn(async (_ms: number) => {}),
+    sleep,
+    queue: new RequestQueue({ sleep, now: () => t }),
     fetch: (async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method ?? "GET"} ${url}`);
       return route(url, init);
@@ -107,6 +113,73 @@ describe("handle", () => {
     expect(r.explanation?.spans[0].text).toBe("bad");
     expect(calls).toEqual(["GET https://api.example.org/v1/requests/req_1/explanation", "GET https://api.example.org/v1/requests/req_1/explanation"]);
     expect(d.sleep).toHaveBeenCalledWith(700);
+  });
+});
+
+describe("shared queue", () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, text: `t${i}` }));
+
+  it("keeps two requests in flight over all batches together", async () => {
+    let running = 0;
+    let peak = 0;
+    const { d } = deps(() => json({}));
+    d.fetch = (async (_u: string, init?: RequestInit) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 1));
+      running--;
+      return json(textResult(`req_${bodyText(init)}`, "allow"));
+    }) as unknown as typeof fetch;
+    await Promise.all([1, 2, 3].map(() => handle({ type: "moderate", items: items(4) }, d)));
+    expect(peak).toBe(2);
+  });
+
+  it("answers a message with the verdicts of its own items without waiting for others", async () => {
+    const { d } = deps((_u, init) => json(textResult(`req_${bodyText(init)}`, "remove")));
+    const r = (await handle({ type: "moderate", items: [{ id: "only", text: "x" }] }, d)) as ModerateReply;
+    expect(Object.keys(r.verdicts)).toEqual(["only"]);
+  });
+
+  it("asks for a later retry of items that ended in a 429, and keeps the others", async () => {
+    const { d, calls } = deps((_u, init) =>
+      bodyText(init) === "t1"
+        ? json({ type: "x/rate_limited", detail: "" }, 429, { "retry-after": "2" })
+        : json(textResult("req_ok", "allow")),
+    );
+    const r = (await handle({ type: "moderate", items: items(3) }, d)) as ModerateReply;
+    expect(Object.keys(r.verdicts).sort()).toEqual(["c0", "c2"]);
+    expect(r.retry).toEqual(["c1"]);
+    expect(r.error).toContain("429");
+    expect(calls.filter((c) => c.includes("moderate/text")).length).toBe(2 + 3); // c1 tried 3 times
+  });
+
+  it("does not ask for a retry after other failures", async () => {
+    const { d } = deps(() => json({ type: "x/internal_error", detail: "" }, 500));
+    const r = (await handle({ type: "moderate", items: items(1) }, d)) as ModerateReply;
+    expect(r.retry).toBeUndefined();
+  });
+
+  it("stops after a 401: later items are not sent and the reply has no retry list", async () => {
+    const { d, calls } = deps(() => json({ type: "x/unauthorized", detail: "bad key" }, 401));
+    const r1 = (await handle({ type: "moderate", items: items(1) }, d)) as ModerateReply;
+    const r2 = (await handle({ type: "moderate", items: items(3) }, d)) as ModerateReply;
+    expect(r1.error).toContain("401");
+    expect(r2.error).toContain("401");
+    expect(r2.retry).toBeUndefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("threads go through the same queue and a 429 there asks for a retry of every message", async () => {
+    const thread = {
+      type: "moderate_thread" as const,
+      messages: [
+        { id: "m1", author_id: "a1", text: "x", reply_to: null },
+        { id: "m2", author_id: "a2", text: "y", reply_to: "m1" },
+      ],
+    };
+    const { d } = deps(() => json({ type: "x/rate_limited", detail: "" }, 429, { "retry-after": "1" }));
+    const r = (await handle(thread, d)) as ModerateReply;
+    expect(r.retry).toEqual(["m1", "m2"]);
   });
 });
 

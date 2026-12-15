@@ -1,10 +1,15 @@
 import { Batcher } from "./lib/batcher";
-import { processBatch } from "./lib/pipeline";
+import { processBatch, withTimeout } from "./lib/pipeline";
+import { RetryLater } from "./lib/retry-later";
 import type { ExplainReply, Msg, ReadyReply } from "./lib/types";
 import { collectNew, isLive, type CommentRef } from "./lib/youtube";
 
+// A reply can wait behind a 429 pause of up to 30 s per attempt; a worker that was shut down
+// may never answer at all.
+const REPLY_TIMEOUT_MS = 150_000;
+
 function send<T>(msg: Msg): Promise<T> {
-  return chrome.runtime.sendMessage(msg) as Promise<T>;
+  return withTimeout(chrome.runtime.sendMessage(msg) as Promise<T>, REPLY_TIMEOUT_MS);
 }
 
 const explain = (requestId: string) => send<ExplainReply>({ type: "explain", requestId });
@@ -16,8 +21,11 @@ const warn = (m: string) => {
   console.warn(`[moderation demo] ${m}`);
 };
 
-const batcher = new Batcher<CommentRef>(
-  (batch) => processBatch(batch, (t) => tops.get(t), (m) => send(m), explain, warn),
+// Comments whose request was rate limited or whose reply was lost are queued again later (bounded).
+const retrier = new RetryLater<CommentRef>((c) => batcher.add(c));
+
+const batcher: Batcher<CommentRef> = new Batcher<CommentRef>(
+  (batch) => processBatch(batch, (t) => tops.get(t), (m) => send(m), explain, warn, (c) => void retrier.schedule(c)),
   20,
   500,
   (e) => warn(e instanceof Error ? e.message : String(e)),

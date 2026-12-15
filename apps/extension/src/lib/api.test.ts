@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, mapLimit, moderateText, parseRetryAfter, withRetry } from "./api";
+import { moderateText, parseRetryAfter } from "./api";
 import type { Settings } from "./types";
 
 const S: Settings = { apiBase: "https://api.example.org", apiKey: "mk_test_" + "a".repeat(32), sensitivity: "flag", languages: ["en"] };
@@ -22,43 +22,6 @@ describe("api client", () => {
   });
 });
 
-describe("withRetry", () => {
-  it("waits Retry-After seconds on 429 and tries again", async () => {
-    const sleep = vi.fn(async (_ms: number) => {});
-    let n = 0;
-    const r = await withRetry(async () => {
-      if (n++ === 0) throw new ApiError(429, "rate_limited", 2, "slow down");
-      return "ok";
-    }, sleep);
-    expect(r).toBe("ok");
-    expect(sleep).toHaveBeenCalledWith(2000);
-  });
-
-  it("gives up after 3 attempts and does not retry other errors", async () => {
-    const sleep = vi.fn(async (_ms: number) => {});
-    await expect(withRetry(() => Promise.reject(new ApiError(429, "rate_limited", null, "")), sleep)).rejects.toBeInstanceOf(ApiError);
-    expect(sleep).toHaveBeenCalledTimes(2);
-    await expect(withRetry(() => Promise.reject(new ApiError(401, "unauthorized", null, "")), sleep)).rejects.toMatchObject({ status: 401 });
-    expect(sleep).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("mapLimit", () => {
-  it("keeps order and limits concurrency", async () => {
-    let running = 0;
-    let peak = 0;
-    const out = await mapLimit([1, 2, 3, 4, 5], 2, async (x) => {
-      running++;
-      peak = Math.max(peak, running);
-      await new Promise((r) => setTimeout(r, 1));
-      running--;
-      return x * 10;
-    });
-    expect(out).toEqual([10, 20, 30, 40, 50]);
-    expect(peak).toBe(2);
-  });
-});
-
 describe("Retry-After", () => {
   it("is honoured with or without X-RateLimit headers and survives junk", async () => {
     const bare = async () => new Response(JSON.stringify({ type: "x/rate_limited" }), { status: 429, headers: { "retry-after": "7" } });
@@ -66,15 +29,5 @@ describe("Retry-After", () => {
     expect(parseRetryAfter("abc")).toBeNull();
     expect(parseRetryAfter(null)).toBeNull();
     expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:05 GMT", Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"))).toBe(5);
-  });
-
-  it("caps the wait at 30 seconds", async () => {
-    const sleep = vi.fn(async (_ms: number) => {});
-    let n = 0;
-    await withRetry(async () => {
-      if (n++ === 0) throw new ApiError(429, "rate_limited", 3600, "");
-      return 1;
-    }, sleep);
-    expect(sleep).toHaveBeenCalledWith(30000);
   });
 });

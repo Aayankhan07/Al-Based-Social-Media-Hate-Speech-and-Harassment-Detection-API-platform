@@ -35,6 +35,7 @@ export type Msg =
   | { type: "moderate_thread"; messages: ThreadMessageIn[] }
   | { type: "explain"; requestId: string }
   | { type: "ready" };
-export type ModerateReply = { verdicts: Record<string, Verdict>; error?: string };
+// retry: ids whose request ended in a 429 (rate limited); the content script tries them again later.
+export type ModerateReply = { verdicts: Record<string, Verdict>; error?: string; retry?: string[] };
 export type ReadyReply = { ready: boolean };
 export type ExplainReply = { explanation: Explanation | null; error?: string };
