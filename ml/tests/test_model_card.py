@@ -130,6 +130,7 @@ def test_no_per_dataset_means_pending_training():
 
 def test_own_data_shows_collection_text():
     md = render_model_card(METRICS)
+    assert "memes depend on OCR" in md and "separate image detector" in md
     assert "YouTube" in md and "Annotators" in md
 
 

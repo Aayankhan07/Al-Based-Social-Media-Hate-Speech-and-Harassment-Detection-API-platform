@@ -43,6 +43,9 @@ LIMITATIONS = [
     "Languages: English, Urdu (Arabic script) and Roman Urdu only; code-mixing beyond Roman Urdu "
     "with English is not modelled.",
     "Sarcasm, irony, reclaimed slurs and implicit hate remain hard.",
+    "Platform limitation, concerning the separate image detector and not this text model: "
+    "memes depend on OCR, so text the OCR misses (stylised fonts, low contrast, Nastaliq) is "
+    "not seen.",
     "The comparison with LLM guards uses an approximate label mapping (External benchmark).",
 ]
 OWN_ETHICS = [
