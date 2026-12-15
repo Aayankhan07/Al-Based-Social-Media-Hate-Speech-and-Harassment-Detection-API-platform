@@ -36,6 +36,7 @@
 - CORS restricted to the console origin; API docs public (no secrets in examples).
 - Containers run as non-root; read-only artifact mount.
 - Security review checklist (OWASP API Top 10) completed and recorded in `docs/security-review.md` in Phase 7.
+  <!-- added during Phase 7 --> Completed in `docs/security-review.md`; findings carry a decision and status. It is a review by the development team's agent, not an external audit.
 
 ## Fairness and transparency
 
