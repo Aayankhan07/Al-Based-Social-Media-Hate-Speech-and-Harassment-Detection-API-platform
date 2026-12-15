@@ -288,7 +288,7 @@ Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; dist
 ## Operational endpoints (no auth)
 
 - `GET /health` → `{ "status": "ok", "detectors": { "text": "ok", "image": "ok", "thread": "ok" }, "version": "<git sha>" }`; 503 if any required detector is down.
-- `GET /metrics` → Prometheus text format (Phase 6). <!-- added during Phase 6 --> HTTP metrics `http_requests_total{handler,method,status}` (status grouped as `2xx`/`4xx`/`5xx`), `http_request_duration_seconds{handler,method}` (histogram), `http_requests_inprogress{handler,method}`, plus the moderation counters listed in `11-infra-devops-observability.md`. `handler` is the route template (never a raw path or id); unmatched paths are not counted. `/metrics` and `/health` are not themselves counted. Each API replica exposes its own counters; Prometheus sums them.
+- `GET /metrics` → Prometheus text format (Phase 6). <!-- added during Phase 6 --> HTTP metrics `http_requests_total{handler,method,status}` (status grouped as `2xx`/`4xx`/`5xx`), `http_request_duration_seconds{handler,method}` (histogram), `http_requests_inprogress{handler,method}`, plus the moderation counters listed in `11-infra-devops-observability.md`. `handler` is the route template (never a raw path or id); unmatched paths are not counted. `/metrics` and `/health` are not themselves counted. Each API replica exposes its own counters; Prometheus sums them. <!-- added during Phase 6 --> No API key is required; it exposes only counts, latencies, and label, detector and model version names, never keys, ids or text.
 - `GET /docs`, `GET /openapi.json` → auto-generated.
 
 ## Versioning and compatibility

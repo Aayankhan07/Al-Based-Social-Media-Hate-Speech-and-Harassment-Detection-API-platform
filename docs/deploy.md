@@ -199,8 +199,8 @@ Supabase's session pooler allows about 15 connections in total. Each API process
 | `REQUIRE_DETECTORS` | variable | `text` |
 
    Why `text` and not `text,image`: with `text,image`, a remote outage makes the API's `/health` answer 503 although text moderation still works, and the Space may be restarted for it. With `text` the API stays up and image requests answer 503 `detector_unavailable` while the image Space is down.
-6. If the API Space build used `WITH_IMAGE=1` in Phase 5 (the `sed` line in the workflow's prepare step), remove that line: the API no longer needs torch.
-7. Check the API: `curl https://<owner>-<space-name>.hf.space/health` shows `"image": "ok"` inside `detectors`. Then send one image through the console playground.
+6. Check the API: `curl https://<owner>-<space-name>.hf.space/health` shows `"image": "ok"` inside `detectors`. Then send one image through the console playground. Do this before step 7.
+7. Only after step 6 works, remove the `WITH_IMAGE=1` build from the API Space: today `.github/workflows/deploy-api.yml` contains the unconditional line `sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` in its prepare step. Delete that line and commit the change to `main`; the next deploy builds the API without torch. Until that deploy is done, the API Space image still contains the local image stack, so you can fall back at any time by unsetting `IMAGE_DETECTOR_URL` and setting `IMAGE_DETECTOR=clip`.
 8. With `ENFORCE_ACTIVE_VERSION=true`: a remote image detector that is down when the API starts is skipped with a warning (text keeps serving). One that is up must report the same version as the active `image` row in `model_versions`, or the API refuses to start.
 9. Locally, `make image-detector` starts the `image-detector` container on port 8001. It mounts `./artifacts` read-only, so with `IMAGE_DETECTOR=clip` (the compose default) `artifacts/image` (and `artifacts/text` for `TEXT_DETECTOR=onnx`) must already be in `./artifacts`. Then start the API with `IMAGE_DETECTOR_URL=http://image-detector:8001` (and the same `DETECTOR_SHARED_TOKEN` if you set one).
 
@@ -214,7 +214,7 @@ Supabase's session pooler allows about 15 connections in total. Each API process
 
 1. Local: `make obs` starts Prometheus on `localhost:9090` and Grafana on `localhost:3001` (user `admin`, password `GRAFANA_ADMIN_PASSWORD` or `admin`). Prometheus scrapes `api:8000` and `api-b:8000`, so start the API first (`make up` starts only `db`; use `docker compose -f infra/docker-compose.yml up -d db api` or `make replicas`).
 2. To watch the deployed API: copy `infra/prometheus/prometheus.space.yml`, replace the placeholder in `targets` with the API Space host (no scheme, for example `<owner>-<space-name>.hf.space`), and start with `PROMETHEUS_CONFIG=prometheus.space.yml make obs`. The `PROMETHEUS_CONFIG` value is a file name inside `infra/prometheus/`, so save your copy there (do not commit the real host if you prefer to keep it private).
-3. `/metrics` is unauthenticated by spec. It shows counts, latencies, label names and model version names; no keys, ids or text.
+3. `/metrics` is not behind an API key. It shows counts, latencies, label names and model version names; no keys, ids or text.
 4. For the drift panel against Supabase, create a read-only role and an RLS policy in the Supabase SQL editor. The table has RLS on and no policies, so a non-owner role sees no rows without the policy (the Phase 6 migration already enabled RLS and revoked `anon` and `authenticated` on its three tables, so the SQL block in section 2 is not needed for them):
 
 ```sql

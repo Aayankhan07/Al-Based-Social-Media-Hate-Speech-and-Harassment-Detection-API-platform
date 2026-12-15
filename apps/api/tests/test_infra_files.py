@@ -53,3 +53,19 @@ def test_deploy_workflow_has_image_space_job():
     job = _yaml(REPO / ".github" / "workflows" / "deploy-api.yml")["jobs"]["image-space"]
     assert "HF_IMAGE_SPACE" in job["if"]
     assert any("Dockerfile.image" in step.get("run", "") for step in job["steps"])
+
+
+def test_makefile_recipes_are_clean_and_phase6_targets_exist():
+    lines = (REPO / "Makefile").read_text(encoding="utf-8").splitlines()
+    assert not any("\\&" in line for line in lines)
+    for target in (
+        "obs",
+        "replicas",
+        "image-detector",
+        "rollup-usage",
+        "drift-sample",
+        "drift-record",
+        "drift-history",
+    ):
+        i = lines.index(f"{target}:")
+        assert lines[i + 1].startswith("\t") and lines[i + 1].strip(), target

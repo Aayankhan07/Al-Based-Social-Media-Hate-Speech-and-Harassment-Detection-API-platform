@@ -67,4 +67,4 @@ image-detector:
 	docker compose -f infra/docker-compose.yml --profile image up -d --build image-detector
 
 rollup-usage:
-	cd $(API) \&\& python -m moderation_api.cli rollup-usage
+	cd $(API) && python -m moderation_api.cli rollup-usage
