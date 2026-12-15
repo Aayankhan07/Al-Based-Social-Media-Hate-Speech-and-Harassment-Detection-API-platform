@@ -1,8 +1,11 @@
 import argparse
 import getpass
+import hashlib
 import json
+import math
 import sys
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -155,6 +158,53 @@ def report_cmd(args) -> None:
             sys.exit(1)
 
 
+ATTACHABLE_KEYS = ("benchmark",)
+
+
+def _has_non_finite(x) -> bool:
+    if isinstance(x, float):
+        return not math.isfinite(x)
+    if isinstance(x, dict):
+        return any(_has_non_finite(v) for v in x.values())
+    if isinstance(x, list):
+        return any(_has_non_finite(v) for v in x)
+    return False
+
+
+def _reject_constant(name: str):
+    raise ValueError(f"{name} is not valid JSON")
+
+
+def attach_metrics(args) -> None:
+    raw = Path(args.file).read_bytes()
+    try:
+        data = json.loads(raw, parse_constant=_reject_constant)
+    except ValueError as e:
+        sys.exit(f"{args.file}: not valid JSON ({e}); NaN and Infinity are not allowed")
+    if not isinstance(data, dict):
+        sys.exit(f"{args.file}: the benchmark block must be a JSON object")
+    if not isinstance(data.get("systems"), dict):
+        sys.exit(f"{args.file}: the benchmark block needs a `systems` object")
+    if _has_non_finite(data):  # e.g. 1e999 parses to inf
+        sys.exit(f"{args.file}: NaN and Infinity are not allowed")
+    with _session_factory()() as db:
+        try:
+            mv = get_version(db, args.version)
+        except LookupError:
+            sys.exit(f"model version {args.version} not found")
+        # A new dict, so SQLAlchemy sees the JSON column change.
+        mv.metrics = {**(mv.metrics or {}), args.key: data}
+        write_audit(
+            db,
+            actor_id=args.actor,
+            action="model.metrics_attached",
+            subject=args.version,
+            detail={"key": args.key, "sha256": hashlib.sha256(raw).hexdigest()},
+        )
+        db.commit()
+    print(f"attached {args.key} to {args.version}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="moderation_api.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -195,6 +245,15 @@ def main(argv: list[str] | None = None) -> None:
     sr = sub.add_parser("shadow-report", help="print the shadow report as JSON")
     sr.add_argument("version")
     sr.set_defaults(fn=report_cmd)
+    am = sub.add_parser(
+        "attach-metrics", help="store a JSON block in a version's metrics (audited)"
+    )
+    am.add_argument("version")
+    am.add_argument("file")
+    # DECISION: only `benchmark` can be attached, so promotion-gate metrics cannot be edited here.
+    am.add_argument("--key", choices=ATTACHABLE_KEYS, required=True)
+    am.add_argument("--actor", default=_default_actor())
+    am.set_defaults(fn=attach_metrics)
     args = p.parse_args(argv)
     args.fn(args)
 

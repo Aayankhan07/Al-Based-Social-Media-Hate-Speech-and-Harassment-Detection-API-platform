@@ -32,3 +32,14 @@ class ShadowReportOut(BaseModel):
     review: dict[str, float | int | None]
     min_predictions: int
     min_agreement: float
+
+
+class ActiveModelOut(BaseModel):
+    detector: str
+    model_version: str
+    activated_at: str | None
+    metrics: dict
+
+
+class ActiveModelsOut(BaseModel):
+    models: list[ActiveModelOut]

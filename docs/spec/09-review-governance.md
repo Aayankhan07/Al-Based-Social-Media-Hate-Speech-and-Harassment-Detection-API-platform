@@ -102,3 +102,6 @@ The API enforces `ENFORCE_ACTIVE_VERSION=true` in production: it refuses to star
 ## Audit log
 
 Every state change in `model_versions`, every review decision and every key revocation is written to `audit_log(id, actor_id, action, subject, detail jsonb, created_at)` (added in the Phase 3 migration).
+
+<!-- added during Phase 7 -->
+Also `model.metrics_attached` (the `attach-metrics` CLI; `detail` holds the key and the SHA-256 of the attached file).

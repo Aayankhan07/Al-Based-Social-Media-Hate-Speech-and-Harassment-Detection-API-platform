@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,7 +6,13 @@ from moderation_api.auth_console import require_admin
 from moderation_api.db.models import ModelVersion, User
 from moderation_api.db.session import get_db
 from moderation_api.errors import ApiError
-from moderation_api.schemas.models import ModelVersionOut, PromoteIn, ShadowReportOut
+from moderation_api.schemas.models import (
+    ActiveModelOut,
+    ActiveModelsOut,
+    ModelVersionOut,
+    PromoteIn,
+    ShadowReportOut,
+)
 from moderation_api.services.governance import (
     PromotionBlocked,
     PromotionConflict,
@@ -34,6 +40,96 @@ def to_out(mv: ModelVersion) -> ModelVersionOut:
         activated_at=_iso(mv.activated_at),
         retired_at=_iso(mv.retired_at),
     )
+
+
+# DECISION: the public model card exposes only these metrics.json blocks; probes hold texts and
+# artifact_uri / training_data_hash are internal (spec 02, Phase 7 note).
+PUBLIC_METRIC_KEYS = (
+    "version",
+    "overall",
+    "per_language",
+    "per_dataset",
+    "confusion",
+    "latency_cpu_ms",
+    "quantized",
+    "robustness",
+    "bias",
+    "benchmark",
+)
+PUBLIC_BIAS_KEYS = ("templates", "jigsaw_bias")
+# Dropped at any depth inside the whitelisted blocks: keys that hold text samples, local paths or
+# commands (the evaluation writers put them next to the numbers).
+PRIVATE_KEYS = frozenset(
+    {
+        "text",
+        "texts",
+        "items",
+        "examples",
+        "samples",
+        "sample",
+        "command",
+        "hardware",
+        "manifests",
+        "sessions_file",
+        "path",
+        "paths",
+        "file",
+        "artifact_uri",
+        "training_data_hash",
+        "data_hash",
+    }
+)
+
+
+def _scrub(value):
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items() if k not in PRIVATE_KEYS}
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    return value
+
+
+def public_metrics(metrics: dict) -> dict:
+    out = {k: metrics[k] for k in PUBLIC_METRIC_KEYS if k in metrics}
+    if isinstance(out.get("bias"), dict):
+        out["bias"] = {k: v for k, v in out["bias"].items() if k in PUBLIC_BIAS_KEYS}
+    else:
+        out.pop("bias", None)
+    return _scrub(out)
+
+
+@router.get("/active", response_model=ActiveModelsOut)
+def active_models(response: Response, db: Session = Depends(get_db)) -> ActiveModelsOut:
+    """Public model card data for the console /evaluation page (no authentication)."""
+    rows = db.scalars(select(ModelVersion).where(ModelVersion.status == "active"))
+    best = latest_per_detector(rows)
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return ActiveModelsOut(
+        models=[
+            ActiveModelOut(
+                detector=mv.detector,
+                model_version=mv.version,
+                activated_at=_iso(mv.activated_at),
+                metrics=public_metrics(mv.metrics or {}),
+            )
+            for _, mv in sorted(best.items())
+        ]
+    )
+
+
+def latest_per_detector(rows) -> dict[str, ModelVersion]:
+    # One entry per detector (the DB allows one active row each; this keeps the output safe even
+    # if that index is missing): the latest activation wins, a missing activated_at ranks last.
+    best: dict[str, ModelVersion] = {}
+    for mv in rows:
+        cur = best.get(mv.detector)
+        if cur is None or _rank(mv) > _rank(cur):
+            best[mv.detector] = mv
+    return best
+
+
+def _rank(mv: ModelVersion) -> tuple[bool, str, str]:
+    return (mv.activated_at is not None, _iso(mv.activated_at) or "", mv.version)
 
 
 @router.get("", response_model=list[ModelVersionOut])

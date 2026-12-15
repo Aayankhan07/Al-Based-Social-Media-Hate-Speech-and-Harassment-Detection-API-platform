@@ -286,6 +286,17 @@ Console authentication: Supabase Auth JWT in `Authorization: Bearer <jwt>`; dist
 - `POST /v1/models/{version}/promote` `{ "to": "shadow | active | retired", "note": "optional override note" }` → `200 ModelVersion`. Rules in `09-review-governance.md`. `409 promotion_blocked` with `reasons: [string]` when a rule is not met; `404 not_found`.
 - The same actions exist on the command line: `python -m moderation_api.cli models | promote <version> <status> [--note] | shadow-report <version>`.
 
+<!-- added during Phase 7 -->
+### GET /v1/models/active (public)
+
+No authentication. Model card data for the console `/evaluation` page.
+
+```json
+{ "models": [ { "detector": "text", "model_version": "text-xlmr-...", "activated_at": "...", "metrics": { "...": "public metrics.json blocks" } } ] }
+```
+
+One entry per detector that has an `active` version (if several rows were ever active, the latest `activated_at` wins), sorted by detector. `metrics` holds only these top-level blocks of `metrics.json`: `version, overall, per_language, per_dataset, confusion, latency_cpu_ms, quantized, robustness, bias, benchmark`. `bias` keeps only `templates` and `jigsaw_bias` (and is dropped if it is not an object). Inside the kept blocks these keys are removed at any depth, because the evaluation writers put text samples, local paths or commands next to the numbers: `text, texts, items, examples, samples, sample, command, hardware, manifests, sessions_file, path, paths, file, artifact_uri, training_data_hash, data_hash`. So the `probes` block (hand-written probe texts), `artifact_uri`, `training_data_hash` and the benchmark run's `command`, `hardware` and `manifests` are never exposed; `items_sha256` and `suite_sha256` may be. `Cache-Control: public, max-age=60`. The `benchmark` block is attached with `python -m moderation_api.cli attach-metrics VERSION FILE --key benchmark [--actor ID]` (audited; the file must be a JSON object with a `systems` object and no NaN/Infinity).
+
 ## Operational endpoints (no auth)
 
 - `GET /health` → `{ "status": "ok", "detectors": { "text": "ok", "image": "ok", "thread": "ok" }, "version": "<git sha>" }`; 503 if any required detector is down.

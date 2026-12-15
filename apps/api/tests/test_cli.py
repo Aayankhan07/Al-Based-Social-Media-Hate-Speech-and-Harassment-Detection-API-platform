@@ -1,9 +1,10 @@
 import json
 
 import pytest
+from sqlalchemy import select
 
 from moderation_api.cli import main
-from moderation_api.db.models import AuditLog, User
+from moderation_api.db.models import AuditLog, ModelVersion, User
 from tests.helpers_governance import add_version
 
 
@@ -100,3 +101,59 @@ def test_create_key_rejects_rate_limit_below_one(value, capsys):
     with pytest.raises(SystemExit):
         main(["create-key", "--user-id", "u", "--name", "n", "--rate-limit", value])
     assert "--rate-limit" in capsys.readouterr().err
+
+
+def _bench_file(tmp_path, content):
+    f = tmp_path / "bench.json"
+    f.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+    return str(f)
+
+
+def test_attach_benchmark(app, db, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    add_version(db, "text-a", status="active")
+    f = _bench_file(tmp_path, {"systems": {"ours": {"identity_fpr": 0.01}}})
+    main(["attach-metrics", "text-a", f, "--key", "benchmark", "--actor", "u_admin"])
+    db.expire_all()
+    mv = db.scalar(select(ModelVersion).where(ModelVersion.version == "text-a"))
+    assert mv.metrics["benchmark"] == {"systems": {"ours": {"identity_fpr": 0.01}}}
+    row = db.scalars(select(AuditLog).where(AuditLog.action == "model.metrics_attached")).one()
+    assert row.subject == "text-a" and row.actor_id == "u_admin"
+    assert row.detail["key"] == "benchmark" and len(row.detail["sha256"]) == 64
+    assert "attached benchmark to text-a" in capsys.readouterr().out
+
+
+def test_attach_refuses_other_keys(app, db, tmp_path, monkeypatch):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    add_version(db, "text-a", status="active")
+    with pytest.raises(SystemExit):
+        main(["attach-metrics", "text-a", _bench_file(tmp_path, "{}"), "--key", "overall"])
+
+
+def test_attach_unknown_version(app, tmp_path, monkeypatch):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    f = _bench_file(tmp_path, {"systems": {}})
+    with pytest.raises(SystemExit, match="not found"):
+        main(["attach-metrics", "nope", f, "--key", "benchmark"])
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("[1, 2]", "JSON object"),
+        ('{"systems": {"a": NaN}}', "NaN"),
+        ('{"systems": {"a": Infinity}}', "NaN"),
+        ('{"systems": {"a": 1e999}}', "NaN"),
+        ('{"other": 1}', "systems"),
+        ('{"systems": []}', "systems"),
+        ("not json", "not valid JSON"),
+    ],
+)
+def test_attach_rejects_bad_files(app, db, tmp_path, monkeypatch, content, message):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    add_version(db, "text-a", status="active")
+    with pytest.raises(SystemExit, match=message):
+        main(["attach-metrics", "text-a", _bench_file(tmp_path, content), "--key", "benchmark"])
+    db.expire_all()
+    mv = db.scalar(select(ModelVersion).where(ModelVersion.version == "text-a"))
+    assert "benchmark" not in (mv.metrics or {})
