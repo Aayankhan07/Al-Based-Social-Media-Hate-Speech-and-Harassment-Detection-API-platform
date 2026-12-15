@@ -38,3 +38,5 @@ Status: **in progress**. The code and the runbook (`docs/deploy.md` section 7) a
 - CUDA has not been run: `IMAGE_DEVICE=cuda` is untested on a real GPU.
 - The real CLIP image detector has not been run over HTTP (the container, `HttpDetector` and the Space are untested with real weights).
 - The drift panel needs four weekly samples; the neutral-drift alert can be noisy until Prometheus holds 7 days of history.
+- The rate limiter timeout (`RATE_LIMIT_TIMEOUT_S`, 5 s) and the four-worker throughput bound (about 4 / round-trip time) are estimates for a database about 250 ms away; load test before relying on them.
+- The final fix wave (leak in `/metrics`, per-detector pools, detector server guard, hidden SQL parameters, pinned Prometheus and Grafana images, drift sample hardening) was checked with SQLite and unit tests only; the Postgres-only tests and the CI `ops` job still have not run.
