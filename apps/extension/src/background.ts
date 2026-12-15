@@ -1,6 +1,10 @@
 import { handle, isMsg, isTrustedSender, type Deps } from "./lib/handler";
 import { DEFAULTS } from "./lib/settings";
+import { restrictStorage } from "./lib/storage-access";
 import type { Settings } from "./lib/types";
+
+// The key is in chrome.storage.local; keep content scripts out of it (see storage-access.ts).
+void restrictStorage(chrome);
 
 const deps: Deps = {
   settings: async () => ({ ...DEFAULTS, ...((await chrome.storage.local.get(null)) as Partial<Settings>) }),

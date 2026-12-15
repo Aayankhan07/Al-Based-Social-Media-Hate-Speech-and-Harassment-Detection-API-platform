@@ -20,7 +20,7 @@ npm run build        # writes dist/
 ## Privacy and security
 
 - Comment text goes only to the API URL you configure, from the extension's service worker. The extension does not store comment text.
-- The API key is kept in `chrome.storage.local` of this browser profile. Only the service worker reads it; the content script on the YouTube page never receives it.
+- The API key is kept in `chrome.storage.local` of this browser profile. The service worker reads it to call the API, and the options page reads and writes it; the content script and the YouTube page never receive it (the service worker restricts `chrome.storage.local` to trusted contexts at start-up where the browser supports it).
 - Because the service worker makes the calls (with a host permission for your API URL), the API needs no CORS change for the extension.
 - Thread requests carry an opaque author id (the first 16 hex characters of the SHA-256 of the visible handle), never the handle.
 - Comment text is rendered with DOM text nodes, never as HTML.
