@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     # Global per-client-address limit on /v1/* in front of auth (spec 13); 0 disables.
     ip_rate_limit_per_min: int = Field(200, ge=0)
     # Proxies in front of the API that append to X-Forwarded-For. 0: ignore the header.
+    # uvicorn's own proxy handling (FORWARDED_ALLOW_IPS, default 127.0.0.1) runs first: never set
+    # it to * (docs/deploy.md).
     ip_rate_limit_trusted_proxy_hops: int = Field(0, ge=0)
     # Longest a Postgres rate-limit check may take before the request gets 503.
     rate_limit_timeout_s: float = 5.0
