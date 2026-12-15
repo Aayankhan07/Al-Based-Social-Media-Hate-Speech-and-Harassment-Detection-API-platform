@@ -68,7 +68,6 @@ PRIVATE_KEYS = frozenset(
         "samples",
         "sample",
         "command",
-        "hardware",
         "manifests",
         "sessions_file",
         "path",
@@ -90,6 +89,8 @@ def _scrub(value):
 
 
 def public_metrics(metrics: dict) -> dict:
+    if not isinstance(metrics, dict):
+        return {}
     out = {k: metrics[k] for k in PUBLIC_METRIC_KEYS if k in metrics}
     if isinstance(out.get("bias"), dict):
         out["bias"] = {k: v for k, v in out["bias"].items() if k in PUBLIC_BIAS_KEYS}

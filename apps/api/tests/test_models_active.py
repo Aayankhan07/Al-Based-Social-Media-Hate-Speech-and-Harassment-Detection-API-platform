@@ -44,7 +44,7 @@ METRICS = {
             "ours": {
                 "identity_fpr": 0.01,
                 "command": ["python", "C:/Users/someone/run.py", SECRET],
-                "hardware": {"cpu": "x"},
+                "hardware": "laptop CPU",
                 "manifests": {"jigsaw": {"sha256": "m", "n": 1}},
                 "latency_ms": {"median": 5.0, "n": 3},
                 "path": "C:\\Users\\someone\\data",
@@ -92,6 +92,7 @@ def test_active_models_are_public_and_whitelisted(client, db):
     assert "scratch" not in m["bias"]
     assert m["benchmark"]["systems"]["ours"]["identity_fpr"] == 0.01
     assert m["benchmark"]["items_sha256"] == "i1"
+    assert m["benchmark"]["systems"]["ours"]["hardware"] == "laptop CPU"
     assert m["robustness"]["suite_sha256"] == "b2"
     assert "probes" not in m and "data_hash" not in m and "fp32_macro_f1" not in m
     assert "artifact_uri" not in text and "training_data_hash" not in text
@@ -100,9 +101,15 @@ def test_active_models_are_public_and_whitelisted(client, db):
 def test_nothing_text_or_local_leaks(client, db):
     _add(db, "text-a", "text", "active")
     body = client.get("/v1/models/active").text
-    for needle in (SECRET, "someone", "C:", "command", "hardware", "manifests", '"items"'):
+    for needle in (SECRET, "someone", "C:", "command", "manifests", '"items"'):
         assert needle not in body, needle
     assert '"examples"' not in body
+
+
+def test_non_dict_metrics_give_empty():
+    assert public_metrics("x") == {}
+    assert public_metrics(None) == {}
+    assert public_metrics([1]) == {}
 
 
 def test_bias_that_is_not_a_dict_is_dropped():
