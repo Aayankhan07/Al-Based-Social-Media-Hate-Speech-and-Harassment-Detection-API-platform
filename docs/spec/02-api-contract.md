@@ -17,6 +17,7 @@ Header: `Authorization: Bearer <api_key>`
 - Every successful response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 - <!-- added during Phase 6 --> With `RATE_LIMIT_BACKEND=postgres` the bucket lives in the database and is shared by all API replicas; with `memory` (default) each process has its own bucket.
 - <!-- added during Phase 6 --> With the `postgres` backend, a check that fails or takes longer than `RATE_LIMIT_TIMEOUT_S` (default 5) gives `503` `rate_limiter_unavailable` with `Retry-After: 1`; the request is never let through unchecked.
+- <!-- added during Phase 7 --> A global per-client-address limit (`IP_RATE_LIMIT_PER_MIN`, default 200; `0` disables) applies to every `/v1/*` request except `OPTIONS` before authentication; exceeding it returns the same `429 rate_limited` problem with `Retry-After` (no `X-RateLimit-*` headers, which describe the key's bucket). The address is the connection address, or with `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=N` the Nth entry from the right of `X-Forwarded-For`; IPv6 clients are bucketed by /64.
 - <!-- added during Phase 6 --> With the database down only the limiter answers `503` (`rate_limiter_unavailable`); the API-key lookup on a cache miss and request logging still fail with `500`.
 
 ## Errors

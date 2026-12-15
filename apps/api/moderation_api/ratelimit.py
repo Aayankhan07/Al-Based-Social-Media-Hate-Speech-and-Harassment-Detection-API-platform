@@ -1,7 +1,9 @@
+import ipaddress
 import logging
 import math
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -11,20 +13,27 @@ from fastapi import Depends, Request, Response
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from moderation_api.auth import ApiKeyContext, require_api_key
 from moderation_api.db.models import RateLimitBucket
 from moderation_api.db.session import get_db
-from moderation_api.errors import ApiError
+from moderation_api.errors import ApiError, problem
 
 log = logging.getLogger(__name__)
 
 
 class TokenBucketLimiter:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    """In-process token bucket. `max_keys` bounds memory: least recently used keys are evicted."""
+
+    def __init__(
+        self, clock: Callable[[], float] = time.monotonic, max_keys: int | None = None
+    ) -> None:
         self._clock = clock
+        self._max_keys = max_keys
         self._lock = threading.Lock()
-        self._state: dict[str, tuple[float, float]] = {}  # key -> (tokens, last_ts)
+        # key -> (tokens, last_ts), least recently used first
+        self._state: OrderedDict[str, tuple[float, float]] = OrderedDict()
 
     def check(self, key_id: str, per_min: int) -> tuple[bool, int, int]:
         rate = per_min / 60.0
@@ -32,11 +41,16 @@ class TokenBucketLimiter:
         with self._lock:
             tokens, last = self._state.get(key_id, (float(per_min), now))
             tokens = min(float(per_min), tokens + (now - last) * rate)
-            if tokens >= 1.0:
+            allowed = tokens >= 1.0
+            if allowed:
                 tokens -= 1.0
-                self._state[key_id] = (tokens, now)
-                return True, int(tokens), 0
             self._state[key_id] = (tokens, now)
+            self._state.move_to_end(key_id)
+            if self._max_keys is not None:
+                while len(self._state) > self._max_keys:
+                    self._state.popitem(last=False)
+            if allowed:
+                return True, int(tokens), 0
             return False, 0, max(1, math.ceil((1.0 - tokens) / rate))
 
 
@@ -182,3 +196,80 @@ def rate_limit(
             },
         )
     return key
+
+
+def normalize_address(raw: str | None) -> str | None:
+    """Canonical bucket key for an address, or None if it is not an IP address.
+
+    Strips an IPv4 port or [v6]:port, maps IPv4-mapped IPv6 to IPv4, and buckets IPv6 by /64.
+    """
+    if not raw:
+        return None
+    raw = raw.strip()
+    if raw.startswith("["):
+        end = raw.find("]")
+        if end == -1:
+            return None
+        raw = raw[1:end]
+    elif raw.count(":") == 1:  # IPv4:port
+        raw = raw.split(":", 1)[0]
+    try:
+        ip = ipaddress.ip_address(raw.split("%", 1)[0])
+    except ValueError:
+        return None
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+def client_address(request: Request, trusted_hops: int) -> str:
+    """The address the per-address limit is keyed on.
+
+    hops == 0: the connection's address; X-Forwarded-For is ignored (a client can write it).
+    hops == N > 0: the Nth entry from the right of all X-Forwarded-For values, i.e. the one
+    appended by the outermost trusted proxy. The left-most entry is never used. Too few entries
+    or an invalid address fall back to the connection address.
+    """
+    peer = request.client.host if request.client else None
+    # DECISION: a peer that is not an IP (the test client's "testclient") is used as given.
+    fallback = normalize_address(peer) or (peer or "unknown")
+    if trusted_hops <= 0:
+        return fallback
+    entries = [
+        e.strip() for value in request.headers.getlist("x-forwarded-for") for e in value.split(",")
+    ]
+    if len(entries) < trusted_hops:
+        return fallback
+    return normalize_address(entries[-trusted_hops]) or fallback
+
+
+IP_LIMITER_MAX_KEYS = 10_000
+
+
+class IpRateLimitMiddleware(BaseHTTPMiddleware):
+    """Per-client-address token bucket on /v1/*, checked before authentication (spec 13).
+
+    Kept in process memory with a bounded number of addresses. The address is never logged.
+    """
+
+    async def dispatch(self, request, call_next):
+        settings = request.app.state.settings
+        per_min = settings.ip_rate_limit_per_min
+        if per_min > 0 and request.url.path.startswith("/v1/") and request.method != "OPTIONS":
+            ip = client_address(request, settings.ip_rate_limit_trusted_proxy_hops)
+            allowed, _, retry = request.app.state.ip_limiter.check(f"ip:{ip}", per_min)
+            if not allowed:
+                from moderation_api.observability import RATE_LIMITED
+
+                RATE_LIMITED.inc()
+                resp = problem(
+                    request,
+                    429,
+                    "rate_limited",
+                    f"{per_min} requests per minute allowed per client address",
+                )
+                resp.headers["Retry-After"] = str(retry)
+                return resp
+        return await call_next(request)

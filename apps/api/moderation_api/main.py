@@ -12,7 +12,12 @@ from moderation_api.ids import new_id
 from moderation_api.langid import build_langid
 from moderation_api.logs import AccessLogMiddleware, configure_logging
 from moderation_api.observability import GovernanceCollector, setup_metrics
-from moderation_api.ratelimit import build_limiter
+from moderation_api.ratelimit import (
+    IP_LIMITER_MAX_KEYS,
+    IpRateLimitMiddleware,
+    TokenBucketLimiter,
+    build_limiter,
+)
 from moderation_api.routers import (
     feedback,
     health,
@@ -46,6 +51,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title="Moderation API", version="1.0.0")
+    # Added first = innermost: its 429s still get X-Request-Id, CORS headers, an access-log line
+    # and HTTP metrics from the middleware around it.
+    app.add_middleware(IpRateLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(
@@ -79,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if problems:
             raise RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: " + "; ".join(problems))
     app.state.limiter = build_limiter(settings, app.state.session_factory)
+    app.state.ip_limiter = TokenBucketLimiter(max_keys=IP_LIMITER_MAX_KEYS)
     app.state.key_cache = KeyCache()
     app.state.langid = build_langid(settings)
     app.include_router(health.router)

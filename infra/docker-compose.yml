@@ -21,6 +21,7 @@ services:
       TEXT_MODEL_PATH: /artifacts/text
       ENV: dev
       RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-memory}
+      IP_RATE_LIMIT_PER_MIN: ${IP_RATE_LIMIT_PER_MIN:-200} # 0 for load tests from one machine
       IMAGE_DETECTOR_URL: ${IMAGE_DETECTOR_URL:-}
       DETECTOR_SHARED_TOKEN: ${DETECTOR_SHARED_TOKEN:-}
       REQUIRE_DETECTORS: ${REQUIRE_DETECTORS:-text}

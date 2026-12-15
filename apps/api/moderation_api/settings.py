@@ -1,7 +1,7 @@
 import re
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +39,10 @@ class Settings(BaseSettings):
 
     rate_limit_default_per_min: int = 60
     rate_limit_backend: str = "memory"
+    # Global per-client-address limit on /v1/* in front of auth (spec 13); 0 disables.
+    ip_rate_limit_per_min: int = Field(200, ge=0)
+    # Proxies in front of the API that append to X-Forwarded-For. 0: ignore the header.
+    ip_rate_limit_trusted_proxy_hops: int = Field(0, ge=0)
     # Longest a Postgres rate-limit check may take before the request gets 503.
     rate_limit_timeout_s: float = 5.0
     max_text_chars: int = 10000

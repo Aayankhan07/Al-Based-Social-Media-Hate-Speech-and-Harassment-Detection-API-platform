@@ -6,7 +6,7 @@
 
 ## Run
 
-The load key needs a high rate limit, or the run measures 429s:
+The load key needs a high rate limit, and the API needs `IP_RATE_LIMIT_PER_MIN=0` (k6 sends from one address; the default is 200 requests per minute per address), or the run measures 429s:
 
     docker compose -f infra/docker-compose.yml exec db psql -U postgres -d moderation \
       -c "update api_keys set rate_limit_per_min = 100000 where prefix = '<prefix>'"

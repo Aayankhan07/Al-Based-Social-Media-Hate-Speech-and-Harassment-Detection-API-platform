@@ -72,6 +72,18 @@ The API verifies console sessions with whichever signing method the project uses
 | `SHADOW_TEXT_MODEL_PATH` | variable | `./artifacts/text-shadow` (default) |
 | `CORS_ORIGINS` | variable | `https://<console>.vercel.app` |
 | `ONNX_THREADS` | variable | `2` |
+| `IP_RATE_LIMIT_PER_MIN` | variable | `0` on first deploy (see "Per-address limit" below) |
+| `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS` | variable | `0` until the checks below pass |
+
+**Per-address limit (`IP_RATE_LIMIT_PER_MIN`).** Behind Hugging Face's proxy, uvicorn may see only the proxy's address, so the default 200/min would be shared by every caller. Procedure:
+
+1. First deploy: set `IP_RATE_LIMIT_PER_MIN=0`. The per-key limits stay active.
+2. The owner may then enable it: set `IP_RATE_LIMIT_PER_MIN=200` and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=1` and restart the Space. Run two checks with a bad key (each request answers `401` until the limit is hit):
+   - (a) Exceed the limit from network A (more than 200 requests in a minute, expect `429`). Then send one request from network B (another connection, for example a phone hotspot). It must still get `401`. If it gets `429`, all callers share one bucket: increase `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS`.
+   - (b) Exceed the limit from network A again, then send requests with a made-up, changing `X-Forwarded-For` header (`curl -H "X-Forwarded-For: 1.2.3.$RANDOM"`). They must still get `429`. If they get `401`, the hop count is too large and the header is under the client's control: decrease it.
+3. Keep it enabled only if both checks hold; otherwise set `IP_RATE_LIMIT_PER_MIN=0` again. The Space's real hop count is not known here, so no value is promised.
+
+Server-side callers share one address: the console on Vercel sends all its users' API calls from a few addresses, and k6 sends from one machine. Raise or disable the limit for load tests (`IP_RATE_LIMIT_PER_MIN=0` in `apps/api/.env`, or the `api` service environment in `infra/docker-compose.yml`). The limit is per process and holds at most 10,000 addresses.
 
 At start the container runs `scripts/fetch_artifacts.py` (downloads `text/` and `langid/` from `HF_MODEL_REPO` when `artifacts/text/model.onnx` is missing), then `alembic upgrade head`, then uvicorn on port 8000.
 
