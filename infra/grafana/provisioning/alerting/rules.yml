@@ -1,0 +1,114 @@
+# Alert rules from spec 11. Contact points are configured by the owner (docs/deploy.md).
+# DECISION: error rate = share of 5xx over 5 min, for 5 min; drift = |neutral share over 1 h -
+# neutral share over 7 d| > 0.15 (7-day mean weighted by request count), for 30 min. No data is
+# OK: no traffic is not an incident. With traffic but no neutral series the 1 h numerator is 0
+# (`or vector(0)`), so the largest possible drift still fires.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: moderation
+    folder: Moderation
+    interval: 1m
+    rules:
+      - uid: moderation-text-p95
+        title: Text p95 latency above 500 ms
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: p95 latency of POST /v1/moderate/text has been above 500 ms for 10 minutes.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{handler="/v1/moderate/text"}[5m])))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0.5] }
+      - uid: moderation-error-rate
+        title: Error rate above 2 %
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: More than 2 % of API responses were 5xx over the last 5 minutes.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'sum(rate(http_requests_total{status="5xx"}[5m])) / sum(rate(http_requests_total[5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0.02] }
+      - uid: moderation-neutral-drift
+        title: Neutral share moved more than 15 points from its 7-day mean
+        condition: C
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: Label distribution drift (proxy for data drift); check the drift panel and recent traffic.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 'abs(((sum(rate(moderation_label_total{label="neutral"}[1h])) or vector(0)) / sum(rate(moderation_label_total[1h]))) - (sum(rate(moderation_label_total{label="neutral"}[7d])) / sum(rate(moderation_label_total[7d]))))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0.15] }

@@ -1,0 +1,106 @@
+{
+  "uid": "moderation",
+  "title": "Moderation API",
+  "tags": ["moderation"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Requests per second by endpoint",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum by (handler) (rate(http_requests_total{handler=~\"/v1/.*\"}[5m]))", "legendFormat": "{{handler}}" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Latency p50 / p95 / p99 by endpoint",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le, handler) (rate(http_request_duration_seconds_bucket{handler=~\"/v1/moderate/.*\"}[5m])))", "legendFormat": "{{handler}} p50" },
+        { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket{handler=~\"/v1/moderate/.*\"}[5m])))", "legendFormat": "{{handler}} p95" },
+        { "refId": "C", "expr": "histogram_quantile(0.99, sum by (le, handler) (rate(http_request_duration_seconds_bucket{handler=~\"/v1/moderate/.*\"}[5m])))", "legendFormat": "{{handler}} p99" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Error rate (5xx share)",
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(http_requests_total{status=\"5xx\"}[5m])) / sum(rate(http_requests_total[5m]))", "legendFormat": "5xx share" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Label distribution over time",
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "custom": { "stacking": { "mode": "percent" } } }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum by (label) (rate(moderation_label_total[1h]))", "legendFormat": "{{label}}" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Neutral share: last hour vs 7-day mean",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "(sum(rate(moderation_label_total{label=\"neutral\"}[1h])) or vector(0)) / sum(rate(moderation_label_total[1h]))", "legendFormat": "last hour" },
+        { "refId": "B", "expr": "sum(rate(moderation_label_total{label=\"neutral\"}[7d])) / sum(rate(moderation_label_total[7d]))", "legendFormat": "7-day mean" }
+      ]
+    },
+    {
+      "id": 6, "type": "stat", "title": "Review queue depth",
+      "gridPos": { "x": 0, "y": 16, "w": 6, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "targets": [ { "refId": "A", "expr": "max(review_queue_depth)", "legendFormat": "pending" } ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Shadow agreement",
+      "gridPos": { "x": 6, "y": 16, "w": 6, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "max by (model_version) (shadow_agreement_ratio)", "legendFormat": "{{model_version}}" },
+        { "refId": "B", "expr": "max by (model_version) (shadow_predictions_count)", "legendFormat": "{{model_version}} n", "hide": true }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Detector latency p95",
+      "gridPos": { "x": 12, "y": 16, "w": 6, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, detector) (rate(detector_latency_seconds_bucket[5m])))", "legendFormat": "{{detector}}" }
+      ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Detector errors and rate-limited requests",
+      "gridPos": { "x": 18, "y": 16, "w": 6, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum by (detector) (rate(detector_errors_total[5m]))", "legendFormat": "{{detector}} errors" },
+        { "refId": "B", "expr": "sum(rate(rate_limited_total[5m]))", "legendFormat": "429s" },
+        { "refId": "C", "expr": "sum by (reason) (rate(review_items_created_total[1h]))", "legendFormat": "review items: {{reason}}" }
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Drift: weekly macro-F1 on relabelled sample",
+      "gridPos": { "x": 0, "y": 22, "w": 24, "h": 8 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "moderation-db" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "showPoints": "always" } }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT sample_date::timestamp AS \"time\", value AS \"macro-F1\", model_version AS metric FROM metrics_history WHERE detector = 'text' AND metric = 'drift_macro_f1' ORDER BY 1" }
+      ]
+    }
+  ]
+}

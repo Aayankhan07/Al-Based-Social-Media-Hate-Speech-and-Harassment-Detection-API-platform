@@ -1,0 +1,22 @@
+# Local defaults point at the compose services; for a hosted setup set GRAFANA_DB_* to a
+# read-only role (docs/deploy.md). Grafana expands $VARS from its environment.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Moderation DB
+    uid: moderation-db
+    # Older Grafana versions call this plugin "postgres"; use that id if provisioning rejects it.
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: $GRAFANA_DB_HOST
+    user: $GRAFANA_DB_USER
+    jsonData:
+      database: $GRAFANA_DB_NAME
+      sslmode: $GRAFANA_DB_SSLMODE
+    secureJsonData:
+      password: $GRAFANA_DB_PASSWORD
