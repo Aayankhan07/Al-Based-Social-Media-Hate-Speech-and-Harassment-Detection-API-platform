@@ -148,3 +148,105 @@ All commands run from the repository root with `DATABASE_URL` set to the Supabas
 **Rollback.** `/admin/models` → "Roll back to this" on the previous version (or `promote <old version> active`), download `versions/<old version>/`, upload it to `text/`, restart.
 
 **Retention purge.** Add the repository secret `DATABASE_URL` (pooler URI) in GitHub → Settings → Secrets and variables → Actions. `.github/workflows/purge-inputs.yml` runs daily at 03:17 UTC; run it once by hand (Actions → purge-inputs → Run workflow) and check the log line `purged inputs of N requests`.
+
+## 7. Operations and scale (Phase 6)
+
+Do the steps in order. Nothing here is automatic the first time. Commands run from the repository root unless a step says otherwise.
+
+### 7.1 Connection budget
+
+Supabase's session pooler allows about 15 connections in total. Each API process opens up to `DB_POOL_SIZE + DB_MAX_OVERFLOW`.
+
+1. On every API Space set the variables `DB_POOL_SIZE=4` and `DB_MAX_OVERFLOW=2`. With two replicas that is at most 12 connections, which leaves room for the nightly jobs, the CLI and Grafana. (The defaults 20 and 30 are for local Postgres and would exhaust the pooler.)
+2. Every Postgres connection uses a 10 second connect timeout, so an unreachable database fails a request instead of hanging it.
+3. After a load test, check Supabase → Database → connections.
+
+### 7.2 Shared rate limit
+
+1. Set `RATE_LIMIT_BACKEND=postgres` on the API Space whenever more than one API process serves traffic. A second Space with the same image and the same `DATABASE_URL` is a second replica. The default `memory` backend counts per process, so two replicas would each allow the full rate.
+2. The migration creates `rate_limit_buckets` and locks it down (RLS on, `anon` and `authenticated` revoked). Nothing else to do.
+3. Settings: `RATE_LIMIT_TIMEOUT_S` (default `2.0`) is the longest a check may take. If the database is slow or unreachable the request gets `503 rate_limiter_unavailable` with `Retry-After: 1`; it is never let through unchecked.
+4. Replica clocks are assumed to be in sync (NTP). Hugging Face Spaces and Docker hosts are.
+5. Two Spaces that start at the same moment both run `alembic upgrade head`. Start the first Space, wait until its `/health` answers, then start the second.
+6. Locally, `make replicas` starts `db`, `api` and `api-b` (ports 8000 and 8002) with `RATE_LIMIT_BACKEND=postgres`.
+
+### 7.3 Image detector Space
+
+1. Create a second Docker Space (CPU basic). A Space is public unless you make it private, and a public image Space can be called by anyone, so `DETECTOR_SHARED_TOKEN` must be set on it; without the token the server accepts any caller. (Keep it public with the token: a private Space would also demand a Hugging Face token on every call, which the API does not send.)
+2. In GitHub → Settings → Secrets and variables → Actions add the repository variable `HF_IMAGE_SPACE=<owner>/<image-space-name>`. The `image-space` job in `.github/workflows/deploy-api.yml` then pushes `apps/api` with `Dockerfile.image` as its `Dockerfile` and `infra/hf-space-image/README.md`, after every green CI run on `main` or on manual dispatch. It uses the same `HF_TOKEN` secret (write access) as the API Space; give that token write access to this Space too.
+3. Image Space variables and secrets:
+
+| name | kind | value |
+| --- | --- | --- |
+| `TEXT_DETECTOR` | variable | `onnx` |
+| `IMAGE_DETECTOR` | variable | `clip` |
+| `HF_MODEL_REPO` | variable | `<owner>/moderation-artifacts` |
+| `HF_TOKEN` | secret | read token for the artifacts repo |
+| `DETECTOR_SHARED_TOKEN` | secret | a long random string, for example `openssl rand -hex 32` |
+
+4. Wait for the Space to show `RUNNING`, then:
+
+        curl https://<owner>-<image-space-name>.hf.space/health
+
+   Expect `"status": "ok"`.
+5. On the API Space set:
+
+| name | kind | value |
+| --- | --- | --- |
+| `IMAGE_DETECTOR_URL` | variable | `https://<owner>-<image-space-name>.hf.space` |
+| `DETECTOR_SHARED_TOKEN` | secret | the same value as on the image Space |
+| `IMAGE_DETECTOR` | variable | `none` |
+| `REQUIRE_DETECTORS` | variable | `text` |
+
+   Why `text` and not `text,image`: with `text,image`, a remote outage makes the API's `/health` answer 503 although text moderation still works, and the Space may be restarted for it. With `text` the API stays up and image requests answer 503 `detector_unavailable` while the image Space is down.
+6. If the API Space build used `WITH_IMAGE=1` in Phase 5 (the `sed` line in the workflow's prepare step), remove that line: the API no longer needs torch.
+7. Check the API: `curl https://<owner>-<space-name>.hf.space/health` shows `"image": "ok"` inside `detectors`. Then send one image through the console playground.
+8. With `ENFORCE_ACTIVE_VERSION=true`: a remote image detector that is down when the API starts is skipped with a warning (text keeps serving). One that is up must report the same version as the active `image` row in `model_versions`, or the API refuses to start.
+9. Locally, `make image-detector` starts the `image-detector` container on port 8001. It mounts `./artifacts` read-only, so with `IMAGE_DETECTOR=clip` (the compose default) `artifacts/image` (and `artifacts/text` for `TEXT_DETECTOR=onnx`) must already be in `./artifacts`. Then start the API with `IMAGE_DETECTOR_URL=http://image-detector:8001` (and the same `DETECTOR_SHARED_TOKEN` if you set one).
+
+### 7.4 Usage rollup
+
+1. `.github/workflows/usage-rollup.yml` uses the `DATABASE_URL` repository secret (added in Phase 3). It runs nightly at 00:27 UTC.
+2. Run it once by hand from the Actions tab (usage-rollup → Run workflow). Then `GET /v1/usage` with a key returns the same days as before.
+3. By hand: `make rollup-usage` with `DATABASE_URL` set. To redo one finished day: `cd apps/api && python -m moderation_api.cli rollup-usage --date YYYY-MM-DD`. A date of today or later is refused. If days before that date are missing, they are filled first.
+
+### 7.5 Monitoring
+
+1. Local: `make obs` starts Prometheus on `localhost:9090` and Grafana on `localhost:3001` (user `admin`, password `GRAFANA_ADMIN_PASSWORD` or `admin`). Prometheus scrapes `api:8000` and `api-b:8000`, so start the API first (`make up` starts only `db`; use `docker compose -f infra/docker-compose.yml up -d db api` or `make replicas`).
+2. To watch the deployed API: copy `infra/prometheus/prometheus.space.yml`, replace the placeholder in `targets` with the API Space host (no scheme, for example `<owner>-<space-name>.hf.space`), and start with `PROMETHEUS_CONFIG=prometheus.space.yml make obs`. The `PROMETHEUS_CONFIG` value is a file name inside `infra/prometheus/`, so save your copy there (do not commit the real host if you prefer to keep it private).
+3. `/metrics` is unauthenticated by spec. It shows counts, latencies, label names and model version names; no keys, ids or text.
+4. For the drift panel against Supabase, create a read-only role and an RLS policy in the Supabase SQL editor. The table has RLS on and no policies, so a non-owner role sees no rows without the policy (the Phase 6 migration already enabled RLS and revoked `anon` and `authenticated` on its three tables, so the SQL block in section 2 is not needed for them):
+
+```sql
+CREATE ROLE grafana_reader LOGIN PASSWORD '<choose one>';
+GRANT USAGE ON SCHEMA public TO grafana_reader;
+GRANT SELECT ON public.metrics_history TO grafana_reader;
+CREATE POLICY grafana_reader_select ON public.metrics_history FOR SELECT TO grafana_reader USING (true);
+```
+
+5. Start Grafana with these variables in the environment of `make obs`: `GRAFANA_DB_HOST=<pooler host>:<port>`, `GRAFANA_DB_NAME=postgres`, `GRAFANA_DB_USER=grafana_reader` (plus the pooler's user suffix if it uses one), `GRAFANA_DB_PASSWORD=<the password above>`, `GRAFANA_DB_SSLMODE=require`.
+6. Alerts: in Grafana → Alerting → Contact points add one (for example email; this needs SMTP settings in Grafana) and route the `Moderation` folder to it. The three rules are text p95 latency above 500 ms, error rate above 2 %, and neutral share moved more than 15 points from its 7-day mean. The neutral-drift rule can be noisy until Prometheus has 7 days of history (retention is 15 days).
+7. A hosted Grafana or Prometheus works the same way with `infra/grafana/moderation.json`, `infra/grafana/provisioning/` and `infra/prometheus/` imported; the choice of host is the owner's.
+
+### 7.6 Weekly drift sample
+
+Every week, on the same weekday. `DATABASE_URL` is the production pooler URI (section 2) with the `postgresql+psycopg://` scheme.
+
+1. `DATABASE_URL=<prod> make drift-sample`. This writes `data/drift/<date>/to_label.csv`, `predictions.jsonl` and `meta.json`. It refuses to overwrite a `to_label.csv` that already exists (it may hold labels); `python -m moderation_ml.eval.drift sample --out-root ../data/drift --force` from `ml/` overrides that.
+2. Open `data/drift/<date>/to_label.csv` and fill `gold_label` without looking at the model's output (`skip` for unusable rows).
+3. `DATABASE_URL=<prod> make drift-record DATE=<date>` (the date as `YYYY-MM-DD`, the folder name).
+4. `DATABASE_URL=<prod> make drift-history` prints the series. Never commit `data/drift/`.
+5. After four weeks the drift panel shows four points.
+
+### 7.7 GPU demonstration (once)
+
+On a GPU host of your choice (Modal, RunPod, HF Spaces GPU or similar; it may be paid):
+
+1. Build, with the CUDA wheel index that matches the host driver (from pytorch.org):
+
+        docker build -f apps/api/Dockerfile.image --build-arg TORCH_INDEX=<CUDA wheel index> -t moderation-image-gpu apps/api
+
+2. Run it with `--gpus all` (or the host's equivalent), port 8001, and the environment `IMAGE_DEVICE=cuda`, `TEXT_DETECTOR=onnx`, `IMAGE_DETECTOR=clip`, `HF_MODEL_REPO`, `HF_TOKEN`, `DETECTOR_SHARED_TOKEN`.
+3. Check `curl http://<host>:8001/health` shows `"device": "cuda"`.
+4. Point a local API at it (`IMAGE_DETECTOR_URL=<gpu host url>`, same `DETECTOR_SHARED_TOKEN`) and run `infra/k6/image.js` as described in `infra/k6/README.md`.
+5. Save the summary as `infra/k6/results/<date>-gpu/image.json`, record p50/p95 and the host type in `docs/phase-reports/phase6.md`, then tear the host down.

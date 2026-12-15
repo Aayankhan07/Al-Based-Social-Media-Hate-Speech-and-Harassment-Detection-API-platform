@@ -54,3 +54,17 @@ drift-record:
 
 drift-history:
 	cd $(ML) && python -m moderation_ml.eval.drift history
+
+.PHONY: obs replicas image-detector rollup-usage
+
+obs:
+	docker compose -f infra/docker-compose.yml --profile obs up -d prometheus grafana
+
+replicas:
+	RATE_LIMIT_BACKEND=postgres docker compose -f infra/docker-compose.yml --profile replicas up -d --build db api api-b
+
+image-detector:
+	docker compose -f infra/docker-compose.yml --profile image up -d --build image-detector
+
+rollup-usage:
+	cd $(API) \&\& python -m moderation_api.cli rollup-usage

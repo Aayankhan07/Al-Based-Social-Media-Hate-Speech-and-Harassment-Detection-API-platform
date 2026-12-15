@@ -80,6 +80,8 @@ Exit criteria:
 
 Spec: `11-infra-devops-observability.md`.
 
+Plan: `docs/superpowers/plans/2026-12-10-phase6-ops-scale.md`
+
 Exit criteria:
 - [ ] `/metrics`, Grafana dashboard, alerts configured; drift monitor has ≥ 4 weekly samples plotted.
 - [ ] Image detector in its own container via `HttpDetector`; `RATE_LIMIT_BACKEND=postgres` works with 2 API replicas.

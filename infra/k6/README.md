@@ -40,3 +40,7 @@ Images come from git-ignored `data/` (synthetic images or Hateful Memes dev imag
       -e IMAGES=../../data/k6-images/a.jpg,../../data/k6-images/b.jpg -e ITERATIONS=100 infra/k6/image.js
 
 Check the result with `k6 inspect -e IMAGES=../../data/k6-images/a.jpg infra/k6/image.js` (parses the script without sending requests). Server-side `latency_ms` p50/p95 for `endpoint = 'image'` in the same window is the figure to record in `docs/phase-reports/phase5.md`.
+
+## Image detector on GPU (Phase 6)
+
+The one-off GPU demonstration reuses `image.js` against an API that points `IMAGE_DETECTOR_URL` at the GPU host. The steps are in `docs/deploy.md` section 7.7. Save the summary as `results/<date>-gpu/image.json`.
