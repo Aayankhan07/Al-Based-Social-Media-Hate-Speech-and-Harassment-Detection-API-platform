@@ -43,3 +43,14 @@ API_BASE_URL ?= http://localhost:8000
 
 load:
 	k6 run -e API_BASE_URL=$(API_BASE_URL) -e API_KEY=$(API_KEY) infra/k6/text.js
+
+.PHONY: drift-sample drift-record drift-history
+
+drift-sample:
+	cd $(ML) && python -m moderation_ml.eval.drift sample --out-root ../data/drift
+
+drift-record:
+	cd $(ML) && python -m moderation_ml.eval.drift record --dir ../data/drift/$(DATE)
+
+drift-history:
+	cd $(ML) && python -m moderation_ml.eval.drift history
