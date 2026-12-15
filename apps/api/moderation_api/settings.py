@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 
 from pydantic import field_validator
@@ -54,6 +55,14 @@ class Settings(BaseSettings):
     db_max_overflow: int = 30
     supabase_url: str = ""
     supabase_jwt_secret: str = ""
+
+    @field_validator("image_device")
+    @classmethod
+    def _device(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not re.fullmatch(r"cpu|cuda(:\d+)?", v):
+            raise ValueError("IMAGE_DEVICE must be cpu, cuda or cuda:<n>")
+        return v
 
     @field_validator("database_url")
     @classmethod

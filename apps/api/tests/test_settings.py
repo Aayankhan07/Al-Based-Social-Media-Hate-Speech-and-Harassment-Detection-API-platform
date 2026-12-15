@@ -1,3 +1,5 @@
+import pytest
+
 from moderation_api.settings import Settings
 
 
@@ -22,3 +24,17 @@ def test_plain_postgres_url_uses_psycopg_driver(monkeypatch):
     assert Settings(_env_file=None).database_url == "postgresql+psycopg://u:p@host/db"
     monkeypatch.setenv("DATABASE_URL", "sqlite:///x.db")
     assert Settings(_env_file=None).database_url == "sqlite:///x.db"
+
+
+@pytest.mark.parametrize(
+    "given,expected",
+    [("cpu", "cpu"), ("CUDA", "cuda"), (" cuda:1 ", "cuda:1"), ("cuda:0", "cuda:0")],
+)
+def test_image_device_accepts_cpu_and_cuda(given, expected):
+    assert Settings(_env_file=None, image_device=given).image_device == expected
+
+
+@pytest.mark.parametrize("bad", ["gpu", "cuda:", "cuda:x", "mps", "", "cuda:-1"])
+def test_image_device_rejects_anything_else(bad):
+    with pytest.raises(ValueError, match="IMAGE_DEVICE"):
+        Settings(_env_file=None, image_device=bad)
