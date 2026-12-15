@@ -245,6 +245,8 @@ Response `202`: `{ "feedback_id": "fb_01J...", "status": "received" }`.
 
 Query: `from` (date), `to` (date), default last 30 days.
 
+<!-- added during Phase 6 --> Days up to the latest materialised day are read from `usage_daily` (nightly job); later days, normally today, are counted from `requests` at request time. Days are UTC.
+
 ```json
 {
   "key_prefix": "mk_live_8Hf",

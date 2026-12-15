@@ -1,16 +1,34 @@
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import Date, func
 from sqlalchemy.orm import Session
 
 from moderation_api.auth import ApiKeyContext, require_api_key
-from moderation_api.db.models import RequestRecord
+from moderation_api.db.models import UsageDaily
 from moderation_api.db.session import get_db
 from moderation_api.detectors.base import LABELS
 from moderation_api.schemas.usage import UsageDay, UsageResponse
+from moderation_api.services.usage import as_date, usage_rows, watermark
 
 router = APIRouter(prefix="/v1")
+
+
+def _rows(db: Session, key_id: str, from_: date, to: date) -> list[tuple[date, str, str, int]]:
+    """Days up to the usage_daily watermark from the table; later days live from requests."""
+    mark = watermark(db)
+    rows: list[tuple[date, str, str, int]] = []
+    if mark is not None and from_ <= mark:
+        stored = (
+            db.query(UsageDaily.date, UsageDaily.endpoint, UsageDaily.label, UsageDaily.count)
+            .filter(UsageDaily.api_key_id == key_id)
+            .filter(UsageDaily.date >= from_, UsageDaily.date <= min(to, mark))
+            .all()
+        )
+        rows += [(as_date(d), e, lbl, n) for d, e, lbl, n in stored]
+    live_from = max(from_, mark + timedelta(days=1)) if mark is not None else from_
+    if live_from <= to:
+        rows += [(d, e, lbl, n) for d, _k, e, lbl, n in usage_rows(db, live_from, to, key_id)]
+    return rows
 
 
 @router.get("/usage", response_model=UsageResponse, response_model_by_alias=True)
@@ -22,20 +40,16 @@ def usage(
 ) -> UsageResponse:
     to = to or datetime.now(UTC).date()
     from_ = from_ or (to - timedelta(days=30))
-    # Typed as Date so the bounds bind as DATE on Postgres (psycopg 3 does not cast VARCHAR).
-    day = func.date(RequestRecord.created_at, type_=Date)
-    rows = (
-        db.query(day, RequestRecord.endpoint, RequestRecord.label, func.count())
-        .filter(RequestRecord.api_key_id == key.id)
-        .filter(day >= from_, day <= to)
-        .group_by(day, RequestRecord.endpoint, RequestRecord.label)
-        .all()
-    )
     days: dict[str, UsageDay] = {}
-    for d, endpoint, label, n in rows:
-        d = str(d)
+    for d, endpoint, label, n in _rows(db, key.id, from_, to):
         u = days.setdefault(
-            d, UsageDay(date=d, requests=0, by_endpoint={}, by_label={lbl: 0 for lbl in LABELS})
+            d.isoformat(),
+            UsageDay(
+                date=d.isoformat(),
+                requests=0,
+                by_endpoint={},
+                by_label={lbl: 0 for lbl in LABELS},
+            ),
         )
         u.requests += n
         u.by_endpoint[endpoint] = u.by_endpoint.get(endpoint, 0) + n
