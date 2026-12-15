@@ -54,7 +54,7 @@ Pending: date, video, selectors that needed changes.
 
 ## Known gaps
 
-The full list, with severity and owner, is in `docs/security-review.md` (Findings F1 to F23, all open at the time of writing; the ones that need an owner decision or a fix are marked there). The ones that matter most for release:
+The full list, with severity and owner, is in `docs/security-review.md` (Findings F1 to F27; F17 (workflow deploy condition and permissions), F21, the prefix retry in F24 and part (a) of F27 are fixed on this branch and not live until it is merged, the rest are open; the ones that need an owner decision or a fix are marked there). The ones that matter most for release:
 
 - F1 and F2: the per-address limit is off at first deploy, so invalid keys are not throttled until the owner runs the two checks.
 - F4: text and thread request bodies are not size-capped before parsing.
