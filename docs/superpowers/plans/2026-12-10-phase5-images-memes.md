@@ -1307,21 +1307,21 @@ git commit -m "feat(ml): image evaluation (AUROC, macro-F1, OCR word accuracy) a
 
 No new code. Produces the artifact and the numbers for the report. Run from the repo root on the laptop (CPU). Caches live on `D:` as set up in Phase 1.
 
-- [ ] **Step 1 (owner): get Hateful Memes.** Accept the dataset licence on the page you download it from and place the release as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`. Do not commit anything under `data/`.
-- [ ] **Step 2: unify.** `python -m moderation_ml.image.memes hateful` → expect about 8,500 train, 500 dev, 1,000 test records (exact counts depend on the release). Commit `ml/data/manifests/hateful_memes.sha256`.
+- [x] **Step 1 (owner): get Hateful Memes.** Accept the dataset licence on the page you download it from and place the release as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`. Do not commit anything under `data/`.
+- [x] **Step 2: unify.** `python -m moderation_ml.image.memes hateful` → expect about 8,500 train, 500 dev, 1,000 test records (exact counts depend on the release). Commit `ml/data/manifests/hateful_memes.sha256`.
 - [ ] **Step 3 (owner + second annotator): own memes.** Follow `ml/moderation_ml/label/meme_guideline.md`; produce `data/raw/own_memes/{img/, labels_a.csv, labels_b.csv}`. Run `python -m moderation_ml.image.memes own`; resolve `disagreements.csv` until it exits 0. Record κ per label. Commit `ml/data/manifests/own_memes.sha256`. (If own memes are not ready yet, continue with Hateful Memes only and re-run Steps 4–5 later.)
-- [ ] **Step 4: train.**
+- [x] **Step 4: train.**
   ```bash
   python -m moderation_ml.train.finetune_meme --memes data/processed/memes/hateful_memes.jsonl data/processed/memes/own_memes.jsonl
   ```
   Expected: prints the config with `alpha`; writes `data/artifacts/image/`. First run downloads CLIP (~600 MB) and embeds ~9,000 images (tens of minutes on CPU; cached afterwards).
-- [ ] **Step 5: evaluate.**
+- [x] **Step 5: evaluate.**
   ```bash
   python -m moderation_ml.eval.evaluate_image --memes data/processed/memes/hateful_memes.jsonl data/processed/memes/own_memes.jsonl --ocr-sample data/raw/own_memes/ocr_sample.csv
   ```
   (`ocr_sample.csv`: 100 Urdu-script images, columns `file,reference`, hand-checked.) Expected: writes `metrics.json` and `version.txt` (`image-clip-…`). Exit check: `dev.per_dataset.hateful_memes.auroc ≥ 0.75`.
-- [ ] **Step 6: upload.** `hf upload Aynkhn/moderation-artifacts data/artifacts/image image --repo-type model` (private repo, same as text).
-- [ ] **Step 7: report.** Create `docs/phase-reports/phase5.md` with: dataset counts, κ per label, α, metrics table (AUROC, macro-F1, accuracy per dataset and split), Urdu OCR word accuracy, version. Commit it with the manifests:
+- [x] **Step 6: upload.** `hf upload Aynkhn/moderation-artifacts data/artifacts/image image --repo-type model` (private repo, same as text).
+- [x] **Step 7: report.** Create `docs/phase-reports/phase5.md` with: dataset counts, κ per label, α, metrics table (AUROC, macro-F1, accuracy per dataset and split), Urdu OCR word accuracy, version. Commit it with the manifests:
   ```bash
   git add ml/data/manifests/hateful_memes.sha256 ml/data/manifests/own_memes.sha256 docs/phase-reports/phase5.md
   git commit -m "docs: Phase 5 meme dataset manifests and first image model metrics"
@@ -2334,7 +2334,7 @@ Registry — add the `clip` branch before `elif s.image_detector == "none":`:
 Run: `cd apps/api && pytest tests/test_image_clip.py tests/test_bench_image.py -v`
 Expected: PASS with torch installed; `test_image_clip.py` SKIPPED in an environment without torch (CI api job).
 
-- [ ] **Step 6: Real-artifact check (local, after Task 7)**
+- [x] **Step 6: Real-artifact check (local, after Task 7)**
 
   Open: needs the trained artifact / owner deploy.
 
@@ -2837,7 +2837,7 @@ export function handleSummary(data) {
 
 Images used for the run are synthetic or Hateful Memes dev images from `data/` (never committed).
 
-- [ ] **Step 2: Deploy.** Set Space variables `IMAGE_DETECTOR=clip`, `REQUIRE_DETECTORS=text,image`; first build locally (`docker build --build-arg WITH_IMAGE=1 apps/api`), then re-add the `sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` line to `.github/workflows/deploy-api.yml` and push to `main` (or upload manually with the same `sed`). Set `IMAGE_DETECTOR=clip` only after `image/` (with `version.txt`) is uploaded to `HF_MODEL_REPO`, otherwise startup fails for all detectors. Wait for `RUNNING`; `curl https://<space>.hf.space/health` → `"image": "ok"`.
+- [x] **Step 2: Deploy.** Set Space variables `IMAGE_DETECTOR=clip`, `REQUIRE_DETECTORS=text,image`; first build locally (`docker build --build-arg WITH_IMAGE=1 apps/api`), then re-add the `sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile` line to `.github/workflows/deploy-api.yml` and push to `main` (or upload manually with the same `sed`). Set `IMAGE_DETECTOR=clip` only after `image/` (with `version.txt`) is uploaded to `HF_MODEL_REPO`, otherwise startup fails for all detectors. Wait for `RUNNING`; `curl https://<space>.hf.space/health` → `"image": "ok"`.
 - [ ] **Step 3: Smoke test.** From the console playground Image tab, moderate three images (one neutral photo, one English meme, one Urdu-script meme). Record label, OCR text quality, regions shown, latency.
 - [ ] **Step 4: Latency.** Run `k6 run -e API_BASE_URL=… -e API_KEY=… -e IMAGES=a.jpg,b.jpg,… infra/k6/image.js` and query server-side `latency_ms` p50/p95 for `endpoint = 'image'` in that window. Exit check: p95 < 2 s. If not met, try in order: `ocr_max_side` 768 in `config.json`, `ONNX_THREADS`/torch threads = 2, then document.
 - [ ] **Step 5: Report and gates.** Complete `docs/phase-reports/phase5.md` (metrics from Task 7, bench from Task 11, k6 and smoke results from this task, known gaps). Tick the Phase 5 boxes in `docs/spec/14-roadmap-gates.md` that are met (leave others open with a one-line reason). In `docs/superpowers/plans/README.md` set Phase 5 status to `done` or `in progress`.
@@ -2855,10 +2855,10 @@ git commit -m "docs: Phase 5 deployment, latency and exit status"
 ## Phase 5 exit checklist
 
 - [ ] `/v1/moderate/image` live with OCR (en + ur), CLIP fusion, spans + regions (Tasks 10–12, 15)
-- [ ] AUROC ≥ 0.75 on Hateful Memes dev-seen (Task 7)
+- [x] AUROC ≥ 0.75 on Hateful Memes dev-seen (Task 7)
 - [ ] `own_memes` 300–500 labelled, κ reported, macro-F1 reported (Tasks 2, 7)
 - [ ] p95 < 2 s on CPU (Tasks 11, 15)
-- [ ] Playground Image tab with region overlay; Playwright passes (Task 14)
+- [x] Playground Image tab with region overlay; Playwright passes (Task 14)
 
 ## Self-review notes
 

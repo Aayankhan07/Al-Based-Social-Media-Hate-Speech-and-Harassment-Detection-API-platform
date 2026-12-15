@@ -72,9 +72,9 @@ Plan: `docs/superpowers/plans/2026-12-10-phase5-images-memes.md`
 Spec: `07-image-detector.md`.
 
 Exit criteria:
-- [ ] `/v1/moderate/image` live with OCR (en + ur), CLIP fusion, spans + regions.
-- [ ] AUROC ≥ 0.75 on Hateful Memes dev; `own_memes` (300–500) labelled and reported; p95 < 2 s.
-- [ ] Playground image tab with region overlay.
+- [ ] `/v1/moderate/image` live with OCR (en + ur), CLIP fusion, spans + regions. — live; Urdu OCR not yet checked on a real meme.
+- [ ] AUROC ≥ 0.75 on Hateful Memes dev; `own_memes` (300–500) labelled and reported; p95 < 2 s. — AUROC 0.7505 met; `own_memes` not labelled; p95 10.1 s on the laptop (`docs/phase-reports/phase5.md`).
+- [x] Playground image tab with region overlay.
 
 ## Phase 6 — Operations and scale
 
