@@ -94,3 +94,12 @@ def test_enforced_start_checks_a_remote_detector_that_is_up(tmp_path, monkeypatc
     url = _db(tmp_path, [_mv("text-stub-0.0.1", "active")])
     with pytest.raises(RuntimeError, match="no active image version"):
         create_app(_settings(url, image_detector_url="http://image-detector:8001"))
+
+
+def test_local_detector_with_empty_version_still_blocks_start(tmp_path, monkeypatch):
+    from moderation_api.detectors.stub import StubTextDetector
+
+    monkeypatch.setattr(StubTextDetector, "version", "")
+    url = _db(tmp_path, [_mv("text-stub-0.0.1", "active")])
+    with pytest.raises(RuntimeError, match="not the active version"):
+        create_app(_settings(url))

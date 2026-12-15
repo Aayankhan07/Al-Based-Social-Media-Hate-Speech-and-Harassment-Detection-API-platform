@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from moderation_api.detectors.base import DetectorInput, DetectorOutput, Explanation
 from moderation_api.detectors.image_utils import InvalidImage
-from moderation_api.detectors.registry import DetectorUnavailable
+from moderation_api.detectors.registry import DetectorRegistry, DetectorUnavailable
 from moderation_api.detectors.wire import encode_input
 
 log = logging.getLogger(__name__)
@@ -58,16 +58,23 @@ class HttpDetector:
             return (True, version) if isinstance(version, str) else (False, None)
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             return False, None
+        except Exception:
+            # e.g. RuntimeError from a closed client: unhealthy, never a stuck single-flight flag.
+            log.exception("%s detector health probe crashed", self.name)
+            return False, None
 
     def _check(self) -> bool:
-        healthy, version = self._probe()
-        with self._lock:
-            self._healthy = healthy
-            if version:
-                self.version = version
-            self._checked_at = self._clock()
-            self._checking = False
-            return healthy
+        healthy, version = False, None
+        try:
+            healthy, version = self._probe()
+        finally:
+            with self._lock:
+                self._healthy = healthy
+                if version:
+                    self.version = version
+                self._checked_at = self._clock()
+                self._checking = False
+        return healthy
 
     def health(self) -> bool:
         with self._lock:
@@ -104,7 +111,14 @@ class HttpDetector:
 
     def predict(self, inp: DetectorInput) -> DetectorOutput:
         out = self._validated(DetectorOutput, "/v1/predict", encode_input(inp))
-        self.version = out.model_version
+        try:
+            DetectorRegistry.validate_output(out)
+            if not out.model_version:
+                raise ValueError("model_version is empty")
+        except ValueError as e:
+            raise DetectorUnavailable(f"{self.name} detector returned an invalid answer") from e
+        with self._lock:
+            self.version = out.model_version
         return out
 
     def predict_batch(self, inps: list[DetectorInput]) -> list[DetectorOutput]:

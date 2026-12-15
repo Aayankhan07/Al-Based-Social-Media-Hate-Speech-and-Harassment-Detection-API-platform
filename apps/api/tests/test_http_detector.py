@@ -208,3 +208,102 @@ def test_concurrent_predicts_share_one_detector(monkeypatch, remote):
     for th in threads:
         th.join()
     assert errors == []
+
+
+def _scripted_client(predict=None, explain=None, health=None):
+    """MockTransport remote: each argument is a dict (200 body) or an Exception to raise."""
+
+    def handler(request):
+        script = {"/health": health, "/v1/predict": predict, "/v1/explain": explain}[
+            request.url.path
+        ]
+        if isinstance(script, Exception):
+            raise script
+        return httpx.Response(200, json=script)
+
+    return httpx.Client(
+        base_url="http://image-detector:8001", transport=httpx.MockTransport(handler)
+    )
+
+
+_OK_HEALTH = {"status": "ok", "detector": "image", "version": "image-x", "device": "cpu"}
+
+
+def _output(**over):
+    body = {
+        "label": "hate",
+        "scores": {"hate": 0.9, "offensive": 0.0, "harassment": 0.0, "neutral": 0.1},
+        "explanation": {"method": "pending"},
+        "model_version": "image-x",
+    }
+    body.update(over)
+    return body
+
+
+_BAD_OUTPUTS = {
+    "missing_label": _output(scores={"hate": 0.9, "neutral": 0.1}),
+    "bad_sum": _output(scores={"hate": 0.5, "offensive": 0.0, "harassment": 0.0, "neutral": 0.1}),
+    "not_argmax": _output(label="neutral"),
+    "empty_version": _output(model_version=""),
+}
+
+
+@pytest.mark.parametrize("case", list(_BAD_OUTPUTS))
+def test_semantically_invalid_output_is_unavailable(monkeypatch, case):
+    d = _detector(monkeypatch, _scripted_client(health=_OK_HEALTH, predict=_BAD_OUTPUTS[case]))
+    with pytest.raises(DetectorUnavailable, match="invalid answer"):
+        d.predict(DetectorInput(image=PNG))
+    assert d.version == "image-x"  # an empty remote version never overwrites the known one
+
+
+def test_probe_crash_does_not_wedge_health(monkeypatch):
+    t = [0.0]
+    d = _detector(monkeypatch, _scripted_client(health=_OK_HEALTH), clock=lambda: t[0])
+    assert d.health()
+
+    def boom(*a, **k):
+        raise RuntimeError("client closed")
+
+    real_get = d._client.get
+    d._client.get = boom
+    t[0] = 11.0
+    assert d.health() is False
+    d._client.get = real_get
+    t[0] = 22.0
+    assert d.health() is True
+
+
+class TestApiWithScriptedRemote:
+    @pytest.fixture
+    def settings(self, settings):
+        settings.image_detector_url = "http://image-detector:8001"
+        return settings
+
+    def _post(self, client, auth):
+        body = {"image_base64": base64.b64encode(PNG).decode(), "caption": "x"}
+        return client.post("/v1/moderate/image", json=body, headers=auth)
+
+    @pytest.mark.parametrize("case", list(_BAD_OUTPUTS))
+    def test_invalid_remote_output_is_503(self, client, auth, app, case):
+        app.state.registry.get("image")._client = _scripted_client(predict=_BAD_OUTPUTS[case])
+        r = self._post(client, auth)
+        assert r.status_code == 503 and r.json()["type"].endswith("/detector_unavailable")
+
+    def test_read_timeout_is_503(self, client, auth, app):
+        timeout = httpx.ReadTimeout("slow")
+        app.state.registry.get("image")._client = _scripted_client(predict=timeout)
+        r = self._post(client, auth)
+        assert r.status_code == 503 and r.json()["type"].endswith("/detector_unavailable")
+        assert "image-detector" not in r.text
+
+    def test_deferred_explanation_with_remote_down_keeps_the_request(self, client, auth, app, db):
+        from moderation_api.db.models import RequestRecord
+
+        app.state.registry.get("image")._client = _scripted_client(
+            predict=_output(), explain=httpx.ConnectError("refused")
+        )
+        r = self._post(client, auth)
+        assert r.status_code == 200 and r.json()["explanation"]["method"] == "pending"
+        db.expire_all()
+        row = db.get(RequestRecord, r.json()["request_id"])
+        assert row is not None and row.explanation["method"] == "failed"

@@ -36,6 +36,12 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         return response
 
 
+def _is_remote(registry: DetectorRegistry, name: str) -> bool:
+    from moderation_api.detectors.http import HttpDetector
+
+    return isinstance(registry.get(name), HttpDetector)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -62,7 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             loaded = registry.versions()
             # DECISION: a remote detector that was down at start has no version yet ("");
             # it is left out so text keeps serving, as for HttpDetector.load() (spec 04).
-            for name in [n for n, v in loaded.items() if not v]:
+            for name in [n for n, v in loaded.items() if not v and _is_remote(registry, n)]:
                 logging.getLogger(__name__).warning(
                     "ENFORCE_ACTIVE_VERSION: %s detector version unknown (not reachable at start);"
                     " not checked",
