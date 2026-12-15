@@ -40,7 +40,9 @@ class LlamaGuardAdapter:
 
             def generate(text: str) -> str:
                 chat = [{"role": "user", "content": text}]
-                ids = tok.apply_chat_template(chat, return_tensors="pt").to(model.device)
+                ids = tok.apply_chat_template(chat, return_tensors="pt", return_dict=False).to(
+                    model.device
+                )
                 with torch.no_grad():
                     out = model.generate(
                         input_ids=ids,

@@ -113,9 +113,40 @@ def test_ours_adapter_wraps_the_baseline(tmp_path):
     labels = ["hate", "neutral", "harassment", "neutral"]
     TfidfPredictor().fit(texts * 2, labels * 2).save(tmp_path)
     a = OursAdapter("baseline", "tfidf", tmp_path)
-    assert a.name == "baseline" and a.version == "text-tfidf-baseline" and a.hub_id is None
+    import hashlib
+
+    digest = hashlib.sha256((tmp_path / "model.joblib").read_bytes()).hexdigest()[:8]
+    assert a.name == "baseline" and a.hub_id is None
+    assert a.version == f"text-tfidf-baseline-{digest}"
     out = a.predict_texts(["you are vile scum", "nice cat picture"])
     assert len(out) == 2 and all(lbl in LABELS for lbl in out)
+
+
+def test_baseline_version_differs_for_different_artifacts(tmp_path):
+    from moderation_ml.train.baseline_tfidf import TfidfPredictor
+
+    base = ["you are vile scum", "lovely weather today", "go away idiot", "nice cat picture"]
+    labels = ["hate", "neutral", "harassment", "neutral"]
+    d1, d2 = tmp_path / "a", tmp_path / "b"
+    TfidfPredictor().fit(base * 2, labels * 2).save(d1)
+    TfidfPredictor().fit(base[::-1] * 3 + ["scum scum"], labels[::-1] * 3 + ["hate"]).save(d2)
+    # Both artifacts carry the same version.txt, so only the model hash tells them apart.
+    assert (d1 / "version.txt").read_text() == (d2 / "version.txt").read_text()
+    assert (
+        OursAdapter("baseline", "tfidf", d1).version != OursAdapter("baseline", "tfidf", d2).version
+    )
+    assert (
+        OursAdapter("baseline", "tfidf", d1).version == OursAdapter("baseline", "tfidf", d1).version
+    )
+
+
+def test_ours_onnx_version_stays_the_version_file(tmp_path, monkeypatch):
+    import moderation_ml.eval.adapters.ours as mod
+
+    monkeypatch.setattr(mod, "load_predictor", lambda kind, art, mf: object())
+    (tmp_path / "version.txt").write_text("text-xlmr-x\n")
+    (tmp_path / "model.onnx").write_bytes(b"x")
+    assert mod.OursAdapter("ours", "onnx", tmp_path).version == "text-xlmr-x"
 
 
 def test_detoxify_adapter_batches():
@@ -139,6 +170,63 @@ def test_llama_guard_adapter_counts_parse_errors():
     assert a.predict_texts(["a", "b", "c"]) == ["hate", "neutral", "neutral"]
     assert a.errors == 1
     assert a.hub_id == "meta-llama/Llama-Guard-3-8B"
+
+
+def test_llama_guard_parses_categories_on_the_verdict_line():
+    from moderation_ml.eval.adapters.mapping import parse_llama_guard
+
+    assert parse_llama_guard("unsafe S10") == (True, ["S10"])
+    assert parse_llama_guard("unsafe\nS1,S10") == (True, ["S1", "S10"])
+    assert parse_llama_guard("unsafe S1, S2") == (True, ["S1", "S2"])
+    assert parse_llama_guard("safe") == (False, [])
+
+
+def test_llama_guard_chat_template_asks_for_a_tensor_not_a_dict(monkeypatch):
+    import sys
+    import types
+
+    seen = {}
+
+    class Ids:
+        shape = (1, 3)
+
+        def to(self, device):
+            return self
+
+    class Tok:
+        eos_token_id = 0
+
+        def apply_chat_template(self, chat, **kw):
+            seen.update(kw)
+            return Ids()
+
+        def decode(self, ids, skip_special_tokens=True):
+            return "safe"
+
+    class Model:
+        device = "cpu"
+
+        def generate(self, **kw):
+            return [[0, 0, 0, 1]]
+
+    torch = types.ModuleType("torch")
+
+    class _NoGrad:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *a):
+            return False
+
+    torch.no_grad = _NoGrad
+    torch.float16 = "f16"
+    tf = types.ModuleType("transformers")
+    tf.AutoTokenizer = types.SimpleNamespace(from_pretrained=lambda h: Tok())
+    tf.AutoModelForCausalLM = types.SimpleNamespace(from_pretrained=lambda h, **kw: Model())
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", tf)
+    assert LlamaGuardAdapter().predict_texts(["x"]) == ["neutral"]
+    assert seen["return_tensors"] == "pt" and seen["return_dict"] is False
 
 
 def _policies():

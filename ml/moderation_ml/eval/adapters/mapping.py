@@ -44,16 +44,17 @@ def detoxify_label(scores: Mapping[str, float], t: float = THRESHOLD) -> str:
 
 
 def parse_llama_guard(output: str) -> tuple[bool, list[str]]:
-    """First line `safe` or `unsafe`; following lines list categories such as `S1,S10`."""
-    lines = [ln.strip() for ln in output.strip().splitlines() if ln.strip()]
-    if not lines:
+    """Verdict `safe` or `unsafe`, then categories such as `S1,S10` (same line or the next)."""
+    text = output.strip()
+    if not text:
         raise ValueError("empty Llama Guard output")
-    verdict = lines[0].lower()
+    verdict, _, after = text.partition(next(iter(re.findall(r"\s", text)), " "))
+    verdict = verdict.lower()
     if verdict == "safe":
         return False, []
     if verdict != "unsafe":
         raise ValueError(f"unexpected Llama Guard output: {output[:80]!r}")
-    return True, [f"S{n}" for ln in lines[1:] for n in _CATEGORY.findall(ln)]
+    return True, [f"S{n}" for n in _CATEGORY.findall(after)]
 
 
 def llama_guard_label(output: str) -> str:
