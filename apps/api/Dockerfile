@@ -13,4 +13,4 @@ RUN pip install .  && if [ "$WITH_IMAGE" = "1" ]; then       apt-get update && a
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
-CMD ["sh", "-c", "python scripts/fetch_artifacts.py && alembic upgrade head && uvicorn moderation_api.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python scripts/fetch_artifacts.py && alembic upgrade head && uvicorn moderation_api.main:app --host 0.0.0.0 --port 8000 --no-access-log"]

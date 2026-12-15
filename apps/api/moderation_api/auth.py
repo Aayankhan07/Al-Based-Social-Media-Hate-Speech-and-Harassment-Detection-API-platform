@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from moderation_api.db.models import ApiKey
 from moderation_api.db.session import get_db
 from moderation_api.errors import ApiError
+from moderation_api.logs import log_fields
 
 _ALPHABET = string.ascii_letters + string.digits
 PREFIX_LEN = 11
@@ -60,6 +61,11 @@ class KeyCache:
             self._items.pop(prefix, None)
 
 
+def _seen(ctx: ApiKeyContext) -> ApiKeyContext:
+    log_fields()["key_prefix"] = ctx.prefix
+    return ctx
+
+
 def require_api_key(request: Request, db: Session = Depends(get_db)) -> ApiKeyContext:
     header = request.headers.get("authorization", "")
     if not header.startswith("Bearer mk_"):
@@ -70,7 +76,7 @@ def require_api_key(request: Request, db: Session = Depends(get_db)) -> ApiKeyCo
     ttl = request.app.state.settings.api_key_cache_seconds
     hit = cache.get(key[:PREFIX_LEN]) if ttl > 0 else None
     if hit is not None and hmac.compare_digest(hit[0], digest):
-        return hit[1]
+        return _seen(hit[1])
     row = db.query(ApiKey).filter(ApiKey.prefix == key[:PREFIX_LEN]).one_or_none()
     if row is None or not hmac.compare_digest(row.key_hash, digest):
         raise ApiError(401, "unauthorized", "Invalid API key")
@@ -79,4 +85,4 @@ def require_api_key(request: Request, db: Session = Depends(get_db)) -> ApiKeyCo
     ctx = ApiKeyContext(row.id, row.prefix, row.rate_limit_per_min, row.store_inputs)
     if ttl > 0:
         cache.put(row.key_hash, ctx, ttl)
-    return ctx
+    return _seen(ctx)

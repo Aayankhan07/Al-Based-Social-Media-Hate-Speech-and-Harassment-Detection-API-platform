@@ -19,6 +19,7 @@ from prometheus_fastapi_instrumentator.middleware import PrometheusInstrumentato
 from sqlalchemy import event
 
 from moderation_api.db.models import RequestRecord, ReviewItem
+from moderation_api.logs import log_fields
 
 # DECISION: counters are created once per process (module globals); the HTTP metrics get a fresh
 # registry per app so tests can build many apps without "Duplicated timeseries" errors.
@@ -105,6 +106,7 @@ def setup_metrics(app: FastAPI) -> CollectorRegistry:
 @event.listens_for(RequestRecord, "after_insert")
 def _count_request(mapper, connection, target) -> None:
     MODERATION_LABELS.labels(target.endpoint, target.label).inc()
+    log_fields().update(endpoint=target.endpoint, label=target.label)
 
 
 @event.listens_for(ReviewItem, "after_insert")

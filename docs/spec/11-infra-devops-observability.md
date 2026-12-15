@@ -75,6 +75,7 @@ Artifacts are pulled at start by `scripts/fetch_artifacts.py` using `HF_TOKEN`; 
 - Alerts (Grafana rules): p95 text latency > 500 ms for 10 min; error rate > 2%; label distribution drift — share of `neutral` moves > 15 points vs 7-day mean (proxy for data drift).
 - Drift monitor job (`ml/eval/drift.py`, weekly, manual trigger acceptable): sample 100 recent requests with stored input, export for relabelling, compute F1 against the active model, append to `metrics_history` table; plotted on `/evaluation`.
 - Structured JSON logs (`structlog`), one line per request with `request_id`, key prefix, endpoint, label, latency; never raw text at `INFO`.
+  <!-- added during Phase 6 --> One line per HTTP request except `/health` and `/metrics`: `event="request"`, `level`, `timestamp`, `request_id`, `method`, `path`, `status`, `latency_ms`, and when known `key_prefix`, `endpoint`, `label` (`apps/api/moderation_api/logs.py`). Uvicorn's access log is off (`--no-access-log`).
 
 ## Load testing (`infra/k6/`)
 

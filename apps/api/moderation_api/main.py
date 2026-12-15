@@ -8,6 +8,7 @@ from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
 from moderation_api.ids import new_id
 from moderation_api.langid import build_langid
+from moderation_api.logs import AccessLogMiddleware, configure_logging
 from moderation_api.observability import setup_metrics
 from moderation_api.ratelimit import TokenBucketLimiter
 from moderation_api.routers import (
@@ -35,8 +36,10 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    configure_logging(settings.log_level)
     app = FastAPI(title="Moderation API", version="1.0.0")
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(AccessLogMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
