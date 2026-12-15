@@ -15,6 +15,8 @@ Header: `Authorization: Bearer <api_key>`
 - Per key, token bucket: `rate_limit_per_min` tokens (default 60), refilled continuously.
 - Exceeded → `429` `rate_limited` with headers `Retry-After: <seconds>`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`.
 - Every successful response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- <!-- added during Phase 6 --> With `RATE_LIMIT_BACKEND=postgres` the bucket lives in the database and is shared by all API replicas; with `memory` (default) each process has its own bucket.
+- <!-- added during Phase 6 --> With the `postgres` backend, a check that fails or takes longer than `RATE_LIMIT_TIMEOUT_S` (default 2) gives `503` `rate_limiter_unavailable` with `Retry-After: 1`; the request is never let through unchecked.
 
 ## Errors
 
@@ -44,6 +46,7 @@ Errors use RFC 9457 problem details, content type `application/problem+json`:
 | 429 | `rate_limited` | see above |
 | 500 | `internal_error` | unexpected; always logged with `request_id` |
 | 503 | `detector_unavailable` | detector failed health check or timed out |
+| 503 | `rate_limiter_unavailable` | `postgres` rate limiter errored or timed out; `Retry-After: 1` <!-- added during Phase 6 --> |
 
 ## Common response fields
 

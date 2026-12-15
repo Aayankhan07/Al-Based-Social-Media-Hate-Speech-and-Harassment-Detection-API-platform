@@ -32,7 +32,8 @@
 | `TEXT_MODEL_FILE` | `model.onnx` | `model.fp32.onnx` if int8 regressed |
 | `TEXT_EXPLANATIONS` | `deferred` | `deferred` (spans via `GET /v1/requests/{id}/explanation`) or `sync` <!-- added during Phase 1 -->. Also controls whether image explanations (Grad-CAM regions) are deferred or computed inline <!-- added during Phase 5 --> |
 | `RATE_LIMIT_DEFAULT_PER_MIN` | `60` | |
-| `RATE_LIMIT_BACKEND` | `memory` | `memory` or `postgres` (Phase 6) |
+| `RATE_LIMIT_BACKEND` | `memory` | `memory` or `postgres` (Phase 6). <!-- added during Phase 6 --> `postgres` stores buckets in `rate_limit_buckets` (one atomic upsert per request, a single round trip); use it whenever more than one API process serves traffic |
+| `RATE_LIMIT_TIMEOUT_S` | `2` | <!-- added during Phase 6 --> longest a `postgres` rate-limit check may take; on timeout or database error the request gets `503` `rate_limiter_unavailable` |
 | `MAX_TEXT_CHARS` / `MAX_IMAGE_BYTES` / `MAX_THREAD_MESSAGES` | `10000` / `5242880` / `200` | |
 | `REVIEW_SAMPLE_RATE` | `0.01` | |
 | `ENFORCE_ACTIVE_VERSION` | `false` | `true` in prod |

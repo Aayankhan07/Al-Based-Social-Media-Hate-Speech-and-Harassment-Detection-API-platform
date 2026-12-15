@@ -10,7 +10,7 @@ from moderation_api.ids import new_id
 from moderation_api.langid import build_langid
 from moderation_api.logs import AccessLogMiddleware, configure_logging
 from moderation_api.observability import GovernanceCollector, setup_metrics
-from moderation_api.ratelimit import TokenBucketLimiter
+from moderation_api.ratelimit import build_limiter
 from moderation_api.routers import (
     feedback,
     health,
@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             problems = version_problems(db, registry.versions(), registry.shadow_versions())
         if problems:
             raise RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: " + "; ".join(problems))
-    app.state.limiter = TokenBucketLimiter()
+    app.state.limiter = build_limiter(settings, app.state.session_factory)
     app.state.key_cache = KeyCache()
     app.state.langid = build_langid(settings)
     app.include_router(health.router)

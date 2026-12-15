@@ -23,6 +23,13 @@ from moderation_api.services.retention import purge_inputs
 from moderation_api.settings import get_settings
 
 
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return n
+
+
 def _session_factory():
     return make_session_factory(make_engine(get_settings().database_url))
 
@@ -53,6 +60,7 @@ def create_key(args) -> None:
                 environment=args.env,
                 prefix=prefix,
                 key_hash=h,
+                **({"rate_limit_per_min": args.rate_limit} if args.rate_limit else {}),
             )
         )
         db.commit()
@@ -145,6 +153,9 @@ def main(argv: list[str] | None = None) -> None:
     k.add_argument("--user-id", required=True)
     k.add_argument("--name", required=True)
     k.add_argument("--env", choices=["live", "test"], default="test")
+    k.add_argument(
+        "--rate-limit", type=_positive_int, default=None, help="requests per minute (default 60)"
+    )
     k.set_defaults(fn=create_key)
     r = sub.add_parser("set-role", help="grant a console role (audited)")
     r.add_argument("--id", required=True, help="Supabase auth user id")

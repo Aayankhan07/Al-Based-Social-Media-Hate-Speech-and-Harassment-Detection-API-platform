@@ -155,7 +155,7 @@ PK `(api_key_id, date, endpoint, label)`.
 | updated_s | double | epoch seconds of the last refill (wall clock of the replica) |
 | allowed | boolean | whether the last request was let through (default true); lets one statement decide and report |
 
-Used only when `RATE_LIMIT_BACKEND=postgres`; one row per key, locked per request so replicas share one bucket.
+Used only when `RATE_LIMIT_BACKEND=postgres`; one row per key, updated by a single atomic upsert per request so replicas share one bucket.
 
 ## metrics_history
 

@@ -82,3 +82,21 @@ def test_cli_create_user_does_not_change_existing_role(app, monkeypatch):
     assert "set-role" in str(e.value)
     with app.state.session_factory() as db:
         assert db.get(User, "u_keep").role == "admin"
+
+
+def test_create_key_with_rate_limit(app, capsys, monkeypatch):
+    from moderation_api.db.models import ApiKey
+
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    main(["create-user", "--id", "u_rl", "--email", "rl@example.com"])
+    main(["create-key", "--user-id", "u_rl", "--name", "load", "--rate-limit", "5"])
+    key = capsys.readouterr().out.strip().splitlines()[-1]
+    with app.state.session_factory() as db:
+        assert db.query(ApiKey).filter(ApiKey.prefix == key[:11]).one().rate_limit_per_min == 5
+
+
+@pytest.mark.parametrize("value", ["0", "-3"])
+def test_create_key_rejects_rate_limit_below_one(value, capsys):
+    with pytest.raises(SystemExit):
+        main(["create-key", "--user-id", "u", "--name", "n", "--rate-limit", value])
+    assert "--rate-limit" in capsys.readouterr().err

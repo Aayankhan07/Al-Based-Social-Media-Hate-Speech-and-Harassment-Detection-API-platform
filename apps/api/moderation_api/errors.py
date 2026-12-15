@@ -18,6 +18,7 @@ _TITLES = {
     "not_found": "Not found",
     "internal_error": "Internal server error",
     "detector_unavailable": "Detector unavailable",
+    "rate_limiter_unavailable": "Rate limiter unavailable",
     "forbidden": "Forbidden",
     "conflict": "Conflict",
     "promotion_blocked": "Promotion blocked",
