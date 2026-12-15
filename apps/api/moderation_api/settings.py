@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     require_detectors: str = "text"
     detector_timeout_s: float = 5.0
     image_detector_timeout_s: float = 15.0
+    # Bearer token between the API and a remote detector (detector_server); empty = no auth.
+    detector_shared_token: str = ""
+    image_device: str = "cpu"  # "cpu" or "cuda" for IMAGE_DETECTOR=clip
     thread_detector_timeout_s: float = 15.0
     onnx_threads: int = 2
 
