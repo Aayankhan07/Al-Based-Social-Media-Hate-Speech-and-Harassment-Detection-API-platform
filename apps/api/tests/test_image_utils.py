@@ -145,3 +145,28 @@ def test_two_script_ocr_passes_the_detection_canvas_size():
     latin = _FakeReader({0: ("a", 0.9), 20: ("b", 0.8)})
     two_script_ocr(latin, None, canvas_size=640)(np.zeros((5, 40, 3)))
     assert latin.detect_kw == {"canvas_size": 640}
+
+
+def test_two_script_ocr_rereads_tilted_boxes_through_the_free_list():
+    from moderation_api.detectors.image_utils import two_script_ocr
+
+    # easyocr reports tilted text as a quadrilateral with float corners; slicing an image with
+    # them as a horizontal box raises TypeError.
+    tilted = [[1.5, 2.0], [30.2, 6.1], [29.8, 12.3], [1.1, 8.2]]
+
+    class Latin:
+        def detect(self, img, **kw):
+            return [[[0, 10, 0, 5]]], [[tilted]]
+
+        def recognize(self, img, horizontal_list, free_list):
+            return [(_box(0), "x1", 0.1), (tilted, "l0l", 0.2)]
+
+    class Urdu:
+        def recognize(self, img, horizontal_list, free_list):
+            self.asked = (horizontal_list, free_list)
+            return [(_box(0), "اردو", 0.8), (tilted, "سلام", 0.9)]
+
+    urdu = Urdu()
+    read = two_script_ocr(Latin(), urdu)(np.zeros((20, 40, 3)))
+    assert [t for _, t, _ in read] == ["اردو", "سلام"]
+    assert urdu.asked == ([[0, 10, 0, 5]], [tilted])

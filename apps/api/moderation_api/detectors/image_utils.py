@@ -82,8 +82,16 @@ def two_script_ocr(latin_reader, urdu_reader, canvas_size: int = 2560):
         unsure = [b for b, _, c in latin if float(c) < LATIN_SURE]
         if not unsure:
             return latin
-        h_list = [[b[0][0], b[1][0], b[0][1], b[2][1]] for b in unsure]
-        urdu = urdu_reader.recognize(img, horizontal_list=h_list, free_list=[])
+        # Upright boxes go back as [x_min, x_max, y_min, y_max]; tilted ones (float corners)
+        # must stay quadrilaterals.
+        upright = [b for b in unsure if b[0][1] == b[1][1] and b[0][0] == b[3][0]]
+        urdu = urdu_reader.recognize(
+            img,
+            horizontal_list=[
+                [int(b[0][0]), int(b[1][0]), int(b[0][1]), int(b[2][1])] for b in upright
+            ],
+            free_list=[b for b in unsure if b not in upright],
+        )
         return pick_ocr_lines(latin, urdu)
 
     return ocr
