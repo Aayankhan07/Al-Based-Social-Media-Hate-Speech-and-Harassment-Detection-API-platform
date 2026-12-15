@@ -58,6 +58,17 @@ Jobs on every push and PR:
 
 `main` is protected: PR required, CI green required, one review required.
 
+## Scheduled jobs
+
+<!-- added during Phase 6 -->
+
+| workflow | schedule (UTC) | command | secret |
+| --- | --- | --- | --- |
+| `purge-inputs.yml` (Phase 3) | 03:17 daily | `python -m moderation_api.cli purge-inputs` | `DATABASE_URL` |
+| `usage-rollup.yml` | 00:27 daily | `python -m moderation_api.cli rollup-usage` | `DATABASE_URL` |
+
+`rollup-usage` materialises every day after the `usage_daily` watermark up to yesterday (UTC), so missed nights are caught up. `rollup-usage --date D` redoes one finished day; it refuses `D` on or after today (a partial day would freeze a wrong count) and, when `D` is past the watermark, first materialises the pending days before it so no gap is left behind the watermark.
+
 ## Hosting (free tier first)
 
 | stage | API | DB | Console | Artifacts |

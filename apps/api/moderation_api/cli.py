@@ -2,7 +2,7 @@ import argparse
 import getpass
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 
@@ -20,6 +20,7 @@ from moderation_api.services.governance import (
     shadow_report,
 )
 from moderation_api.services.retention import purge_inputs
+from moderation_api.services.usage import redo_day, rollup
 from moderation_api.settings import get_settings
 
 
@@ -104,6 +105,19 @@ def purge(args) -> None:
     print(f"purged inputs of {n} requests older than {days} days")
 
 
+def rollup_usage(args) -> None:
+    today = datetime.now(UTC).date()
+    with _session_factory()() as db:
+        if args.date:
+            try:
+                days = redo_day(db, date.fromisoformat(args.date), today)
+            except ValueError as e:
+                sys.exit(str(e))
+        else:
+            days = rollup(db, today)
+    print("usage_daily materialised:", ", ".join(d.isoformat() for d in days) or "nothing pending")
+
+
 def list_models(args) -> None:
     with _session_factory()() as db:
         q = select(ModelVersion).order_by(ModelVersion.created_at.desc(), ModelVersion.version)
@@ -166,6 +180,9 @@ def main(argv: list[str] | None = None) -> None:
     g = sub.add_parser("purge-inputs", help="null stored inputs past INPUT_RETENTION_DAYS")
     g.add_argument("--days", type=int, default=None)
     g.set_defaults(fn=purge)
+    ru = sub.add_parser("rollup-usage", help="materialise usage_daily up to yesterday (UTC)")
+    ru.add_argument("--date", default=None, help="redo one finished day, YYYY-MM-DD (before today)")
+    ru.set_defaults(fn=rollup_usage)
     m = sub.add_parser("models", help="list model versions")
     m.add_argument("--detector")
     m.set_defaults(fn=list_models)

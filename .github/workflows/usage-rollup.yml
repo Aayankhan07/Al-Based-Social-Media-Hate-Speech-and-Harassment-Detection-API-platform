@@ -1,0 +1,23 @@
+name: usage-rollup
+# Nightly (UTC) materialisation of usage_daily (spec 03); catches up missed nights.
+permissions:
+  contents: read
+on:
+  schedule:
+    - cron: "27 0 * * *"
+  workflow_dispatch:
+concurrency: { group: usage-rollup, cancel-in-progress: false }
+jobs:
+  rollup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ./apps/api
+      - name: rollup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "set repository secret DATABASE_URL (Supabase pooler URI)"; exit 1; }
+          cd apps/api && python -m moderation_api.cli rollup-usage
