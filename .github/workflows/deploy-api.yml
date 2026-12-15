@@ -28,6 +28,11 @@ jobs:
           cp infra/hf-space/README.md space/README.md
           # Build the Space with torch/easyocr for IMAGE_DETECTOR=clip (verified on the Space 2026-12-12).
           sed -i 's/^ARG WITH_IMAGE=0/ARG WITH_IMAGE=1/' space/Dockerfile
+          # Per-address limit off by default on the Space (docs/deploy.md section 3): behind the
+          # Hugging Face proxy every caller may share one address, so 200/min would be shared.
+          # A Space variable overrides this image ENV at run time, so the owner enables the limit
+          # by setting IP_RATE_LIMIT_PER_MIN there; a forgotten variable is safe. API Space only.
+          printf '\nENV IP_RATE_LIMIT_PER_MIN=0\n' >> space/Dockerfile
       - name: push to the Space
         env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
         run: |

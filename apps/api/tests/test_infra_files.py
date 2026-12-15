@@ -87,3 +87,17 @@ def test_ci_and_deploy_workflows_have_least_privilege_permissions():
     for name in ("ci.yml", "deploy-api.yml"):
         wf = _yaml(REPO / ".github" / "workflows" / name)
         assert wf["permissions"] == {"contents": "read"}, name
+
+
+def test_api_space_image_disables_the_address_limit_by_default():
+    # A Space variable overrides image ENV at run time, so a forgotten variable is safe and the
+    # owner can still turn the limit on. The image Space (detector) has no such limit to disable.
+    jobs = _yaml(REPO / ".github" / "workflows" / "deploy-api.yml")["jobs"]
+    space = "\n".join(step.get("run", "") for step in jobs["space"]["steps"])
+    assert "ENV IP_RATE_LIMIT_PER_MIN=0" in space and ">> space/Dockerfile" in space
+    image = "\n".join(step.get("run", "") for step in jobs["image-space"]["steps"])
+    assert "IP_RATE_LIMIT_PER_MIN" not in image
+    # The committed Dockerfile (used by local compose and CI) keeps the code default.
+    assert "IP_RATE_LIMIT_PER_MIN" not in (REPO / "apps" / "api" / "Dockerfile").read_text(
+        encoding="utf-8"
+    )

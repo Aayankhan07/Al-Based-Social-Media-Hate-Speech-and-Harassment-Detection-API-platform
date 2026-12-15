@@ -33,7 +33,7 @@ Runbook: `docs/benchmark-runbook.md`.
 
 | variable | value at first deploy | meaning |
 | --- | --- | --- |
-| `IP_RATE_LIMIT_PER_MIN` | `0` (disabled) | requests per minute per client address, in front of authentication; the code default is 200. Per-key limits stay active whatever this is |
+| `IP_RATE_LIMIT_PER_MIN` | `0` (disabled), set before the merge; the deploy workflow also sets it as image ENV on the API Space | requests per minute per client address, in front of authentication; the code default is 200. Per-key limits stay active whatever this is |
 | `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS` | `0` | how many trusted proxies sit in front of the API: 0 uses the connection address and ignores `X-Forwarded-For`; N takes the Nth entry from the right |
 
 Behind Hugging Face's proxy uvicorn may see only the proxy's address, so 200 per minute would be shared by every caller. The Space's real hop count is not known and no value is promised. Procedure and the two checks: `docs/deploy.md` section 3. Keep it enabled only if both hold, otherwise set `IP_RATE_LIMIT_PER_MIN=0` again. Result of the checks: **pending** (not run; no access to the Space).
@@ -54,17 +54,16 @@ Pending: date, video, selectors that needed changes.
 
 ## Known gaps
 
-The full list, with severity and owner, is in `docs/security-review.md` (Findings F1 to F27; F17 (workflow deploy condition and permissions), F21, the prefix retry in F24 and part (a) of F27 are fixed on this branch and not live until it is merged, the rest are open; the ones that need an owner decision or a fix are marked there). The ones that matter most for release:
+The full list, with severity and owner, is in `docs/security-review.md` (Findings F1 to F27; F4 (request-body cap), F17 (workflow deploy condition and permissions), F21, the prefix retry in F24 and part (a) of F27 are fixed on this branch and not live until it is merged, the rest are open; the ones that need an owner decision or a fix are marked there). The ones that matter most for release:
 
 - F1 and F2: the per-address limit is off at first deploy, so invalid keys are not throttled until the owner runs the two checks.
-- F4: text and thread request bodies are not size-capped before parsing.
 - F11: the console sets no security headers.
 - F14 and F16: model artifacts are fetched without a pinned revision or checksum, and the Docker image installs from `pyproject.toml` ranges, not from the audited lock.
 - Open from earlier phases: the Phase 2 identity-template gate (`docs/phase-reports/phase2.md`), the Phase 3 owner review cycle and shadow promotion (`phase3.md`), and the Phase 4, 5 and 6 items marked pending in their reports.
 
 ## Owner steps
 
-1. Deploy, then set Space variables `IP_RATE_LIMIT_PER_MIN=0` and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=0`; later run the two checks in `docs/deploy.md` section 3 and record the result here.
+1. **Before merging to `main`** (merging deploys automatically), set the Space variables `IP_RATE_LIMIT_PER_MIN=0` and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=0`. The deploy workflow also bakes `ENV IP_RATE_LIMIT_PER_MIN=0` into the API Space's Dockerfile, so a forgotten variable is safe. After the deploy, run the two checks in `docs/deploy.md` section 3 and record the result here.
 2. Set `ENFORCE_ACTIVE_VERSION=true` and decide the other open findings (`docs/security-review.md`).
 3. Run Llama Guard 3 and ShieldGemma on a GPU host and send the run files for `combine` (`docs/benchmark-runbook.md`); supply price sources for the cost column.
 4. Generate and attach the model card and benchmark block to the active version, and confirm `/evaluation` shows them.
