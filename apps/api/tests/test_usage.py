@@ -63,3 +63,33 @@ def test_from_to_bounds_apply_to_materialised_days(client, auth, db):
     db.commit()
     assert client.get("/v1/usage?from=2026-01-02&to=2026-01-05", headers=auth).json()["total"] == 0
     assert client.get("/v1/usage?from=2026-01-01&to=2026-01-01", headers=auth).json()["total"] == 4
+
+
+def test_requests_rows_on_a_materialised_day_are_not_counted_again(client, auth, db):
+    day = datetime.now(UTC) - timedelta(days=2)
+    db.add(_ud("key_test", day.date(), "hate", 1))
+    db.add(_ud("key_test", day.date(), "neutral", 1))
+    for i in range(3):
+        db.add(ops_request(f"req_dup{i}", label="hate", created_at=day))
+    db.commit()
+    b = client.get("/v1/usage", headers=auth).json()
+    row = {d["date"]: d for d in b["days"]}[day.date().isoformat()]
+    assert row["requests"] == 2 and b["total"] == 2
+
+
+def test_one_range_spanning_the_watermark_uses_both_sources(client, auth, db):
+    today = datetime.now(UTC)
+    before, mark, after = (today - timedelta(days=n) for n in (4, 3, 1))
+    db.add(_ud("key_test", before.date(), "hate", 5))
+    db.add(_ud("key_test", mark.date(), "neutral", 2))  # the watermark
+    for i in range(3):  # raw rows of a materialised day: ignored
+        db.add(ops_request(f"req_old{i}", label="hate", created_at=mark))
+    db.add(ops_request("req_new", label="offensive", created_at=after))
+    db.commit()
+    url = f"/v1/usage?from={before.date()}&to={today.date()}"
+    b = client.get(url, headers=auth).json()
+    days = {d["date"]: d for d in b["days"]}
+    assert days[before.date().isoformat()]["requests"] == 5
+    assert days[mark.date().isoformat()]["requests"] == 2
+    assert days[after.date().isoformat()]["by_label"]["offensive"] == 1
+    assert b["total"] == 8
