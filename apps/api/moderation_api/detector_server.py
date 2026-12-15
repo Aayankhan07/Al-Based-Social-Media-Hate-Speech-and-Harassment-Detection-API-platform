@@ -9,7 +9,7 @@ Error bodies are fixed strings: they never echo request content (the server may 
 
 import hmac
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -26,22 +26,91 @@ class ExplainBody(BaseModel):
     output: DetectorOutput
 
 
-class _Unauthorized(Exception):
-    pass
-
-
 class _NoDetector(Exception):
     pass
 
 
-def _require_token(request: Request) -> None:
-    token = request.app.state.settings.detector_shared_token
-    if not token:
-        return
-    given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-    # Bytes: compare_digest raises TypeError on non-ASCII str.
-    if not hmac.compare_digest(given.encode(), token.encode()):
-        raise _Unauthorized()
+# DECISION: /v1/explain carries the image plus the detector output, so one cap serves every
+# route: base64 of the largest image plus a fixed allowance for the rest of the JSON.
+BODY_ALLOWANCE = 1024 * 1024
+
+
+def max_body_bytes(settings: Settings) -> int:
+    return (settings.max_image_bytes + 2) // 3 * 4 + BODY_ALLOWANCE
+
+
+class _GuardMiddleware:
+    """Pure ASGI (BaseHTTPMiddleware would buffer the body): token first, then the size cap.
+
+    /health is open. Every other path needs the bearer token before a byte of the body is read,
+    and a body over the cap is refused by its Content-Length or, for chunked bodies, as soon as
+    the bytes received pass the cap. Error bodies are fixed text.
+    """
+
+    def __init__(self, app, *, token: str, max_bytes: int) -> None:
+        self.app, self.token, self.max_bytes = app, token.encode(), max_bytes
+
+    @staticmethod
+    async def _reply(send, status: int, error: str) -> None:
+        body = b'{"error":"%s"}' % error.encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+    def _authorized(self, headers: dict[bytes, bytes]) -> bool:
+        if not self.token:
+            return True
+        given = headers.get(b"authorization", b"")
+        if not given.startswith(b"Bearer "):
+            return False
+        # Bytes: compare_digest raises TypeError on non-ASCII str.
+        return hmac.compare_digest(given[len(b"Bearer ") :].strip(), self.token)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] == "/health":
+            await self.app(scope, receive, send)
+            return
+        headers = dict(scope["headers"])
+        if not self._authorized(headers):
+            await self._reply(send, 401, "unauthorized")
+            return
+        declared = headers.get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > self.max_bytes:
+            await self._reply(send, 413, "payload_too_large")
+            return
+        received = 0
+        refused = False
+
+        async def counting_receive():
+            nonlocal received, refused
+            message = await receive()
+            if message["type"] == "http.request" and not refused:
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    # DECISION: answer here and report a disconnect to the app. An exception
+                    # from receive() would be turned into a 400 by FastAPI's body parsing.
+                    refused = True
+                    await self._reply(send, 413, "payload_too_large")
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def guarded_send(message):
+            if not refused:  # the app's own reply to the aborted body is dropped
+                await send(message)
+
+        try:
+            await self.app(scope, counting_receive, guarded_send)
+        except Exception:
+            if not refused:
+                raise
 
 
 def create_detector_app(settings: Settings | None = None) -> FastAPI:
@@ -52,10 +121,11 @@ def create_detector_app(settings: Settings | None = None) -> FastAPI:
     registry = DetectorRegistry(settings)
     registry.load_all()
     app.state.registry = registry
-
-    @app.exception_handler(_Unauthorized)
-    async def _unauth(request, exc):
-        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    app.add_middleware(
+        _GuardMiddleware,
+        token=settings.detector_shared_token,
+        max_bytes=max_body_bytes(settings),
+    )
 
     @app.exception_handler(_NoDetector)
     async def _no_detector(request, exc):
@@ -90,12 +160,12 @@ def create_detector_app(settings: Settings | None = None) -> FastAPI:
         if not registry.has("image"):
             raise _NoDetector()
 
-    @app.post("/v1/predict", dependencies=[Depends(_require_token), Depends(_require_detector)])
+    @app.post("/v1/predict", dependencies=[Depends(_require_detector)])
     def predict(body: WireInput) -> dict:
         out = registry.run("image", decode_input(body), settings.image_detector_timeout_s)
         return out.model_dump()
 
-    @app.post("/v1/explain", dependencies=[Depends(_require_token), Depends(_require_detector)])
+    @app.post("/v1/explain", dependencies=[Depends(_require_detector)])
     def explain(body: ExplainBody) -> dict:
         return registry.explain("image", decode_input(body.input), body.output).model_dump()
 

@@ -148,3 +148,99 @@ def test_never_proxies_to_itself(settings):
     settings.image_detector_url = "http://elsewhere:8001"
     srv = create_detector_app(settings)
     assert type(srv.state.registry.get("image")).__name__ == "StubImageDetector"
+
+
+async def _asgi(app, headers, chunks, path="/v1/predict"):
+    """Drive the ASGI app directly; returns (status, number of body messages read)."""
+    sent: list[dict] = []
+    reads = 0
+    queue = list(chunks)
+
+    async def receive():
+        nonlocal reads
+        reads += 1
+        if queue:
+            body = queue.pop(0)
+            return {"type": "http.request", "body": body, "more_body": bool(queue)}
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers],
+        "http_version": "1.1",
+        "scheme": "http",
+        "server": ("test", 80),
+        "client": ("test", 1),
+    }
+    await app(scope, receive, send)
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    return start["status"], reads
+
+
+def _cap(server) -> int:
+    from moderation_api.detector_server import max_body_bytes
+
+    return max_body_bytes(server.app.state.settings)
+
+
+def test_cap_covers_base64_of_a_max_image_plus_allowance(server):
+    s = server.app.state.settings
+    assert _cap(server) >= (s.max_image_bytes * 4 + 2) // 3 + 1024 * 1024
+
+
+def test_no_token_with_huge_length_is_401_without_reading_the_body(server):
+    import asyncio
+
+    status, reads = asyncio.run(_asgi(server.app, [("content-length", str(10**10))], [b"x"]))
+    assert status == 401 and reads == 0
+
+
+def test_wrong_scheme_is_401(server):
+    r = server.post(
+        "/v1/predict",
+        json=encode_input(DetectorInput(image=IMG)),
+        headers={"Authorization": "s3cret"},
+    )
+    assert r.status_code == 401
+
+
+def test_declared_oversize_is_413_without_reading_the_body(server):
+    import asyncio
+
+    status, reads = asyncio.run(
+        _asgi(
+            server.app,
+            [("authorization", "Bearer s3cret"), ("content-length", str(_cap(server) + 1))],
+            [b"x"],
+        )
+    )
+    assert status == 413 and reads == 0
+
+
+def test_streamed_oversize_is_413(server):
+    import asyncio
+
+    cap = _cap(server)
+    chunk = b"x" * (cap // 4 + 1)
+    status, reads = asyncio.run(
+        _asgi(server.app, [("authorization", "Bearer s3cret")], [chunk] * 6)
+    )
+    assert status == 413 and reads <= 6
+
+
+def test_max_size_image_still_passes(server):
+    image = b"\x89PNG\r\n\x1a\nstubhate" + b"\0" * (server.app.state.settings.max_image_bytes - 16)
+    r = server.post("/v1/predict", json=encode_input(DetectorInput(image=image)), headers=H)
+    assert r.status_code == 200, r.text[:200]
+
+
+def test_health_needs_no_token_and_unknown_paths_need_one(server):
+    assert server.get("/health").status_code == 200
+    assert server.get("/nope").status_code == 401
