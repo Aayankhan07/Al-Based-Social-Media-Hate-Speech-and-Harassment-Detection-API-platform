@@ -35,3 +35,24 @@ def test_postgres_connect_timeout_is_bounded(monkeypatch):
     with pytest.raises(RuntimeError):
         eng.pool._creator()
     assert seen["connect_timeout"] == 10
+
+
+@pytest.mark.parametrize("memory", [True, False])
+def test_failed_statement_does_not_carry_bound_parameters(tmp_path, memory):
+    # SQLAlchemy errors quote their parameters (raw user text) and uvicorn logs tracebacks.
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    url = "sqlite+pysqlite:///:memory:" if memory else f"sqlite:///{tmp_path / 'p.db'}"
+    eng = make_engine(url)
+    with eng.begin() as conn:
+        conn.execute(text("CREATE TABLE t (id TEXT PRIMARY KEY)"))
+        conn.execute(text("INSERT INTO t VALUES ('RAW-USER-TEXT')"))
+    with pytest.raises(IntegrityError) as err, eng.begin() as conn:
+        conn.execute(text("INSERT INTO t VALUES (:v)"), {"v": "RAW-USER-TEXT"})
+    assert "RAW-USER-TEXT" not in str(err.value)
+
+
+def test_every_engine_branch_hides_parameters():
+    for url in ("sqlite+pysqlite:///:memory:", "sqlite:///x.db", "postgresql+psycopg://u:p@h/x"):
+        assert make_engine(url).hide_parameters is True

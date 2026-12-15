@@ -200,3 +200,19 @@ def test_error_messages_carry_no_text_or_gold_value(engine, tmp_path):
         read_labelled(out)
     assert "secret-annotator-note" not in str(exc.value)
     assert "text 0" not in str(exc.value)
+
+
+def test_engine_hides_bound_parameters(tmp_path, monkeypatch):
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from moderation_ml.eval.drift import _engine
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'e.sqlite').as_posix()}")
+    eng = _engine()
+    with eng.begin() as conn:
+        conn.execute(text("CREATE TABLE t (id TEXT PRIMARY KEY)"))
+        conn.execute(text("INSERT INTO t VALUES ('RAW-USER-TEXT')"))
+    with pytest.raises(IntegrityError) as err, eng.begin() as conn:
+        conn.execute(text("INSERT INTO t VALUES (:v)"), {"v": "RAW-USER-TEXT"})
+    assert "RAW-USER-TEXT" not in str(err.value)

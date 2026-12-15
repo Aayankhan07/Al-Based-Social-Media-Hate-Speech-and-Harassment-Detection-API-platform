@@ -7,12 +7,23 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 
+# hide_parameters: SQLAlchemy errors would otherwise quote bound values (raw user text) and
+# uvicorn logs tracebacks.
 def make_engine(url: str, pool_size: int = 5, max_overflow: int = 10) -> Engine:
     if url.startswith("sqlite") and ":memory:" in url:
         # In-memory DB exists per connection, so tests share one.
-        return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        return create_engine(
+            url,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+            hide_parameters=True,
+        )
     if url.startswith("sqlite"):
-        return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+        return create_engine(
+            url,
+            connect_args={"check_same_thread": False, "timeout": 30},
+            hide_parameters=True,
+        )
     # No pre-ping: it costs a round trip per checkout. Recycle connections before poolers
     # (e.g. Supabase) drop idle ones instead.
     # connect_timeout: an unreachable database must not hold a worker for psycopg's default
@@ -23,6 +34,7 @@ def make_engine(url: str, pool_size: int = 5, max_overflow: int = 10) -> Engine:
         max_overflow=max_overflow,
         pool_recycle=300,
         connect_args={"connect_timeout": 10},
+        hide_parameters=True,
     )
 
 

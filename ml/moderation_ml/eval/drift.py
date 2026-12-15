@@ -193,7 +193,7 @@ def _engine():
     for plain in ("postgresql://", "postgres://"):
         if url.startswith(plain):  # only psycopg 3 is installed
             url = "postgresql+psycopg://" + url[len(plain) :]
-    return create_engine(url)
+    return create_engine(url, hide_parameters=True)  # errors must not quote raw text
 
 
 def main(argv=None, *, engine=None, now: datetime | None = None) -> None:

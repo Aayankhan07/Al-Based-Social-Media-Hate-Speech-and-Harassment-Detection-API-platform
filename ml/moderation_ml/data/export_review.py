@@ -103,7 +103,7 @@ def main(argv=None) -> None:
     previous = [r for f in sorted(a.out.glob("review_*.jsonl")) for r in read_jsonl(f)]
     done = {r.id for r in previous}
     exclude = heldout_keys(a.out) | {dedupe_key(r.text) for r in previous}
-    eng = create_engine(os.environ["DATABASE_URL"])
+    eng = create_engine(os.environ["DATABASE_URL"], hide_parameters=True)
     with eng.connect() as c:
         rows = [dict(m) for m in c.execute(text(QUERY), {"yes": True}).mappings()]
     # DECISION: incremental — items already exported are skipped, so the purge of old inputs

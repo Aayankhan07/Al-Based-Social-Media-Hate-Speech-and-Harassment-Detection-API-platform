@@ -34,7 +34,7 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     version = (a.artifact / "version.txt").read_text().strip()
     metrics = json.loads((a.artifact / "metrics.json").read_text())
-    eng = create_engine(os.environ["DATABASE_URL"])
+    eng = create_engine(os.environ["DATABASE_URL"], hide_parameters=True)
     with eng.begin() as c:
         c.execute(
             text(
