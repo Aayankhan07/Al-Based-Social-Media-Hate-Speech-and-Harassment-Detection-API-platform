@@ -44,3 +44,5 @@ Phase 5 exit: AUROC ≥ 0.75 on Hateful Memes dev-seen (CLIP baselines report ~0
 ## Serving
 
 `apps/api/moderation_api/detectors/image_clip.py` implements `Detector`; heavy imports (`easyocr`, `torch`) happen in `load()` so the API starts without them when `IMAGE_DETECTOR=none`. In Phase 6 this detector moves to its own container (`infra/docker-compose.yml` service `image-detector`) and the API uses `HttpDetector` to call it. <!-- added during Phase 6 --> Done: `apps/api/Dockerfile.image` runs `uvicorn --factory moderation_api.detector_server:create_detector_app` on port 8001; the API sets `IMAGE_DETECTOR_URL` (and `DETECTOR_SHARED_TOKEN` on both sides). The API image then no longer needs torch (`WITH_IMAGE=0`).
+
+<!-- added during Phase 6 --> `IMAGE_DEVICE=cuda` moves CLIP, the fusion head and easyocr to the GPU; build `Dockerfile.image` with `--build-arg TORCH_INDEX=<CUDA wheel index matching the host driver>`.

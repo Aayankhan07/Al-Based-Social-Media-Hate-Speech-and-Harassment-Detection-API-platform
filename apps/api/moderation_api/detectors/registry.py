@@ -58,6 +58,7 @@ class DetectorRegistry:
                 text_detector=self._detectors["text"],
                 threads=s.onnx_threads,
                 defer_explanations=s.text_explanations == "deferred",
+                device=s.image_device,
             )
         elif s.image_detector == "none":
             img = None

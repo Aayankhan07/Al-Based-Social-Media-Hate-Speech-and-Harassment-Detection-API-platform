@@ -77,12 +77,15 @@ def _features(out, clip=None):
 class ImageClipDetector:
     name = "image"
 
-    def __init__(self, path, text_detector, threads=2, defer_explanations=True, ocr=None):
+    def __init__(
+        self, path, text_detector, threads=2, defer_explanations=True, ocr=None, device="cpu"
+    ):
         self.path = Path(path)
         self.text = text_detector
         self.threads = threads
         self.defer = defer_explanations
         self._ocr = ocr
+        self.device = device
         self.version = ""
         self.clip = None
 
@@ -118,24 +121,27 @@ class ImageClipDetector:
         from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
         torch.set_num_threads(self.threads)
+        if self.device.startswith("cuda") and not torch.cuda.is_available():
+            raise RuntimeError(f"IMAGE_DEVICE={self.device} but CUDA is not available")
         self.cfg = json.loads((self.path / "config.json").read_text())
         self.version = (self.path / "version.txt").read_text().strip()
         clip_dir = self.path / "clip"
-        self.clip = CLIPModel.from_pretrained(clip_dir).eval()
+        self.clip = CLIPModel.from_pretrained(clip_dir).eval().to(self.device)
         self.proc = CLIPImageProcessor.from_pretrained(clip_dir)
         self.tok = CLIPTokenizerFast.from_pretrained(clip_dir)
         self.head = _Head(self.cfg["dim"], self.cfg["hidden"])
         self.head.load_state_dict(
-            torch.load(self.path / "fusion_head.pt", map_location="cpu", weights_only=True)
+            torch.load(self.path / "fusion_head.pt", map_location=self.device, weights_only=True)
         )
         self.head.eval()
+        self.head.to(self.device)
         self.clip.requires_grad_(False)
         self.head.requires_grad_(False)
         if self._ocr is None:
             import easyocr
 
             opts = {
-                "gpu": False,
+                "gpu": self.device.startswith("cuda"),
                 "model_storage_directory": os.environ.get("EASYOCR_MODULE_PATH"),
                 "download_enabled": os.environ.get("EASYOCR_MODULE_PATH") is None,
                 "verbose": False,
@@ -211,14 +217,15 @@ class ImageClipDetector:
         with torch.no_grad():
             t = _features(
                 self.clip.get_text_features(
-                    input_ids=enc["input_ids"], attention_mask=enc["attention_mask"]
+                    input_ids=enc["input_ids"].to(self.device),
+                    attention_mask=enc["attention_mask"].to(self.device),
                 ),
                 self.clip,
             )
         return torch.nn.functional.normalize(t, dim=-1)
 
     def _pixels(self, img):
-        return self.proc(images=[img], return_tensors="pt")["pixel_values"]
+        return self.proc(images=[img], return_tensors="pt")["pixel_values"].to(self.device)
 
     # --- Detector -------------------------------------------------------------------------
     def predict(self, inp: DetectorInput) -> DetectorOutput:
@@ -305,6 +312,6 @@ class ImageClipDetector:
             logit = self.head(i_emb, self._text_emb(text))[0, label_idx]
             (grad,) = torch.autograd.grad(logit, acts)  # no param .grad is touched
         a, g = acts[0, 1:].detach(), grad[0, 1:]
-        cam = torch.relu((a * g.mean(0)).sum(-1)).numpy()
+        cam = torch.relu((a * g.mean(0)).sum(-1)).cpu().numpy()
         side = int(round(len(cam) ** 0.5))
         return cam.reshape(side, side)

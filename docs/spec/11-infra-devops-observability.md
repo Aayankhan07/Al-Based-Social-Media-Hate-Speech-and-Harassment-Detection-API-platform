@@ -42,6 +42,7 @@
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `20` / `30` | Postgres connection pool; no pre-ping, connections recycled after 300 s <!-- added during Phase 1 --> |
 | `DETECTOR_SHARED_TOKEN` | `` | bearer token between the API and a detector server; required by the server when set <!-- added during Phase 6 --> |
 | `IMAGE_MODEL_PATH` | `./artifacts/image` | image detector artifacts (`fusion_head.pt`), fetched from `HF_MODEL_REPO` when `IMAGE_DETECTOR=clip` <!-- added during Phase 5 --> |
+| `IMAGE_DEVICE` | `cpu` | `cpu` or `cuda` (GPU deployment of the image detector); `cuda` fails at start if CUDA is unavailable <!-- added during Phase 6 --> |
 | `EASYOCR_MODULE_PATH` | `/app/models/easyocr` in the image | baked easyocr models; when set, easyocr downloads are disabled <!-- added during Phase 5 --> |
 | `INPUT_RETENTION_DAYS` | `30` | |
 | `CORS_ORIGINS` | `http://localhost:3000` | |
