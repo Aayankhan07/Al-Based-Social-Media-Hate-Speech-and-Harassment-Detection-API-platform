@@ -1,0 +1,73 @@
+# Phase 7 report: benchmark, security, release
+
+Working record. Every value is copied from a produced file or marked **pending**.
+
+Plan: `docs/superpowers/plans/2026-12-10-phase7-benchmark-release.md`. Specs: 12, 13, 10.
+
+Status: **in progress**. Code and documents are written; the benchmark run, the owner deployment steps and the live checks have not happened.
+
+| exit criterion (spec 14) | status | evidence |
+| --- | --- | --- |
+| Benchmark table for Detoxify, Llama Guard 3, ShieldGemma, baseline, ours: same test set and adversarial suite, latency and cost | pending (a run is in progress; Task 17 fills this) | `docs/benchmark/<date>.md` |
+| Model card generated and published on `/evaluation` | pending (generator and page are written; the card and the attached metrics are not produced yet) | `docs/model-card.md`, console `/evaluation` |
+| OWASP API checklist completed; `pip-audit`/`npm audit` clean or triaged | review written, findings open | `docs/security-review.md`, `docs/security/dependency-audit.md` |
+| Chrome extension demo works on a live YouTube page | pending (built and unit-tested; never run on a live page) | screen recording (owner) |
+| Outside developer integrates from the docs alone in < 30 minutes | pending | `docs/release/outside-developer-test.md` |
+| Final report and presentation | skeletons only | `docs/final-report.md`, `docs/presentation-outline.md` |
+
+## Benchmark runs
+
+Values are left to Task 17; this table is filled from its run files only.
+
+| system | where it ran | run file | status |
+| --- | --- | --- | --- |
+| ours | pending | `ml/artifacts/benchmark/runs/ours.json` | pending |
+| baseline | pending | `.../baseline.json` | pending |
+| detoxify | pending | `.../detoxify.json` | pending |
+| llama_guard_3 | pending (owner GPU) | `.../llama_guard_3.json` | pending |
+| shieldgemma | pending (owner GPU) | `.../shieldgemma.json` | pending |
+
+Runbook: `docs/benchmark-runbook.md`.
+
+## New Space variables (per-address rate limit)
+
+| variable | value at first deploy | meaning |
+| --- | --- | --- |
+| `IP_RATE_LIMIT_PER_MIN` | `0` (disabled) | requests per minute per client address, in front of authentication; the code default is 200. Per-key limits stay active whatever this is |
+| `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS` | `0` | how many trusted proxies sit in front of the API: 0 uses the connection address and ignores `X-Forwarded-For`; N takes the Nth entry from the right |
+
+Behind Hugging Face's proxy uvicorn may see only the proxy's address, so 200 per minute would be shared by every caller. The Space's real hop count is not known and no value is promised. Procedure and the two checks: `docs/deploy.md` section 3. Keep it enabled only if both hold, otherwise set `IP_RATE_LIMIT_PER_MIN=0` again. Result of the checks: **pending** (not run; no access to the Space).
+
+## Extension live demo
+
+Pending: date, video, selectors that needed changes.
+
+## Not run in this phase
+
+- Nothing was run against the live API, the Hugging Face Space, Supabase or Vercel.
+- No local Postgres and no Docker: Postgres-only tests (`TEST_DATABASE_URL`) and the container builds were not run; CI runs the former. Installing `apps/api/requirements.lock` in a Linux container was not tested.
+- The extension was not run on a live YouTube page.
+- The outside-developer test has no participant yet.
+- Whether the production Space has `ENFORCE_ACTIVE_VERSION=true`, `RATE_LIMIT_BACKEND=postgres` or `IP_RATE_LIMIT_PER_MIN=0` was not checked.
+- Llama Guard 3 and ShieldGemma are gated models and need the owner's GPU and licence acceptance.
+- The own dataset was never collected, so no own-data result or inter-annotator κ exists.
+
+## Known gaps
+
+The full list, with severity and owner, is in `docs/security-review.md` (Findings F1 to F23, all open at the time of writing; the ones that need an owner decision or a fix are marked there). The ones that matter most for release:
+
+- F1 and F2: the per-address limit is off at first deploy, so invalid keys are not throttled until the owner runs the two checks.
+- F4: text and thread request bodies are not size-capped before parsing.
+- F11: the console sets no security headers.
+- F14 and F16: model artifacts are fetched without a pinned revision or checksum, and the Docker image installs from `pyproject.toml` ranges, not from the audited lock.
+- Open from earlier phases: the Phase 2 identity-template gate (`docs/phase-reports/phase2.md`), the Phase 3 owner review cycle and shadow promotion (`phase3.md`), and the Phase 4, 5 and 6 items marked pending in their reports.
+
+## Owner steps
+
+1. Deploy, then set Space variables `IP_RATE_LIMIT_PER_MIN=0` and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=0`; later run the two checks in `docs/deploy.md` section 3 and record the result here.
+2. Set `ENFORCE_ACTIVE_VERSION=true` and decide the other open findings (`docs/security-review.md`).
+3. Run Llama Guard 3 and ShieldGemma on a GPU host and send the run files for `combine` (`docs/benchmark-runbook.md`); supply price sources for the cost column.
+4. Generate and attach the model card and benchmark block to the active version, and confirm `/evaluation` shows them.
+5. Fill the "Before you start" box in `docs/quickstart.md` and run the outside-developer test; record the timing sheet.
+6. Run the extension on a live YouTube page and record the demo (Task 18.7).
+7. Complete the final report and presentation from the named sources.

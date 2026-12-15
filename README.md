@@ -34,3 +34,11 @@ See `AGENTS.md`. Current phase and exit criteria: `docs/spec/14-roadmap-gates.md
 ## Data and ethics
 
 No datasets or user content are committed. See `docs/spec/13-privacy-security.md`.
+
+## Release documents
+
+- `docs/quickstart.md`: first request in 10 minutes
+- `docs/model-card.md`: model card (generated from the evaluation metrics)
+- `docs/security-review.md`: OWASP API Top 10 review
+- `apps/extension/README.md`: Chrome extension demo client
+- `docs/final-report.md`: final report (skeleton)
