@@ -8,6 +8,7 @@ from moderation_api.detectors.registry import DetectorRegistry
 from moderation_api.errors import register_error_handlers
 from moderation_api.ids import new_id
 from moderation_api.langid import build_langid
+from moderation_api.observability import setup_metrics
 from moderation_api.ratelimit import TokenBucketLimiter
 from moderation_api.routers import (
     feedback,
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = make_engine(settings.database_url, settings.db_pool_size, settings.db_max_overflow)
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
+    setup_metrics(app)
     registry = DetectorRegistry(settings)
     registry.load_all()
     app.state.registry = registry

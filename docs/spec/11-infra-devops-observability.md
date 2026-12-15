@@ -69,6 +69,7 @@ Artifacts are pulled at start by `scripts/fetch_artifacts.py` using `HF_TOKEN`; 
 ## Observability (Phase 6)
 
 - `prometheus-fastapi-instrumentator` exposes `/metrics`: request count, latency histogram by endpoint, in-flight; custom counters `moderation_label_total{endpoint,label}`, `detector_latency_seconds{detector}`, `detector_errors_total`, `rate_limited_total`, `review_items_created_total`.
+  <!-- added during Phase 6 --> Code: `apps/api/moderation_api/observability.py`. Latency buckets (seconds): 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 5, 10, 15 for both HTTP and detector histograms. The library's in-progress gauge ignores the `registry` argument (v8.1.1), so `observability.py` subclasses its middleware to register that gauge itself.
 - Grafana dashboard `infra/grafana/moderation.json`: RPS, p50/p95/p99 by endpoint, error rate, label distribution over time, review queue depth, shadow agreement.
 - Alerts (Grafana rules): p95 text latency > 500 ms for 10 min; error rate > 2%; label distribution drift — share of `neutral` moves > 15 points vs 7-day mean (proxy for data drift).
 - Drift monitor job (`ml/eval/drift.py`, weekly, manual trigger acceptable): sample 100 recent requests with stored input, export for relabelling, compute F1 against the active model, append to `metrics_history` table; plotted on `/evaluation`.
