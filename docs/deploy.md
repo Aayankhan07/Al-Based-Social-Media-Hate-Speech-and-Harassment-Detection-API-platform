@@ -165,7 +165,8 @@ Supabase's session pooler allows about 15 connections in total. Each API process
 
 1. Set `RATE_LIMIT_BACKEND=postgres` on the API Space whenever more than one API process serves traffic. A second Space with the same image and the same `DATABASE_URL` is a second replica. The default `memory` backend counts per process, so two replicas would each allow the full rate.
 2. The migration creates `rate_limit_buckets` and locks it down (RLS on, `anon` and `authenticated` revoked). Nothing else to do.
-3. Settings: `RATE_LIMIT_TIMEOUT_S` (default `2.0`) is the longest a check may take. If the database is slow or unreachable the request gets `503 rate_limiter_unavailable` with `Retry-After: 1`; it is never let through unchecked.
+3. Settings: `RATE_LIMIT_TIMEOUT_S` (default `5.0`, sized for a database about 250 ms away) is the longest a check may take. If the database is slow or unreachable the request gets `503 rate_limiter_unavailable` with `Retry-After: 1`; it is never let through unchecked. A check that times out after it has started can still spend a token. With the `postgres` backend the API opens one database connection at start-up (a failure only logs a warning; start-up continues).
+   Load test before relying on it. The limiter runs its checks on four worker threads, so the checks per second are bounded at roughly 4 divided by the round-trip time (about 16 per second at 250 ms). This is an estimate, not a measurement.
 4. Replica clocks are assumed to be in sync (NTP). Hugging Face Spaces and Docker hosts are.
 5. Two Spaces that start at the same moment both run `alembic upgrade head`. Start the first Space, wait until its `/health` answers, then start the second.
 6. Locally, `make replicas` starts `db`, `api` and `api-b` (ports 8000 and 8002) with `RATE_LIMIT_BACKEND=postgres`.

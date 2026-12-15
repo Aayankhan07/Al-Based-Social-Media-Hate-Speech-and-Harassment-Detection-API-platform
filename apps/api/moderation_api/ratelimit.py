@@ -87,7 +87,7 @@ class PostgresTokenBucketLimiter:
         self,
         session_factory,
         clock: Callable[[], float] = time.time,
-        timeout_s: float = 2.0,
+        timeout_s: float = 5.0,
         max_workers: int = 4,
     ) -> None:
         self._engine = session_factory.kw["bind"]
@@ -129,11 +129,27 @@ class PostgresTokenBucketLimiter:
         return False, 0, max(1, math.ceil((1.0 - tokens) / (per_min / 60.0)))
 
 
+def _warm_up(engine) -> None:
+    """Open one pooled connection now so the first request does not pay the connect time.
+
+    A failure only logs a warning (no SQL, no parameters); start-up continues.
+    """
+    try:
+        with engine.connect() as conn:
+            conn.execute(sa.text("SELECT 1"))
+    except Exception as e:
+        log.warning("rate limiter warm-up failed: %s", type(e).__name__)
+
+
 def build_limiter(settings, session_factory):
     if settings.rate_limit_backend == "memory":
         return TokenBucketLimiter()
     if settings.rate_limit_backend == "postgres":
-        return PostgresTokenBucketLimiter(session_factory, timeout_s=settings.rate_limit_timeout_s)
+        limiter = PostgresTokenBucketLimiter(
+            session_factory, timeout_s=settings.rate_limit_timeout_s
+        )
+        _warm_up(session_factory.kw["bind"])
+        return limiter
     raise ValueError(f"unknown RATE_LIMIT_BACKEND={settings.rate_limit_backend!r}")
 
 

@@ -17,6 +17,7 @@ from moderation_api.ratelimit import (
     _bucket_statement,
     build_limiter,
 )
+from moderation_api.settings import Settings
 from tests.conftest import TEST_DB
 
 
@@ -346,3 +347,35 @@ class TestApiWithPostgresBackend:
             "/v1/moderate/text", json={"text": "a"}, headers={"Authorization": f"Bearer {key}"}
         )
         assert r.status_code == 200, r.text
+
+
+def test_timeout_default_is_five_seconds():
+    assert Settings(_env_file=None).rate_limit_timeout_s == 5.0
+
+
+def test_postgres_backend_opens_one_connection_at_startup(settings, tmp_path):
+    sf = _factory(_file_url(tmp_path))
+    seen: list[str] = []
+    event.listen(sf.kw["bind"], "before_cursor_execute", lambda *a: seen.append(a[2]))
+    settings.rate_limit_backend = "postgres"
+    build_limiter(settings, sf)
+    assert seen == ["SELECT 1"]
+
+
+def test_startup_warmup_failure_only_logs_a_warning(settings, caplog):
+    class _Bad:
+        kw = {"bind": create_engine("sqlite+pysqlite:///:memory:")}
+
+    sf = _Bad()
+    sf.kw["bind"].dispose()
+
+    def boom(*a, **k):
+        raise OperationalError("SELECT secret", {"p": "raw user text"}, Exception("down"))
+
+    sf.kw["bind"].connect = boom
+    settings.rate_limit_backend = "postgres"
+    with caplog.at_level("WARNING"):
+        lim = build_limiter(settings, sf)
+    assert isinstance(lim, PostgresTokenBucketLimiter)
+    assert "warm-up failed" in caplog.text
+    assert "raw user text" not in caplog.text and "secret" not in caplog.text

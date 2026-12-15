@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     rate_limit_default_per_min: int = 60
     rate_limit_backend: str = "memory"
     # Longest a Postgres rate-limit check may take before the request gets 503.
-    rate_limit_timeout_s: float = 2.0
+    rate_limit_timeout_s: float = 5.0
     max_text_chars: int = 10000
     max_image_bytes: int = 5 * 1024 * 1024
     max_thread_messages: int = 200
