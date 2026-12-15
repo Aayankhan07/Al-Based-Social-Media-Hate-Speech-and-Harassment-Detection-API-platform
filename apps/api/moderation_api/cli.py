@@ -195,6 +195,16 @@ def attach_metrics(args) -> None:
             mv = get_version(db, args.version)
         except LookupError:
             sys.exit(f"model version {args.version} not found")
+        # Our own row of the table must have been measured on this very artifact.
+        ours = data["systems"].get("ours")
+        measured = ours.get("version") if isinstance(ours, dict) else None
+        if not isinstance(measured, str) or not measured:
+            sys.exit(f"{args.file}: the benchmark has no systems.ours.version; cannot attach")
+        if measured != args.version:
+            sys.exit(
+                f"{args.file}: the benchmark measured {measured!r} (systems.ours.version) but "
+                f"you are attaching it to {args.version!r}; rerun the benchmark on that version"
+            )
         # A new dict, so SQLAlchemy sees the JSON column change.
         mv.metrics = {**(mv.metrics or {}), args.key: data}
         write_audit(

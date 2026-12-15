@@ -112,15 +112,38 @@ def _bench_file(tmp_path, content):
 def test_attach_benchmark(app, db, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
     add_version(db, "text-a", status="active")
-    f = _bench_file(tmp_path, {"systems": {"ours": {"identity_fpr": 0.01}}})
+    f = _bench_file(tmp_path, {"systems": {"ours": {"version": "text-a", "identity_fpr": 0.01}}})
     main(["attach-metrics", "text-a", f, "--key", "benchmark", "--actor", "u_admin"])
     db.expire_all()
     mv = db.scalar(select(ModelVersion).where(ModelVersion.version == "text-a"))
-    assert mv.metrics["benchmark"] == {"systems": {"ours": {"identity_fpr": 0.01}}}
+    assert mv.metrics["benchmark"] == {
+        "systems": {"ours": {"version": "text-a", "identity_fpr": 0.01}}
+    }
     row = db.scalars(select(AuditLog).where(AuditLog.action == "model.metrics_attached")).one()
     assert row.subject == "text-a" and row.actor_id == "u_admin"
     assert row.detail["key"] == "benchmark" and len(row.detail["sha256"]) == 64
     assert "attached benchmark to text-a" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "systems, message",
+    [
+        ({}, "systems.ours.version"),
+        ({"ours": {"identity_fpr": 0.01}}, "systems.ours.version"),
+        ({"ours": {"version": 3}}, "systems.ours.version"),
+        ({"baseline": {"version": "text-a"}}, "systems.ours.version"),
+        ({"ours": {"version": "text-b"}}, "text-b.*text-a"),
+    ],
+)
+def test_attach_needs_ours_to_match_the_version(app, db, tmp_path, monkeypatch, systems, message):
+    monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
+    add_version(db, "text-a", status="active")
+    f = _bench_file(tmp_path, {"systems": systems})
+    with pytest.raises(SystemExit, match=message):
+        main(["attach-metrics", "text-a", f, "--key", "benchmark"])
+    db.expire_all()
+    mv = db.scalar(select(ModelVersion).where(ModelVersion.version == "text-a"))
+    assert "benchmark" not in (mv.metrics or {})
 
 
 def test_attach_refuses_other_keys(app, db, tmp_path, monkeypatch):
@@ -132,7 +155,7 @@ def test_attach_refuses_other_keys(app, db, tmp_path, monkeypatch):
 
 def test_attach_unknown_version(app, tmp_path, monkeypatch):
     monkeypatch.setattr("moderation_api.cli._session_factory", lambda: app.state.session_factory)
-    f = _bench_file(tmp_path, {"systems": {}})
+    f = _bench_file(tmp_path, {"systems": {"ours": {"version": "nope"}}})
     with pytest.raises(SystemExit, match="not found"):
         main(["attach-metrics", "nope", f, "--key", "benchmark"])
 
