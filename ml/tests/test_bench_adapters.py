@@ -196,3 +196,16 @@ def test_detoxify_version_resolved_at_init(monkeypatch):
 
     monkeypatch.setattr(mod, "package_version", missing)
     assert mod.DetoxifyAdapter(scorer=lambda t: {}).version == "detoxify-unbiased"
+
+
+def test_detoxify_adapter_handles_squeezed_scalars():
+    # detoxify's predict() squeezes: a one-text batch yields bare floats, not lists
+    def scorer(texts):
+        res = {k: [0.0] * len(texts) for k in ("identity_attack", "insult", "threat")}
+        res["toxicity"] = [0.9 if "bad" in t else 0.1 for t in texts]
+        return {k: (v[0] if len(v) == 1 else v) for k, v in res.items()}
+
+    a = DetoxifyAdapter(scorer=scorer, batch_size=2)
+    assert a.predict_texts(["bad"]) == ["offensive"]
+    assert a.predict_texts(["bad", "ok"]) == ["offensive", "neutral"]
+    assert a.predict_texts(["bad", "ok", "bad"]) == ["offensive", "neutral", "offensive"]

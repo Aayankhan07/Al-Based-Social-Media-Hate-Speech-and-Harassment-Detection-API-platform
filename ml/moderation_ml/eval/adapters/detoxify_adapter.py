@@ -37,7 +37,8 @@ class DetoxifyAdapter:
         out: list[str] = []
         for i in range(0, len(texts), self.batch_size):
             chunk = texts[i : i + self.batch_size]
-            res = score(chunk)
+            # detoxify squeezes its output: a one-text batch returns bare floats, not lists
+            res = {k: v if isinstance(v, list) else [v] for k, v in score(chunk).items()}
             out += [
                 detoxify_label({k: float(v[j]) for k, v in res.items()}) for j in range(len(chunk))
             ]
