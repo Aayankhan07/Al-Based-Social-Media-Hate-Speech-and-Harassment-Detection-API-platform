@@ -1,16 +1,21 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from sqlalchemy import select, text
+from sqlalchemy.dialects import postgresql
 
 from moderation_api.cli import main
 from moderation_api.db.models import UsageDaily
 from moderation_api.services.usage import (
+    _day,
     materialise_day,
     pending_days,
     redo_day,
     rollup,
+    usage_rows,
     watermark,
 )
+from tests.conftest import TEST_DB
 from tests.helpers_ops import ops_request
 
 
@@ -103,3 +108,38 @@ def test_cli_rollup_all_pending(app, db, api_key, capsys, monkeypatch):
     main(["rollup-usage"])
     assert "2026-12-07" in capsys.readouterr().out
     assert watermark(db) is not None
+
+
+def test_day_boundaries_are_utc_half_open(db, api_key):
+    edge = datetime(2026, 12, 7, 23, 59, 59, 999999, tzinfo=UTC)
+    db.add(ops_request("req_e1", created_at=edge))
+    db.add(ops_request("req_e2", created_at=datetime(2026, 12, 8, 0, 0, 0, tzinfo=UTC)))
+    db.commit()
+    got = {(d, n) for d, _, _, _, n in usage_rows(db, date(2026, 12, 7), date(2026, 12, 8))}
+    assert got == {(date(2026, 12, 7), 1), (date(2026, 12, 8), 1)}
+    assert [d for d, *_ in usage_rows(db, date(2026, 12, 7), date(2026, 12, 7))] == [
+        date(2026, 12, 7)
+    ]
+    assert pending_days(db, date(2026, 12, 9)) == [date(2026, 12, 7), date(2026, 12, 8)]
+
+
+def test_postgres_sql_converts_to_utc_and_keeps_bare_column_filter():
+    sql = str(
+        select(_day("postgresql"))
+        .where(_day("postgresql") == date(2026, 12, 7))
+        .compile(dialect=postgresql.dialect())
+    )
+    assert "timezone(" in sql and "date(" in sql
+    assert "timezone(" not in str(select(_day("sqlite")))
+
+
+@pytest.mark.skipif(not TEST_DB.startswith("postgresql"), reason="needs Postgres (CI)")
+def test_postgres_counts_utc_day_whatever_the_session_time_zone(db, api_key):
+    # 20:00Z is already the next day in Asia/Karachi (UTC+5).
+    db.add(ops_request("req_tz", created_at=datetime(2026, 12, 7, 20, tzinfo=UTC)))
+    db.commit()
+    db.execute(text("SET LOCAL TIME ZONE 'Asia/Karachi'"))  # reset at the transaction's end
+    assert [(d, n) for d, _, _, _, n in usage_rows(db, date(2026, 12, 7), date(2026, 12, 8))] == [
+        (date(2026, 12, 7), 1)
+    ]
+    db.rollback()

@@ -1,6 +1,6 @@
 """Daily usage per key (spec 03 `usage_daily`): live aggregation and nightly materialisation."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import Date, delete, func
 from sqlalchemy.orm import Session
@@ -12,23 +12,36 @@ def as_date(v) -> date:
     return v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
 
 
-def _day():
-    # Typed as Date so bounds bind as DATE on Postgres (psycopg 3 does not cast VARCHAR).
-    return func.date(RequestRecord.created_at, type_=Date)
+def _day(dialect: str):
+    """UTC calendar day of created_at, typed as Date so bounds bind as DATE on Postgres.
+
+    On Postgres date(timestamptz) uses the session TimeZone, so convert to UTC explicitly.
+    SQLite stores naive UTC, where plain date() is already right.
+    """
+    col = RequestRecord.created_at
+    if dialect == "postgresql":
+        return func.date(func.timezone("UTC", col), type_=Date)
+    return func.date(col, type_=Date)
+
+
+def _utc_start(d: date) -> datetime:
+    return datetime.combine(d, time.min, tzinfo=UTC)
 
 
 def usage_rows(
     db: Session, start: date, end: date, api_key_id: str | None = None
 ) -> list[tuple[date, str, str, str, int]]:
-    day = _day()
+    day = _day(db.get_bind().dialect.name)
     q = db.query(
         day, RequestRecord.api_key_id, RequestRecord.endpoint, RequestRecord.label, func.count()
     )
     if api_key_id is not None:
         q = q.filter(RequestRecord.api_key_id == api_key_id)
-    q = q.filter(day >= start, day <= end).group_by(
-        day, RequestRecord.api_key_id, RequestRecord.endpoint, RequestRecord.label
-    )
+    # Filter on the bare column (index-friendly) with half-open UTC bounds.
+    q = q.filter(
+        RequestRecord.created_at >= _utc_start(start),
+        RequestRecord.created_at < _utc_start(end + timedelta(days=1)),
+    ).group_by(day, RequestRecord.api_key_id, RequestRecord.endpoint, RequestRecord.label)
     return [(as_date(d), k, e, lbl, n) for d, k, e, lbl, n in q.all()]
 
 
@@ -53,10 +66,12 @@ def pending_days(db: Session, today: date) -> list[date]:
     if last is not None:
         start = last + timedelta(days=1)
     else:
-        first = db.query(func.min(_day())).scalar()
+        first = db.query(func.min(RequestRecord.created_at)).scalar()
         if first is None:
             return []
-        start = as_date(first)
+        if first.tzinfo is None:  # SQLite returns naive UTC
+            first = first.replace(tzinfo=UTC)
+        start = first.astimezone(UTC).date()
     return [start + timedelta(days=i) for i in range((today - start).days)]
 
 
