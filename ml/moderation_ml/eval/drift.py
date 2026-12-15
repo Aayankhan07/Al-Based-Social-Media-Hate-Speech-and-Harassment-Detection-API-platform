@@ -82,6 +82,11 @@ def sample_requests(
     return version, [DriftItem(rid, lang, text, label) for rid, lang, text, label in picked]
 
 
+def _cell(value: str) -> str:
+    """Neutralise spreadsheet formulas: the sample holds raw user text and is opened in Excel."""
+    return "'" + value if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
 def write_sample(
     out_dir: Path, *, version: str, detector: str, sample_date: date, items: list[DriftItem]
 ) -> None:
@@ -90,7 +95,7 @@ def write_sample(
         w = csv.writer(f)
         w.writerow(["request_id", "language", "text", "gold_label"])
         for it in items:
-            w.writerow([it.request_id, it.language, it.text, ""])
+            w.writerow([it.request_id, _cell(it.language), _cell(it.text), ""])
     with open(out_dir / "predictions.jsonl", "w", encoding="utf-8") as f:
         for it in items:
             row = {
@@ -230,6 +235,10 @@ def main(argv=None, *, engine=None, now: datetime | None = None) -> None:
                 model_version=a.model_version,
                 sample_date=day,
             )
+            if not items:
+                raise SystemExit(
+                    f"no text requests from {version} in the last {a.days} days; nothing written"
+                )
             write_sample(out, version=version, detector=a.detector, sample_date=day, items=items)
             print(f"{len(items)} requests from {version} -> {out}/to_label.csv")
             print("Fill gold_label (hate|offensive|harassment|neutral|skip) without looking up")

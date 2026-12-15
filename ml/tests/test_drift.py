@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from moderation_ml.eval.drift import (
+    DriftItem,
     history_table,
     main,
     read_labelled,
@@ -216,3 +217,50 @@ def test_engine_hides_bound_parameters(tmp_path, monkeypatch):
     with pytest.raises(IntegrityError) as err, eng.begin() as conn:
         conn.execute(text("INSERT INTO t VALUES (:v)"), {"v": "RAW-USER-TEXT"})
     assert "RAW-USER-TEXT" not in str(err.value)
+
+
+def test_empty_sample_writes_nothing_and_says_why(tmp_path):
+    eng = create_engine(f"sqlite:///{(tmp_path / 'e.sqlite').as_posix()}")
+    Base.metadata.create_all(eng)
+    with Session(eng) as db:
+        db.add(
+            ModelVersion(
+                id="mv_1", detector="text", version="v1", artifact_uri="x", status="active"
+            )
+        )
+        db.commit()
+    out_root = tmp_path / "drift"
+    with pytest.raises(SystemExit, match="no text requests"):
+        main(["sample", "--out-root", str(out_root), "--date", "2026-12-17"], engine=eng, now=NOW)
+    assert not out_root.exists()
+
+
+@pytest.mark.parametrize("lead", ["=", "+", "-", "@", "\t", "\r"])
+def test_formula_cells_are_neutralised_in_to_label_csv(tmp_path, lead):
+    out = tmp_path / "s"
+    items = [
+        DriftItem("req_1", "en", f"{lead}HYPERLINK(1)", "hate"),
+        DriftItem("req_2", "en", "ok", "hate"),
+    ]
+    write_sample(out, version="v1", detector="text", sample_date=NOW.date(), items=items)
+    with open(out / "to_label.csv", encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert rows[0]["text"] == f"'{lead}HYPERLINK(1)"
+    assert rows[1]["text"] == "ok"
+    # Scoring never reads the text column.
+    for row in rows:
+        row["text"] = "edited"
+        row["gold_label"] = "hate"
+    with open(out / "to_label.csv", "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    _, pairs = read_labelled(out)
+    assert len(pairs) == 2
+
+
+def test_sample_stdout_has_none_of_the_sampled_text(engine, tmp_path, capsys):
+    main(["sample", "--out-root", str(tmp_path), "--date", "2026-12-17"], engine=engine, now=NOW)
+    captured = capsys.readouterr()
+    for i in range(5):
+        assert f"text {i}" not in captured.out + captured.err
