@@ -135,7 +135,7 @@ docs/spec/02 09 10 12 13 (notes)
 **Interfaces:**
 - Produces: `THRESHOLD = 0.5`; `DETOXIFY_KEYS`; `SHIELDGEMMA_POLICIES = ("hate", "harassment", "dangerous", "sexual")`; `detoxify_label(scores: Mapping[str, float], t=THRESHOLD) -> str` (raises `KeyError` naming missing keys); `parse_llama_guard(output: str) -> tuple[bool, list[str]]` (raises `ValueError` on unparseable output); `llama_guard_label(output: str) -> str`; `shieldgemma_label(probs: Mapping[str, float], t=THRESHOLD) -> str`; `MAPPING_DOC: dict[str, str]` keyed by system name (`ours, baseline, detoxify, llama_guard_3, shieldgemma`).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_bench_mapping.py`:
 
@@ -224,12 +224,12 @@ def test_mapping_doc_covers_every_system():
     assert set(MAPPING_DOC) == {"ours", "baseline", "detoxify", "llama_guard_3", "shieldgemma"}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_mapping.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.adapters'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/adapters/__init__.py`:
 
@@ -321,12 +321,12 @@ def shieldgemma_label(probs: Mapping[str, float], t: float = THRESHOLD) -> str:
     return "neutral"
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_mapping.py -v && .venv/Scripts/ruff check .`
 Expected: PASS (23 tests), ruff clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/adapters/__init__.py ml/moderation_ml/eval/adapters/mapping.py ml/tests/test_bench_mapping.py
@@ -342,7 +342,7 @@ git commit -m "feat(ml): label mappings for Detoxify, Llama Guard 3 and ShieldGe
 - Consumes: `moderation_ml.eval.evaluate.load_predictor(kind, artifact, model_file="model.onnx", normalize_inputs=True)`; `moderation_ml.train.baseline_tfidf.TfidfPredictor` (test only).
 - Produces: `Adapter` protocol (`name: str`, `predict_texts(list[str]) -> list[str]`; optional attributes `version: str`, `hub_id: str | None`, `errors: int`); `CostModel(kind: Literal["hourly","per_1k","unknown"], usd: float | None = None)` with `.per_1k(median_latency_ms: float | None) -> float | None` and `.describe() -> str`; `parse_cost(spec: str) -> CostModel`; `text_key(text) -> str`; `CachedAdapter(inner, path: Path)`; `OursAdapter(name: str, kind: "tfidf"|"onnx", artifact: Path, model_file="model.onnx")` with `.version`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_bench_adapters.py`:
 
@@ -410,12 +410,12 @@ def test_ours_adapter_wraps_the_baseline(tmp_path):
     assert len(out) == 2 and all(lbl in LABELS for lbl in out)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_adapters.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.adapters.base'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/adapters/base.py`:
 
@@ -526,12 +526,12 @@ class OursAdapter:
         return self._pred.predict_texts(texts)
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_adapters.py -v && .venv/Scripts/ruff check .`
 Expected: PASS (5 tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/adapters/base.py ml/moderation_ml/eval/adapters/ours.py ml/tests/test_bench_adapters.py
@@ -548,7 +548,7 @@ git commit -m "feat(ml): benchmark adapter protocol, cost model and resumable pr
 - Consumes: Task 1 mappings.
 - Produces: `DetoxifyAdapter(scorer=None, device="cpu", batch_size=32)` (`name="detoxify"`, `hub_id="unitary/unbiased-toxic-roberta"`); `LlamaGuardAdapter(generate=None, hub_id=DEFAULT_HUB_ID, load_in_8bit=False, max_new_tokens=10)` (`name="llama_guard_3"`, `DEFAULT_HUB_ID="meta-llama/Llama-Guard-3-8B"`, `.errors`); `ShieldGemmaAdapter(template: str, policies: dict[str, str], yes_prob=None, hub_id=DEFAULT_HUB_ID)` (`name="shieldgemma"`, `DEFAULT_HUB_ID="google/shieldgemma-2b"`, `.prompt(text, policy) -> str`); `load_prompt_file(path) -> tuple[str, dict[str, str]]`; in `adapters/__init__.py`: `SYSTEMS = ("ours", "baseline", "detoxify", "llama_guard_3", "shieldgemma")` and `build_adapter(name, *, artifact=None, hub_id=None, device="cpu", load_in_8bit=False, shieldgemma_prompt=None)`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `ml/tests/test_bench_adapters.py`:
 
@@ -630,12 +630,12 @@ def test_build_adapter_is_lazy(tmp_path):
         build_adapter("perspective")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_adapters.py -v`
 Expected: FAIL with `ImportError: cannot import name 'SYSTEMS' from 'moderation_ml.eval.adapters'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/adapters/detoxify_adapter.py`:
 
@@ -891,12 +891,12 @@ In `ml/pyproject.toml`, under `[project.optional-dependencies]`, add after `dev 
 bench = ["detoxify>=0.5"]
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_bench_adapters.py tests/test_bench_mapping.py -v && .venv/Scripts/ruff check .`
 Expected: PASS (33 tests). `detoxify` is not installed in the test venv and is never imported.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/adapters ml/pyproject.toml ml/tests/test_bench_adapters.py
@@ -914,7 +914,7 @@ git commit -m "feat(ml): Detoxify, Llama Guard 3 and ShieldGemma adapters with l
 - Produces: `CAVEAT: str`; `items_hash(recs) -> str`; `read_manifests(d: Path) -> dict[str, {"sha256": str, "n": int | None}]`; `run_system(adapter, recs, *, adversarial_n=500, latency_n=100, batch_size=32, cache_dir=None, hardware="", command="", manifests=None) -> dict` (run JSON); `combine(runs: list[dict], costs: dict[str, CostModel], date: str) -> dict` (benchmark JSON); `markdown_table(bench: dict) -> str`; CLI `run` / `combine`.
 - Run JSON keys (read by `combine`, `markdown_table`, `model_card.py` and the console): `system, version, hub_id, hardware, n_items, items_sha256, suite_sha256, macro_f1 {overall, en, ur, ur-Latn}, per_dataset_macro_f1, identity_fpr, identity_max_group_fpr, identity_max_group, adversarial_mean_drop, adversarial_max_drop, adversarial_max_attack, latency_ms {median, n}, parse_errors, label_mapping, command, manifests`. `combine` adds `cost_per_1k_usd`, `cost_basis`. Benchmark JSON: `date, items_sha256, suite_sha256, systems {name: run}, missing [names], caveat, mapping`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_benchmark_external.py`:
 
@@ -1039,12 +1039,12 @@ def test_cli_run_and_combine(tmp_path, monkeypatch):
 
 (If ruff flags the long `assert run["hardware"] …` line, split it into two asserts.)
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_benchmark_external.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.benchmark_external'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/benchmark_external.py`:
 
@@ -1285,12 +1285,12 @@ if __name__ == "__main__":
 
 (If ruff flags the `recs = [...]` line as too long, break the comprehension over three lines.)
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_benchmark_external.py -v && .venv/Scripts/ruff check .`
 Expected: PASS (6 tests). `build_items()` reads the committed identity lexicon, so no network is needed.
 
-- [ ] **Step 5: Runbook and spec note**
+- [x] **Step 5: Runbook and spec note**
 
 Create `docs/benchmark-runbook.md`:
 
@@ -1382,7 +1382,7 @@ In `docs/spec/12-evaluation-benchmark.md`, after the caveat paragraph, add:
 Implementation notes: each system runs separately (`benchmark_external.py run --system …`, CPU or GPU host) and writes a run file holding `items_sha256` (test ids + labels) and the adversarial `suite_sha256`; `combine` refuses runs whose hashes differ and computes cost per 1,000 requests from owner-supplied prices (`--cost SYSTEM=hourly:<usd>` × median single-request latency, or `per_1k:<usd>`). Llama Guard 3 output names categories only, so any `S1`/`S2` maps to harassment (the "person target" condition cannot be checked); output that is neither `safe` nor `unsafe` maps to neutral and is counted as `parse_errors`. Llama Guard uses the tokenizer's chat template; ShieldGemma's prompt template and policy texts are copied from its model card into an uncommitted file. Detoxify runs through the `detoxify` package (`unbiased`). Our systems normalise text as the API does; external systems receive raw text. The combined JSON and table are copied to `docs/benchmark/` for the report. Runbook: `docs/benchmark-runbook.md`.
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/benchmark_external.py ml/tests/test_benchmark_external.py docs/benchmark-runbook.md docs/spec/12-evaluation-benchmark.md
@@ -1402,7 +1402,7 @@ git commit -m "feat(ml): external benchmark harness with per-system runs and com
 - Consumes: `markdown_table`, `read_manifests`, `CAVEAT` (Task 4); `MAPPING_DOC` (Task 1); `LABELS`, `LANGS`; `metrics.json` blocks `version, quantized, overall, per_language, per_dataset, confusion, latency_cpu_ms, robustness, bias.templates, bias.jigsaw_bias` (Phases 1–2).
 - Produces: `render_model_card(metrics: dict, *, benchmark: dict | None = None, manifests: dict | None = None, kappa: dict[str, float] | None = None, sources: dict[str, str] | None = None) -> str`; `SECTIONS` (tuple of the 12 `##` headings, in order); CLI `python -m moderation_ml.eval.model_card --metrics PATH [--benchmark PATH] [--manifests DIR] [--kappa LABEL=VALUE ...] --out docs/model-card.md`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_model_card.py`:
 
@@ -1488,12 +1488,12 @@ def test_cli_writes_the_card(tmp_path):
     assert "metrics.json sha256" in text and "| hate | 0.810 |" in text
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_model_card.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'moderation_ml.eval.model_card'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ml/moderation_ml/eval/model_card.py`:
 
@@ -1757,12 +1757,12 @@ if __name__ == "__main__":
 
 Run `cd ml && .venv/Scripts/ruff format moderation_ml/eval/model_card.py tests/test_model_card.py` so lines over 100 characters are wrapped. If `ruff check` still reports E501 on a long string or f-string, split it into adjacent literals; the produced strings must stay identical (the tests check them).
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_model_card.py -v && .venv/Scripts/ruff check .`
 Expected: PASS (4 tests). In `test_minimal_metrics_are_pending` the `Pending` count comes from Training data, Evaluation, Robustness, Bias, Latency and External benchmark.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add ml/moderation_ml/eval/model_card.py ml/tests/test_model_card.py
@@ -1779,7 +1779,7 @@ git commit -m "feat(ml): generate the model card from metrics, benchmark and man
 - Consumes (Phase 3): `router = APIRouter(prefix="/v1/models")` and `_iso(dt)` in `routers/models.py`; `ModelVersion`, `AuditLog` (`db/models.py`); `get_version(db, version)` (`services/governance.py`, raises `LookupError`); `write_audit(db, *, actor_id, action, subject, detail=None)` (`services/audit.py`, caller commits); `_session_factory()` in `cli.py`.
 - Produces: `GET /v1/models/active` (no auth) → `200 {"models": [{"detector", "model_version", "activated_at", "metrics"}]}` sorted by detector, header `Cache-Control: public, max-age=60`; `PUBLIC_METRIC_KEYS`, `PUBLIC_BIAS_KEYS`, `public_metrics(metrics: dict) -> dict`; schemas `ActiveModelOut`, `ActiveModelsOut`; CLI `attach-metrics VERSION FILE --key benchmark [--actor ID]`, audit action `model.metrics_attached`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_models_active.py`:
 
@@ -1904,12 +1904,12 @@ def test_attach_unknown_version(app, tmp_path, monkeypatch):
         main(["attach-metrics", "nope", str(f), "--key", "benchmark"])
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_models_active.py tests/test_cli.py -v`
 Expected: FAIL — `/v1/models/active` is not a route (404 or 401), and `invalid choice: 'attach-metrics'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Append to `apps/api/moderation_api/schemas/models.py`:
 
@@ -2039,12 +2039,12 @@ One entry per detector that has an `active` version, sorted by detector. `metric
 
 In `docs/spec/09-review-governance.md`, next to the list of audit actions, add: `<!-- added during Phase 7 --> Also \`model.metrics_attached\` (the \`attach-metrics\` CLI; detail holds the key and the attached file's SHA-256).`
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `make test && make lint`
 Expected: PASS; coverage ≥ 85 %.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/moderation_api/schemas/models.py apps/api/moderation_api/routers/models.py apps/api/moderation_api/cli.py apps/api/tests/test_models_active.py apps/api/tests/test_cli.py docs/spec/02-api-contract.md docs/spec/09-review-governance.md
@@ -2063,7 +2063,7 @@ git commit -m "feat(api): public GET /v1/models/active and attach-metrics CLI"
 
 Read the client-component guide in `apps/console/node_modules/next/dist/docs/` before writing the page.
 
-- [ ] **Step 1: Write the failing unit test**
+- [x] **Step 1: Write the failing unit test**
 
 `apps/console/src/lib/evaluation.test.ts`:
 
@@ -2159,12 +2159,12 @@ describe("evaluation rows", () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/console && npx vitest run src/lib/evaluation.test.ts`
 Expected: FAIL — `Failed to resolve import "./evaluation"`.
 
-- [ ] **Step 3: Implement the library**
+- [x] **Step 3: Implement the library**
 
 `apps/console/src/lib/evaluation.ts`:
 
@@ -2280,12 +2280,12 @@ export function benchmarkRows(m: ModelMetrics) {
 }
 ```
 
-- [ ] **Step 4: Run the unit test**
+- [x] **Step 4: Run the unit test**
 
 Run: `cd apps/console && npx vitest run src/lib/evaluation.test.ts`
 Expected: PASS (6 tests).
 
-- [ ] **Step 5: Component, page, navigation, e2e test**
+- [x] **Step 5: Component, page, navigation, e2e test**
 
 `apps/console/src/components/evaluation-tables.tsx`:
 
@@ -2525,12 +2525,12 @@ test("evaluation page reads the live API", async ({ page }) => {
 });
 ```
 
-- [ ] **Step 6: Run all console checks**
+- [x] **Step 6: Run all console checks**
 
 Run: `cd apps/console && npm test && npm run typecheck && npx eslint src && E2E_PYTHON=../api/.venv/Scripts/python npx playwright test`
 Expected: PASS, including both evaluation specs and every earlier spec.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add apps/console/src/lib/evaluation.ts apps/console/src/lib/evaluation.test.ts apps/console/src/components/evaluation-tables.tsx apps/console/src/app/evaluation/page.tsx apps/console/src/app/layout.tsx apps/console/src/app/page.tsx apps/console/e2e/evaluation.spec.ts
@@ -2552,7 +2552,7 @@ git commit -m "feat(console): public /evaluation page from GET /v1/models/active
 - Consumes: `TokenBucketLimiter.check(key_id, per_min) -> (allowed, remaining, retry_s)` (`ratelimit.py`); `problem(request, status, type_, detail)` (`errors.py`).
 - Produces: `Settings.ip_rate_limit_per_min: int = 200` (env `IP_RATE_LIMIT_PER_MIN`; `0` disables); `IpRateLimitMiddleware` (applies to paths starting `/v1/`, skips `OPTIONS`); `app.state.ip_limiter: TokenBucketLimiter`. 429 body is problem+json `rate_limited` with `Retry-After`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_ip_ratelimit.py`:
 
@@ -2591,12 +2591,12 @@ def test_zero_disables(client, settings):
     assert {client.get("/v1/usage").status_code for _ in range(5)} == {401}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_ip_ratelimit.py -v`
 Expected: FAIL — `AttributeError`/validation error for `ip_rate_limit_per_min`, and `[401, 401, 401]` instead of a 429.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `apps/api/moderation_api/settings.py`, after `rate_limit_backend`:
 
@@ -2661,12 +2661,12 @@ In `docs/spec/13-privacy-security.md`, after the rate-limiting bullet, add:
 <!-- added during Phase 7 --> Implemented as `IpRateLimitMiddleware` on `/v1/*` (setting `IP_RATE_LIMIT_PER_MIN`, `0` disables), keyed on the connection's client address and kept per process (with N replicas the effective limit is up to N × 200). Load tests from one machine must raise it. Behind a proxy that hides client addresses all callers share one bucket; the deployment check in the Phase 7 plan (Task 18.1) decides whether to keep it on.
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `make test && make lint`
 Expected: PASS. If an existing test makes more than 200 `/v1/*` calls in one test, set `ip_rate_limit_per_min=0` in that test's settings rather than changing the default.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/api/moderation_api/ratelimit.py apps/api/moderation_api/settings.py apps/api/moderation_api/main.py apps/api/.env.example apps/api/tests/test_ip_ratelimit.py docs/spec/02-api-contract.md docs/spec/13-privacy-security.md
@@ -2684,7 +2684,7 @@ git commit -m "feat(api): per-client-address rate limit in front of auth"
 
 These tests pin behaviour the review relies on. Most should already pass; that is expected for a characterisation test. **Any test that fails is a security finding**: fix it in this task if the fix is small and local (one function), otherwise mark the test `@pytest.mark.xfail(reason="finding: <one line>", strict=True)` and record the finding as open in `docs/security-review.md` (Task 15).
 
-- [ ] **Step 1: Write the tests**
+- [x] **Step 1: Write the tests**
 
 `apps/api/tests/test_security.py`:
 
@@ -2785,17 +2785,17 @@ def test_api8_openapi_contains_no_real_keys(client):
     assert not re.search(r"mk_(live|test)_[A-Za-z0-9]{32}", client.get("/openapi.json").text)
 ```
 
-- [ ] **Step 2: Run the tests**
+- [x] **Step 2: Run the tests**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_security.py -v`
 Expected: PASS for all 8. For any FAIL, follow the rule above (fix small and local, or `xfail(strict=True)` + open finding), then re-run until the file is green.
 
-- [ ] **Step 3: Full suite and lint**
+- [x] **Step 3: Full suite and lint**
 
 Run: `make test && make lint`
 Expected: PASS.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add apps/api/tests/test_security.py
@@ -2813,7 +2813,7 @@ git commit -m "test(api): security regression tests mapped to OWASP API Top 10"
 **Interfaces:**
 - Produces: `apps/api/requirements.lock` (every direct dependency of `apps/api/pyproject.toml` pinned `==`); workflow `security` (weekly, manual, and on PRs touching lock files); `docs/security/dependency-audit.md` triage table read by Task 15.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_requirements_lock.py`:
 
@@ -2842,12 +2842,12 @@ def test_lock_pins_every_direct_dependency():
     assert not missing, f"requirements.lock is stale; run apps/api/scripts/lock.sh ({missing})"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_requirements_lock.py -v`
 Expected: FAIL with `FileNotFoundError: … requirements.lock`.
 
-- [ ] **Step 3: Generate the lock**
+- [x] **Step 3: Generate the lock**
 
 `apps/api/scripts/lock.sh`:
 
@@ -2866,12 +2866,12 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$HOST_DIR:/src" -w /src python:3.12-slim 
 Run: `sh apps/api/scripts/lock.sh` (needs Docker and network).
 If Docker is not available, run instead `cd apps/api && .venv/Scripts/pip install pip-tools && .venv/Scripts/pip-compile -q --strip-extras --no-emit-index-url -o requirements.lock pyproject.toml`, then add this first line to the lock: `# generated on Windows; Linux-only packages (uvloop) are missing; regenerate with scripts/lock.sh`, and list "regenerate the lock on Linux" under owner follow-ups in `docs/security/dependency-audit.md`. If neither has network, stop this task and report it blocked (the remaining tasks do not depend on it).
 
-- [ ] **Step 4: Run the test**
+- [x] **Step 4: Run the test**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_requirements_lock.py -v`
 Expected: PASS.
 
-- [ ] **Step 5: Weekly audit workflow**
+- [x] **Step 5: Weekly audit workflow**
 
 `.github/security/pip-audit-ignore.txt`:
 
@@ -2923,7 +2923,7 @@ jobs:
 
 (`apps/extension` exists after Task 11; if this task runs first, the matrix entry fails until then — run Task 11 before triggering the workflow.)
 
-- [ ] **Step 6: Run the audits locally and write the triage document** (needs network)
+- [x] **Step 6: Run the audits locally and write the triage document** (needs network)
 
 Run, from the repo root:
 
@@ -2953,7 +2953,7 @@ Scope: `apps/api` is deployed; `apps/console` is deployed; `apps/extension` has 
 
 For each finding with a fix available in a compatible version: bump the lower bound in `pyproject.toml` or run `npm install <pkg>@<fixed>` in the console, regenerate the lock, run `make test` / console checks, and mark the row `upgrade` / `done`. Findings without a compatible fix stay `open` and are listed under Owner follow-ups.
 
-- [ ] **Step 7: Spec note**
+- [x] **Step 7: Spec note**
 
 In `docs/spec/13-privacy-security.md`, after the dependencies bullet, add:
 
@@ -2961,7 +2961,7 @@ In `docs/spec/13-privacy-security.md`, after the dependencies bullet, add:
 <!-- added during Phase 7 --> `apps/api/requirements.lock` is generated by `apps/api/scripts/lock.sh` (pip-compile in `python:3.12-slim`) and audited weekly; the Docker image still installs from `pyproject.toml` until the owner switches the build to the lock (deliberate deploy change). Triage lives in `docs/security/dependency-audit.md`.
 ```
 
-- [ ] **Step 8: Run checks and commit**
+- [x] **Step 8: Run checks and commit**
 
 Run: `make test && make lint`
 Expected: PASS.
@@ -2986,7 +2986,7 @@ git commit -m "ci: weekly pip-audit and npm audit with a pinned API lock file"
 - Produces (`types.ts`): `Lang = "en" | "ur" | "ur-Latn"`; `LANGS: Lang[]`; `Sensitivity = "flag" | "limit" | "remove"`; `Settings = { apiBase, apiKey, sensitivity, languages: Lang[] }`; `Span = { start, end, text, weight }`; `Decision = { label, severity, recommended_action, confidence }`; `Explanation = { method, spans }`; `TextResult = { request_id, model_version, language_detected, decision, explanation }`; `ThreadMessageIn = { id, author_id, text, reply_to: string | null }`; `ThreadResult = { request_id, model_version, messages: { id, language_detected, decision, explanation }[] }`; `Verdict = { blur, label, severity, action, requestId, spans, explainable }`; `ModerateItem = { id, text }`; `Msg` (`moderate` | `moderate_thread` | `explain`); `ModerateReply = { verdicts: Record<string, Verdict>; error?: string }`; `ExplainReply = { explanation: Explanation | null; error?: string }`.
 - Produces: `DEFAULTS: Settings`; `validateSettings(raw: Partial<Settings>) -> { ok: true; settings } | { ok: false; errors: string[] }`; `originPattern(apiBase) -> string`; `ACTION_RANK`; `shouldBlur(action, languageDetected, settings) -> boolean`; `cpToUtf16(text, cp) -> number`; `segments(text, spans) -> { text; weight: number | null }[]`; `class Batcher<T>(flush, max = 20, waitMs = 500)` with `add(item)`, `flushNow()`.
 
-- [ ] **Step 1: Scaffold the package**
+- [x] **Step 1: Scaffold the package**
 
 `apps/extension/package.json`:
 
@@ -3061,7 +3061,7 @@ for (const [from, to] of [
 
 (`dist/` is already ignored by the root `.gitignore`.)
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `apps/extension/src/manifest.test.ts`:
 
@@ -3230,12 +3230,12 @@ describe("Batcher", () => {
 });
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `cd apps/extension && npx vitest run`
 Expected: FAIL — `ENOENT … manifest.json` and `Failed to resolve import "./settings"` (and the other modules).
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 `apps/extension/manifest.json`:
 
@@ -3423,12 +3423,12 @@ export class Batcher<T> {
 }
 ```
 
-- [ ] **Step 5: Run tests and typecheck**
+- [x] **Step 5: Run tests and typecheck**
 
 Run: `cd apps/extension && npx vitest run && npx tsc --noEmit`
 Expected: PASS (14 tests); typecheck clean. (`npm run build` needs the entry points from Tasks 12–13 and is first run in Task 13.)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/extension/package.json apps/extension/package-lock.json apps/extension/tsconfig.json apps/extension/vitest.config.ts apps/extension/build.mjs apps/extension/manifest.json apps/extension/src
@@ -3444,7 +3444,7 @@ git commit -m "feat(extension): MV3 scaffold with settings, policy, offsets and 
 - Consumes: Task 11 types, `validateSettings`, `shouldBlur`, `DEFAULTS`.
 - Produces: `class ApiError(status, type, retryAfterS: number | null, detail)`; `moderateText(s, text, f = fetch)`, `moderateThread(s, messages, f = fetch)`, `getExplanation(s, requestId, f = fetch)`; `withRetry(fn, sleep, attempts = 3)`; `mapLimit(items, limit, fn)`; `Deps = { settings: () => Promise<Partial<Settings>>; fetch: typeof fetch; sleep: (ms: number) => Promise<void> }`; `toVerdict(r, s, fromText: boolean) -> Verdict`; `handle(msg: Msg, deps: Deps) -> Promise<ModerateReply | ExplainReply>`; `EXPLAIN_POLL_MS = 700`, `EXPLAIN_POLLS = 10`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/extension/src/lib/api.test.ts`:
 
@@ -3627,12 +3627,12 @@ describe("handle", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/extension && npx vitest run src/lib/api.test.ts src/lib/handler.test.ts`
 Expected: FAIL — `Failed to resolve import "./api"` / `"./handler"`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/extension/src/lib/api.ts`:
 
@@ -3826,12 +3826,12 @@ chrome.runtime.onMessage.addListener((msg: Msg, sender, sendResponse) => {
 });
 ```
 
-- [ ] **Step 4: Run tests and typecheck**
+- [x] **Step 4: Run tests and typecheck**
 
 Run: `cd apps/extension && npx vitest run && npx tsc --noEmit`
 Expected: PASS (25 tests); typecheck clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/extension/src/lib/api.ts apps/extension/src/lib/api.test.ts apps/extension/src/lib/handler.ts apps/extension/src/lib/handler.test.ts apps/extension/src/background.ts
@@ -3849,7 +3849,7 @@ git commit -m "feat(extension): API client with 429 retry and service worker han
 
 All knowledge of YouTube's page structure is in `SELECTORS`. The tests use hand-written HTML with those element names; whether the live page still uses them is checked by the owner in Task 18.7.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/extension/src/lib/youtube.test.ts`:
 
@@ -4006,12 +4006,12 @@ describe("options form", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/extension && npx vitest run src/lib/youtube.test.ts src/lib/youtube-thread.test.ts src/lib/overlay.test.ts src/lib/options-form.test.ts`
 Expected: FAIL — unresolved imports `./youtube`, `./overlay`, `./options-form`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `apps/extension/src/lib/youtube.ts`:
 
@@ -4322,12 +4322,12 @@ form.addEventListener("submit", async (e) => {
 .mod-why mark { background: #ffd54f; color: #000; }
 ```
 
-- [ ] **Step 4: Run tests, typecheck and build**
+- [x] **Step 4: Run tests, typecheck and build**
 
 Run: `cd apps/extension && npx vitest run && npx tsc --noEmit && npm run build`
 Expected: PASS (34 tests); `dist/` holds `manifest.json`, `background.js`, `content.js`, `options.js`, `options.html`, `content.css`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/extension/src apps/extension/static
@@ -4340,7 +4340,7 @@ git commit -m "feat(extension): YouTube content script with blur overlay, Why? a
 - Modify: `.github/workflows/ci.yml`, `docs/spec/10-developer-console.md`
 - Create: `apps/extension/README.md`
 
-- [ ] **Step 1: CI job**
+- [x] **Step 1: CI job**
 
 Append to `.github/workflows/ci.yml` under `jobs:`:
 
@@ -4360,7 +4360,7 @@ Append to `.github/workflows/ci.yml` under `jobs:`:
         with: { name: extension-dist, path: apps/extension/dist, retention-days: 14 }
 ```
 
-- [ ] **Step 2: README**
+- [x] **Step 2: README**
 
 `apps/extension/README.md`:
 
@@ -4398,7 +4398,7 @@ npm run build        # writes dist/
 - Reply chains with three or more new replies use `/v1/moderate/thread` when the API has thread detection; otherwise each reply is moderated on its own.
 ````
 
-- [ ] **Step 3: Spec note**
+- [x] **Step 3: Spec note**
 
 In `docs/spec/10-developer-console.md`, at the end of the Chrome extension section, add:
 
@@ -4407,12 +4407,12 @@ In `docs/spec/10-developer-console.md`, at the end of the Chrome extension secti
 Implementation notes: the options page also takes the **API URL** (the code cannot know the deployment) and requests a host permission for that origin at save time; only `https` (or `http://localhost`) is accepted. The service worker is the only component that calls the API, so the API's CORS stays restricted to the console. Sensitivity ranks `allow < flag < limit < remove = escalate` (unknown actions count as `flag`); the language filter uses `language_detected`. "Batch up to 20" means a batch of up to 20 comments is sent as single `/v1/moderate/text` calls, two at a time, with `429` retried after `Retry-After` (the API has no batch endpoint). The content script matches `https://www.youtube.com/*` and acts on `/watch` only (YouTube navigates without page loads). Thread messages use an opaque `author_id` (SHA-256 prefix of the handle) and `reply_to` = the top comment; when `/v1/moderate/thread` answers 404 or 503 the messages are moderated singly. "Why?" uses the response's spans, or polls `GET /v1/requests/{id}/explanation` for pending text explanations, converting code-point offsets to UTF-16.
 ```
 
-- [ ] **Step 4: Run checks**
+- [x] **Step 4: Run checks**
 
 Run: `cd apps/extension && npm ci && npm test && npm run typecheck && npm run build`
 Expected: PASS; `dist/` produced.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .github/workflows/ci.yml apps/extension/README.md docs/spec/10-developer-console.md
@@ -4434,7 +4434,7 @@ git commit -m "ci(extension): build and test the Chrome extension; document it"
 
 This is a reading task. For **every row** below, open the cited file and test and confirm the statement is true of the current code. If a statement is false, change the row's status (**met / partial / not met**) and add a finding; never keep a row you did not verify. Add a finding for anything else you notice. Cite `path:line` as it is after your reading (line numbers in this plan are not given because earlier phases move them).
 
-- [ ] **Step 1: Write the review from the code**
+- [x] **Step 1: Write the review from the code**
 
 Create `docs/security-review.md` with this structure and content, adjusted to what the code shows:
 
@@ -4506,11 +4506,11 @@ Summary of `docs/security/dependency-audit.md` on the review date: number of ope
 
 Fill the status column of every table from your reading. Where a statement in the "how" column is not what the code does, rewrite it to what the code does.
 
-- [ ] **Step 2: Link it from spec 13**
+- [x] **Step 2: Link it from spec 13**
 
 In `docs/spec/13-privacy-security.md`, after the line about the security review checklist, add: `<!-- added during Phase 7 --> Completed in \`docs/security-review.md\`; findings carry a decision and status.`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add docs/security-review.md docs/spec/13-privacy-security.md
@@ -4528,7 +4528,7 @@ git commit -m "docs: OWASP API Top 10 security review from the code"
 
 These documents carry no measured numbers; every result is **pending** with the file it will come from.
 
-- [ ] **Step 1: Quickstart for an outside developer**
+- [x] **Step 1: Quickstart for an outside developer**
 
 Create `docs/quickstart.md`:
 
@@ -4619,7 +4619,7 @@ curl -X POST "$API_BASE_URL/v1/feedback" -H "Authorization: Bearer $MODERATION_A
 - Model quality, bias and the benchmark: the console **Evaluation** page.
 ````
 
-- [ ] **Step 2: Outside-developer test protocol**
+- [x] **Step 2: Outside-developer test protocol**
 
 Create `docs/release/outside-developer-test.md`:
 
@@ -4672,7 +4672,7 @@ Total minutes: ____ (pass: < 30). Observer: ____. Date: ____.
 Every doc problem found becomes an edit to `docs/quickstart.md` in the same week; record the commit here.
 ```
 
-- [ ] **Step 3: Final report skeleton**
+- [x] **Step 3: Final report skeleton**
 
 Create `docs/final-report.md`:
 
@@ -4724,7 +4724,7 @@ Source: `docs/model-card.md` (Limitations), spec 14 "Optional extensions".
 Pending: cite each dataset and external model from its own page or paper.
 ```
 
-- [ ] **Step 4: Presentation outline**
+- [x] **Step 4: Presentation outline**
 
 Create `docs/presentation-outline.md`:
 
@@ -4752,7 +4752,7 @@ Each slide names where its content comes from. No number appears on a slide unle
 Backup: a screen recording of demos 1–3 in case the network fails (owner records it during Task 18.7).
 ```
 
-- [ ] **Step 5: Phase report and links**
+- [x] **Step 5: Phase report and links**
 
 Create `docs/phase-reports/phase7.md`:
 
@@ -4799,7 +4799,7 @@ In `README.md`, add a short "Release documents" list at the end linking `docs/qu
 
 In `docs/superpowers/plans/README.md`, set the Phase 7 row to `` `2026-12-10-phase7-benchmark-release.md` `` with status `in progress`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add docs/quickstart.md docs/release/outside-developer-test.md docs/final-report.md docs/presentation-outline.md docs/phase-reports/phase7.md README.md docs/superpowers/plans/README.md
