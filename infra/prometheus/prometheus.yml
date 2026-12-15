@@ -1,0 +1,9 @@
+# Local scrape config (compose profile "obs"). Each API replica exposes its own /metrics.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000", "api-b:8000"]

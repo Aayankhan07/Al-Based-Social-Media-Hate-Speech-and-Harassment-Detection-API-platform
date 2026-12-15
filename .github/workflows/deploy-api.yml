@@ -35,3 +35,29 @@ jobs:
           git add -A
           git commit -q -m "deploy ${GITHUB_SHA::7}"
           git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main
+  image-space:
+    # Image detector Space (Dockerfile.image); only when the repository variable is set.
+    if: (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && vars.HF_IMAGE_SPACE != ''
+    runs-on: ubuntu-latest
+    env:
+      HF_IMAGE_SPACE: ${{ vars.HF_IMAGE_SPACE }} # e.g. <owner>/<image-space-name>
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - name: assemble Space repo from apps/api with Dockerfile.image
+        run: |
+          mkdir space
+          cp -r apps/api/. space/
+          rm -rf space/tests space/.venv
+          mv space/Dockerfile.image space/Dockerfile
+          cp infra/hf-space-image/README.md space/README.md
+      - name: push to the Space
+        env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
+        run: |
+          cd space
+          git init -q -b main
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "deploy-api"
+          git add -A
+          git commit -q -m "deploy ${GITHUB_SHA::7}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_IMAGE_SPACE}" main

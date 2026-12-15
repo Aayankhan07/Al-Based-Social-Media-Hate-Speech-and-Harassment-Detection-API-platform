@@ -1,3 +1,5 @@
+# Profiles: default = db, api, console. "image" adds the image-detector container, "replicas" a
+# second API replica (use RATE_LIMIT_BACKEND=postgres), "obs" Prometheus + Grafana.
 services:
   db:
     image: postgres:16-alpine
@@ -18,10 +20,45 @@ services:
       TEXT_DETECTOR: ${TEXT_DETECTOR:-stub}
       TEXT_MODEL_PATH: /artifacts/text
       ENV: dev
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-memory}
+      IMAGE_DETECTOR_URL: ${IMAGE_DETECTOR_URL:-}
+      DETECTOR_SHARED_TOKEN: ${DETECTOR_SHARED_TOKEN:-}
+      REQUIRE_DETECTORS: ${REQUIRE_DETECTORS:-text}
     volumes: ["../artifacts:/artifacts:ro"]
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+  api-b:
+    # Second API replica: same image and database; shares the Postgres rate limiter.
+    build: ../apps/api
+    profiles: [replicas]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/moderation
+      TEXT_DETECTOR: ${TEXT_DETECTOR:-stub}
+      TEXT_MODEL_PATH: /artifacts/text
+      ENV: dev
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-postgres}
+      IMAGE_DETECTOR_URL: ${IMAGE_DETECTOR_URL:-}
+      DETECTOR_SHARED_TOKEN: ${DETECTOR_SHARED_TOKEN:-}
+      REQUIRE_DETECTORS: ${REQUIRE_DETECTORS:-text}
+    volumes: ["../artifacts:/artifacts:ro"]
+    ports: ["8002:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      api: { condition: service_healthy } # api runs the migrations first
+  image-detector:
+    build: { context: ../apps/api, dockerfile: Dockerfile.image }
+    profiles: [image]
+    environment:
+      TEXT_DETECTOR: ${TEXT_DETECTOR:-stub}
+      TEXT_MODEL_PATH: /artifacts/text
+      IMAGE_DETECTOR: ${IMAGE_DETECTOR:-clip}
+      IMAGE_MODEL_PATH: /artifacts/image
+      IMAGE_DEVICE: ${IMAGE_DEVICE:-cpu}
+      DETECTOR_SHARED_TOKEN: ${DETECTOR_SHARED_TOKEN:-}
+      ENV: dev
+    volumes: ["../artifacts:/artifacts:ro"]
+    ports: ["8001:8001"]
   console:
     build:
       context: ../apps/console
@@ -31,5 +68,32 @@ services:
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
     ports: ["3000:3000"]
     depends_on: [api]
+  prometheus:
+    image: prom/prometheus
+    profiles: [obs]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d # the drift alert compares with a 7-day window
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+  grafana:
+    image: grafana/grafana
+    profiles: [obs]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GRAFANA_DB_HOST: ${GRAFANA_DB_HOST:-db:5432}
+      GRAFANA_DB_NAME: ${GRAFANA_DB_NAME:-moderation}
+      GRAFANA_DB_USER: ${GRAFANA_DB_USER:-postgres}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-postgres}
+      GRAFANA_DB_SSLMODE: ${GRAFANA_DB_SSLMODE:-disable}
+    ports: ["3001:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/moderation.json:/var/lib/grafana/dashboards/moderation.json:ro
+    depends_on: [prometheus]
 volumes:
   pgdata:
+  promdata:
