@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Moderation API demo for YouTube",
+  "version": "0.1.0",
+  "description": "Demo client for the moderation API: blurs YouTube comments the API flags. Not part of the API SLA.",
+  "permissions": ["storage"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://www.youtube.com/*"], "js": ["content.js"], "css": ["content.css"], "run_at": "document_idle" }
+  ],
+  "options_page": "options.html"
+}
