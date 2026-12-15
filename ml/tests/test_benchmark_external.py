@@ -178,3 +178,85 @@ def test_parse_errors_count_scored_items_once(tmp_path):
         Flaky("llama_guard_3"), recs, adversarial_n=6, latency_n=6, cache_dir=tmp_path
     )
     assert plain["parse_errors"] == 2 and cached["parse_errors"] == 2
+
+
+class AlwaysHarassment:
+    """Predicts a class that never occurs in the gold labels of the ur slice."""
+
+    def __init__(self, name):
+        self.name = name
+        self.version = "v"
+
+    def predict_texts(self, texts):
+        return ["harassment"] * len(texts)
+
+
+def test_macro_f1_uses_gold_labels_of_the_slice():
+    from moderation_ml.eval.benchmark_external import gold_macro_f1
+
+    gold = ["hate", "neutral", "neutral"]
+    # An extra predicted class must not change the denominator.
+    assert gold_macro_f1(gold, ["hate", "neutral", "neutral"]) == 1.0
+    assert gold_macro_f1(gold, ["hate", "neutral", "harassment"]) == gold_macro_f1(
+        gold, ["hate", "neutral", "offensive"]
+    )
+    # Two gold labels, so the mean has two terms: hate F1 = 0, neutral F1 = 1 -> 0.5.
+    assert gold_macro_f1(["hate", "neutral"], ["harassment", "neutral"]) == pytest.approx(0.5)
+    assert gold_macro_f1(["hate", "neutral"], ["neutral", "neutral"]) == pytest.approx(1 / 3)
+
+
+def test_run_records_the_macro_f1_definition_and_ignores_predicted_only_labels():
+    recs = _recs([("ur", "neutral", "a"), ("ur", "hate", "scum b")])
+    r = run_system(AlwaysHarassment("detoxify"), recs, adversarial_n=2, latency_n=1)
+    assert r["macro_f1_labels"] == "gold labels of the slice"
+    assert r["macro_f1"]["ur"] == 0.0  # two gold labels, both missed, no third term
+    assert r["per_dataset_macro_f1"]["t"] == 0.0
+
+
+def test_combine_refuses_other_macro_f1_definitions():
+    a = run_system(Keyword("ours"), _recs(), adversarial_n=6, latency_n=1)
+    b = run_system(Keyword("baseline"), _recs(), adversarial_n=6, latency_n=1)
+    b["macro_f1_labels"] = "labels in gold or predictions"
+    with pytest.raises(ValueError, match="macro-F1"):
+        combine([a, b], {}, date="2026-12-10")
+    del b["macro_f1_labels"]
+    with pytest.raises(ValueError, match="macro-F1"):
+        combine([a, b], {}, date="2026-12-10")
+    ok = combine([a], {}, date="2026-12-10")
+    assert ok["macro_f1_labels"] == "gold labels of the slice"
+    assert "gold labels" in markdown_table(ok)
+
+
+class Counting(Keyword):
+    def __init__(self, name):
+        super().__init__(name)
+        self.calls = []
+
+    def predict_texts(self, texts):
+        self.calls.append(list(texts))
+        return super().predict_texts(texts)
+
+
+def test_latency_is_a_stratified_sample_after_one_warmup_call():
+    recs = _many()
+    a = Counting("ours")
+    r = run_system(a, recs, adversarial_n=4, latency_n=8)
+    singles = [c[0] for c in a.calls if len(c) == 1]
+    # The last latency_n + 1 single-text calls are the warm-up and the sample.
+    tail = singles[-9:]
+    warm, sample = tail[0], tail[1:]
+    assert len(sample) == 8 and r["latency_ms"]["n"] == 8
+    by_text = {x.text: x.dataset for x in recs}
+    expected = [x.text for x in sample_subset(recs, 8)]
+    assert sorted(sample) == sorted(expected)  # fixed sample, same for every system
+    assert {by_text[t] for t in sample} == {"a", "b"}
+    assert warm in by_text
+    assert r["latency_sample"].startswith("8 items")
+
+
+def test_cli_rejects_an_unknown_cost_system(tmp_path):
+    run = tmp_path / "r.json"
+    r = run_system(Keyword("ours"), _recs(), adversarial_n=6, latency_n=1)
+    run.write_text(json.dumps(r), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(["combine", str(run), "--out-dir", str(tmp_path / "o"), "--cost", "oruss=per_1k:1"])

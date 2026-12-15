@@ -16,18 +16,52 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sklearn.metrics import f1_score
+
 from moderation_ml.eval.adapters import SYSTEMS, build_adapter
 from moderation_ml.eval.adapters.base import CachedAdapter, CostModel, parse_cost
 from moderation_ml.eval.adapters.mapping import MAPPING_DOC
 from moderation_ml.eval.adversarial import robustness_metrics, sample_balanced
 from moderation_ml.eval.bias import bias_metrics, build_items
-from moderation_ml.eval.evaluate import compute_metrics, measure_latency, predict_batched
-from moderation_ml.schema import LANGS, Record, read_jsonl
+from moderation_ml.eval.evaluate import measure_latency, predict_batched
+from moderation_ml.schema import LABELS, LANGS, Record, read_jsonl
 
 CAVEAT = (
     "The LLM guards (Llama Guard 3, ShieldGemma) are zero-shot on our taxonomy, so their label "
     "mapping is approximate; the mapping is published to make the comparison reproducible."
 )
+
+
+# DECISION: evaluate.py averages over the labels in gold OR predictions, so a system that
+# predicts a class absent from a slice (ur and ur-Latn have no harassment) gets a different
+# denominator. The benchmark fixes it to the gold labels of the slice for every system; its
+# numbers can therefore differ from metrics.json, which evaluate.py still writes unchanged.
+MACRO_F1_LABELS = "gold labels of the slice"
+MACRO_F1_NOTE = (
+    "Macro-F1 here averages over the labels that occur in the gold labels of each slice "
+    "(overall, language, dataset), the same for every system; it can differ from the "
+    "macro-F1 in a model's metrics.json, which averages over labels in gold or predictions."
+)
+
+
+def gold_macro_f1(y: list[str], pred: list[str]) -> float:
+    present = [lbl for lbl in LABELS if lbl in set(y)]
+    return float(f1_score(y, pred, labels=present, average="macro", zero_division=0))
+
+
+def _macro_f1_blocks(recs: list[Record], preds: list[str]) -> tuple[dict, dict]:
+    def over(keyfn) -> dict:
+        groups: dict[str, tuple[list[str], list[str]]] = defaultdict(lambda: ([], []))
+        for r, p in zip(recs, preds, strict=True):
+            groups[keyfn(r)][0].append(r.label)
+            groups[keyfn(r)][1].append(p)
+        return {k: gold_macro_f1(*v) for k, v in sorted(groups.items())}
+
+    by_lang = over(lambda r: r.language)
+    overall = gold_macro_f1([r.label for r in recs], preds)
+    return {"overall": overall} | {k: by_lang[k] for k in LANGS if k in by_lang}, over(
+        lambda r: r.dataset
+    )
 
 
 def items_hash(recs: list[Record]) -> str:
@@ -100,15 +134,20 @@ def run_system(
         return predict_batched(pred, texts, batch_size)
 
     errors_before = getattr(pred, "errors", 0)
-    m = compute_metrics(recs, predict([r.text for r in recs]))
+    macro_f1, per_dataset_f1 = _macro_f1_blocks(recs, predict([r.text for r in recs]))
     # DECISION: parse errors are the ones met while scoring the test items (once each); the
     # CachedAdapter counter also grows on the adversarial, identity and repeat calls.
     parse_errors = getattr(pred, "errors", 0) - errors_before
     rob = robustness_metrics(sample_balanced(recs, adversarial_n), predict)
     items = build_items()
     tpl = bias_metrics(items, predict([i.text for i in items]))["templates"]
-    # Latency on the uncached adapter: the cache would make repeat texts free.
-    lat = measure_latency(adapter, [r.text for r in recs], latency_n)
+    # Latency on the uncached adapter (the cache would make repeat texts free), over the same
+    # fixed stratified sample for every system. One discarded call first, so that loading the
+    # model is not part of the sample.
+    sample = sample_subset(recs, latency_n)
+    if sample:
+        adapter.predict_texts([sample[0].text])
+    lat = measure_latency(adapter, [r.text for r in sample], latency_n)
     return {
         "system": adapter.name,
         "version": getattr(adapter, "version", adapter.name),
@@ -119,15 +158,18 @@ def run_system(
         "subset": subset,
         "items_sha256": items_hash(recs),
         "suite_sha256": rob["suite_sha256"],
-        "macro_f1": {"overall": m["overall"]["macro_f1"]}
-        | {k: m["per_language"][k]["macro_f1"] for k in LANGS if k in m["per_language"]},
-        "per_dataset_macro_f1": {k: v["macro_f1"] for k, v in sorted(m["per_dataset"].items())},
+        "macro_f1_labels": MACRO_F1_LABELS,
+        "macro_f1": macro_f1,
+        "per_dataset_macro_f1": per_dataset_f1,
         "identity_fpr": tpl["fpr_overall"],
         "identity_max_group_fpr": tpl["max_group_fpr"],
         "identity_max_group": tpl["max_group"],
         "adversarial_mean_drop": float(rob["mean_drop_points"]),
         "adversarial_max_drop": float(rob["max_drop_points"]),
         "adversarial_max_attack": rob["max_drop_attack"],
+        "latency_sample": (
+            f"{len(sample)} items, stratified by dataset, seed 42, after one discarded warm-up call"
+        ),
         "latency_ms": {"median": float(statistics.median(lat)) if lat else None, "n": len(lat)},
         "parse_errors": parse_errors,
         "label_mapping": MAPPING_DOC.get(adapter.name, "direct"),
@@ -147,6 +189,12 @@ def combine(runs: list[dict], costs: dict[str, CostModel], date: str) -> dict:
                 f"{', '.join(bad)} used different test items than {ref['system']} ({key}); "
                 "rerun on the same data"
             )
+    bad = [r["system"] for r in runs if r.get("macro_f1_labels") != MACRO_F1_LABELS]
+    if bad:
+        raise ValueError(
+            f"{', '.join(bad)} do not record macro-F1 over the {MACRO_F1_LABELS}; "
+            "the macro-F1 definition differs, so rerun with the current code"
+        )
     systems = {}
     for r in runs:
         cost = costs.get(r["system"], CostModel("unknown"))
@@ -158,6 +206,7 @@ def combine(runs: list[dict], costs: dict[str, CostModel], date: str) -> dict:
         "date": date,
         "items_sha256": ref["items_sha256"],
         "suite_sha256": ref["suite_sha256"],
+        "macro_f1_labels": MACRO_F1_LABELS,
         "systems": {k: systems[k] for k in SYSTEMS if k in systems},
         "missing": [s for s in SYSTEMS if s not in systems],
         "caveat": CAVEAT,
@@ -198,7 +247,7 @@ def markdown_table(bench: dict) -> str:
         rows.append("| " + " | ".join(cells) + " |")
     rows += ["", "Label mapping:", ""]
     rows += [f"- **{k}**: {v}" for k, v in bench["mapping"].items()]
-    rows += ["", f"Caveat: {bench['caveat']}"]
+    rows += ["", f"Caveat: {bench['caveat']}", "", f"Macro-F1: {MACRO_F1_NOTE}"]
     return "\n".join(rows) + "\n"
 
 
@@ -276,6 +325,8 @@ def main(argv: list[str] | None = None) -> None:
     costs = {}
     for spec in a.cost:
         name, _, basis = spec.partition("=")
+        if name not in SYSTEMS:
+            p.error(f"--cost names unknown system {name!r}; choose from {', '.join(SYSTEMS)}")
         costs[name] = parse_cost(basis)
     bench = combine([json.loads(x.read_text(encoding="utf-8")) for x in a.runs], costs, a.date)
     a.out_dir.mkdir(parents=True, exist_ok=True)

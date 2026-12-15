@@ -19,6 +19,17 @@ All commands run from the repository root with the ml virtualenv.
   when the full split is too slow for a system. The run JSON records `n_items`, `n_items_total`
   and `subset`. The sample changes `items_sha256`, so `combine` refuses to mix subset and
   full-split runs: use the same `--max-items` for every system (or none for all).
+- Macro-F1 in the benchmark averages over the labels that occur in the **gold** labels of each
+  slice (overall, per language, per dataset), the same for every system, and the run JSON records
+  it as `macro_f1_labels: "gold labels of the slice"`. `evaluate.py` (and so a model's
+  `metrics.json`) averages over labels in gold or predictions, so the numbers can differ slightly
+  for the same model; `ur` and `ur-Latn` have no `harassment` gold examples, so a system that
+  predicts that class there is no longer scored against a third term. `combine` refuses runs that
+  do not record the same definition.
+- Latency is the median single-text call over a fixed sample of `--latency-n` items (stratified
+  by dataset, seed 42, the same for every system) after one discarded warm-up call, so loading
+  the model is not in the sample; the run JSON records the sample in `latency_sample`.
+- `--cost` with a system name that is not one of the five systems is an error.
 - `parse_errors` counts unparseable model outputs met while scoring the test items, once each.
 - `command` and `hardware` are stored in the run file and end up in public JSON: paths under the
   repository are written relative; do not put personal paths or hostnames in `--hardware`.
@@ -27,16 +38,23 @@ All commands run from the repository root with the ml virtualenv.
 
 ```bash
 ml/.venv/Scripts/python -m moderation_ml.eval.benchmark_external run --system baseline \
-  --artifact ml/artifacts/baseline --hardware "<CPU model>" --out ml/artifacts/benchmark/runs/baseline.json
+  --artifact data/artifacts-baseline --hardware "<CPU model>" --out ml/artifacts/benchmark/runs/baseline.json
 ml/.venv/Scripts/python -m moderation_ml.eval.benchmark_external run --system ours \
-  --artifact data/artifacts/text --hardware "<CPU model>" --out ml/artifacts/benchmark/runs/ours.json
+  --artifact <active artifact> --hardware "<CPU model>" --out ml/artifacts/benchmark/runs/ours.json
 ml/.venv/Scripts/pip install -e "ml[bench]"   # downloads the detoxify package and, on first use, its checkpoint
 ml/.venv/Scripts/python -m moderation_ml.eval.benchmark_external run --system detoxify \
   --hardware "<CPU model>" --out ml/artifacts/benchmark/runs/detoxify.json
 ```
 
-`--artifact` for `ours` is the folder of the **active** text version (its `version.txt` must equal
-the active version). Get the CPU model with `python -c "import platform; print(platform.processor())"`.
+`--artifact` for `ours` (`<active artifact>`) is the folder of the **active** text version (its
+`version.txt` must equal the active version). Warning: `data/artifacts/text` is the Phase 1 model;
+`data/artifacts-phase2/text` is `text-xlmr-2026.12.13-f23d` (with robustness and bias blocks).
+Check `version.txt` before running.
+
+The six-dataset baseline is `data/artifacts-baseline` (see `docs/phase-reports/phase1.md`), not
+`ml/artifacts/baseline`, which is an early two-dataset model. Its `metrics.json` must cover all
+datasets of the test split. The baseline's cache version carries a short hash of `model.joblib`, so
+a different artifact never reuses cached labels. Get the CPU model with `python -c "import platform; print(platform.processor())"`.
 
 ## 2. GPU systems (owner)
 
@@ -85,7 +103,7 @@ A system without `--cost` shows cost **pending**.
 ## 4. Model card and console
 
 ```bash
-ml/.venv/Scripts/python -m moderation_ml.eval.model_card --metrics data/artifacts/text/metrics.json \
+ml/.venv/Scripts/python -m moderation_ml.eval.model_card --metrics <active artifact>/metrics.json \
   --benchmark docs/benchmark/<date>.json --out docs/model-card.md
 DATABASE_URL=<production> apps/api/.venv/Scripts/python -m moderation_api.cli attach-metrics \
   <active text version> docs/benchmark/<date>.json --key benchmark --actor <your user id>
