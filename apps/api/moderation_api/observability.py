@@ -5,6 +5,10 @@ prometheus-fastapi-instrumentator and live in a registry per app. The moderation
 module globals in one process-wide registry. /metrics serves both.
 """
 
+import logging
+import threading
+import time
+
 from fastapi import FastAPI, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -14,12 +18,16 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
 from prometheus_fastapi_instrumentator import metrics
 from prometheus_fastapi_instrumentator.middleware import PrometheusInstrumentatorMiddleware
-from sqlalchemy import event
+from sqlalchemy import event, func
 
-from moderation_api.db.models import RequestRecord, ReviewItem
+from moderation_api.db.models import ModelVersion, RequestRecord, ReviewItem
 from moderation_api.logs import log_fields
+
+log = logging.getLogger(__name__)
 
 # DECISION: counters are created once per process (module globals); the HTTP metrics get a fresh
 # registry per app so tests can build many apps without "Duplicated timeseries" errors.
@@ -112,3 +120,72 @@ def _count_request(mapper, connection, target) -> None:
 @event.listens_for(ReviewItem, "after_insert")
 def _count_review_item(mapper, connection, target) -> None:
     REVIEW_ITEMS_CREATED.labels(target.reason).inc()
+
+
+def _gauge_families(depth=None, shadows=()):
+    queue = GaugeMetricFamily("review_queue_depth", "Review items waiting for a first decision")
+    if depth is not None:
+        queue.add_metric([], depth)
+    agree = GaugeMetricFamily(
+        "shadow_agreement_ratio",
+        "Share of shadow predictions agreeing with the live label",
+        labels=["model_version"],
+    )
+    count = GaugeMetricFamily(
+        "shadow_predictions_count", "Shadow predictions stored", labels=["model_version"]
+    )
+    for version, n, agreement in shadows:
+        count.add_metric([version], n)
+        if agreement is not None:
+            agree.add_metric([version], agreement)
+    return [queue, agree, count]
+
+
+class GovernanceCollector(Collector):
+    """Scrape-time gauges read from the database, cached so scrapes stay cheap.
+
+    /metrics is public, so scrapes must not multiply database work: one thread refreshes at a
+    time while the others return the cached values (empty gauges before the first success).
+    """
+
+    def __init__(self, session_factory, ttl_s: float = 30.0, clock=time.monotonic) -> None:
+        self._sf, self._ttl, self._clock = session_factory, ttl_s, clock
+        self._cache: tuple[int, list] | None = None
+        self._at: float | None = None
+        self._lock = threading.Lock()
+
+    def describe(self):
+        # Lets the registry learn the names without querying the database at start-up.
+        return _gauge_families()
+
+    def _read(self) -> tuple[int, list]:
+        from moderation_api.services import governance  # Phase 3
+
+        with self._sf() as db:
+            # DECISION: queue depth = first decisions waiting (status pending).
+            depth = db.query(func.count(ReviewItem.id)).filter(ReviewItem.status == "pending")
+            depth = depth.scalar() or 0
+            versions = [
+                v for (v,) in db.query(ModelVersion.version).filter(ModelVersion.status == "shadow")
+            ]
+            shadows = [(v, *governance.shadow_agreement(db, v)) for v in versions]
+        return depth, shadows
+
+    def _stale(self) -> bool:
+        return self._at is None or self._clock() - self._at >= self._ttl
+
+    def collect(self):
+        # DECISION: non-blocking lock; a scrape that loses the race serves the cache instead of
+        # waiting on a slow database. A failed read still stamps _at, so it waits for the TTL.
+        if self._stale() and self._lock.acquire(blocking=False):
+            try:
+                if self._stale():
+                    try:
+                        self._cache = self._read()
+                    except Exception:
+                        log.exception("governance gauges: database read failed")
+                    self._at = self._clock()
+            finally:
+                self._lock.release()
+        cache = self._cache
+        return _gauge_families() if cache is None else _gauge_families(*cache)
