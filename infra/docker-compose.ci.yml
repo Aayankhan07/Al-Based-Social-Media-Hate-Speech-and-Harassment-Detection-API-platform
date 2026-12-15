@@ -1,0 +1,31 @@
+# CI only: proves the Phase 6 wiring without model weights. The image detector runs the stub
+# inside the light API image; both API replicas use the Postgres rate limiter and call the
+# detector over HTTP.
+services:
+  image-detector:
+    build: { context: ../apps/api, dockerfile: Dockerfile }
+    command:
+      ["uvicorn", "--factory", "moderation_api.detector_server:create_detector_app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      IMAGE_DETECTOR: stub
+      TEXT_DETECTOR: stub
+      DETECTOR_SHARED_TOKEN: ci-token
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health').status==200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    environment:
+      RATE_LIMIT_BACKEND: postgres
+      IMAGE_DETECTOR_URL: http://image-detector:8001
+      DETECTOR_SHARED_TOKEN: ci-token
+      REQUIRE_DETECTORS: "text,image"
+    depends_on:
+      image-detector: { condition: service_healthy }
+  api-b:
+    environment:
+      RATE_LIMIT_BACKEND: postgres
+      IMAGE_DETECTOR_URL: http://image-detector:8001
+      DETECTOR_SHARED_TOKEN: ci-token
+      REQUIRE_DETECTORS: "text,image"

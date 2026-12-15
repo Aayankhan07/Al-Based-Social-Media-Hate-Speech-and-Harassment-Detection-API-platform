@@ -43,6 +43,37 @@ jobs:
             curl -sf localhost:8000/health && exit 0; sleep 2; done; exit 1
       - run: docker compose -f infra/docker-compose.yml logs api
         if: failure()
+  ops:
+    # Phase 6 exit proof: two API replicas sharing the Postgres rate limiter, the image detector
+    # in its own container behind HttpDetector, Prometheus scraping, Grafana provisioning.
+    runs-on: ubuntu-latest
+    needs: api
+    env:
+      COMPOSE: docker compose -f infra/docker-compose.yml -f infra/docker-compose.ci.yml --profile image --profile replicas --profile obs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: $COMPOSE up -d --build db image-detector api api-b prometheus grafana
+      - name: wait for both replicas
+        run: |
+          for port in 8000 8002; do
+            for i in $(seq 1 60); do curl -sf localhost:$port/health && break; sleep 2; done
+            curl -sf localhost:$port/health
+          done
+      - name: create keys
+        run: |
+          $COMPOSE exec -T api python -m moderation_api.cli create-user --id u_ci --email ci@example.com
+          echo "LIMIT_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name limit --rate-limit 5 | tail -n 1)" >> "$GITHUB_ENV"
+          echo "IMAGE_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name image | tail -n 1)" >> "$GITHUB_ENV"
+      - name: ops smoke
+        run: >-
+          python infra/scripts/ops_smoke.py --api http://localhost:8000 --api-b http://localhost:8002
+          --limit-key "$LIMIT_KEY" --limit 5 --image-key "$IMAGE_KEY"
+          --expect-image-version image-stub-0.0.1
+          --prometheus http://localhost:9090 --grafana http://localhost:3001 --grafana-auth admin:admin
+      - run: $COMPOSE logs
+        if: failure()
   ml:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: ml } }
