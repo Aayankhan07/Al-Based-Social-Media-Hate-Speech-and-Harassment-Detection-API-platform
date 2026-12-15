@@ -82,7 +82,7 @@ A `200` response looks like this (the values are examples; the shape is fixed):
 - `decision.recommended_action`: `allow`, `flag`, `limit`, `remove` or `escalate`. It is advice; your platform decides.
 - `decision.severity` is `none`, `low`, `medium`, `high` or `critical`; `decision.target_groups` is filled only for `hate`.
 - `language_detected`: `en`, `ur` or `ur-Latn` (Roman Urdu). It is the detector's guess when you send `auto`; send `language` yourself if you already know it.
-- `explanation.spans`: the words behind the decision, each `{start, end, text, weight}`. If `explanation.method` is `pending`, the spans are computed after the response: poll `GET /v1/requests/{request_id}/explanation` every 0.5 to 1 s until `status` is `ready` (or `failed`; the decision is unaffected). That call does not count against your rate limit. `method` is `none` when the label is `neutral` (no spans).
+- `explanation.spans`: the words behind the decision, each `{start, end, text, weight}`. If `explanation.method` is `pending`, the spans are computed after the response: poll `GET /v1/requests/{request_id}/explanation` every 0.5 to 1 s until `status` is `ready` (or `failed`; the decision is unaffected). That call does not count against your key's rate limit (the per-address limit, when the deployment enables it, still applies). `method` is `none` when the label is `neutral` (no spans).
 - Span offsets are Unicode code points into the original `text` (in JavaScript, convert from UTF-16 indices).
 - `request_id` and `model_version`: quote them when reporting a problem. Do not parse `model_version`; it can change at any time.
 
@@ -112,15 +112,25 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `detail`, 
 | 503 | `detector_unavailable` | retry later (also returned for image and thread requests when that detector is not enabled on this deployment) |
 | 503 | `rate_limiter_unavailable` | retry after `Retry-After` (1 second) |
 
-A minimal retry for `429`:
+A minimal retry for `429` (a complete script; set the two environment variables from section 1):
 
 ```python
+import os
 import time
-while True:
+
+import requests
+
+url = f"{os.environ['API_BASE_URL']}/v1/moderate/text"
+headers = {"Authorization": f"Bearer {os.environ['MODERATION_API_KEY']}"}
+body = {"text": "you are all idiots", "language": "auto"}
+
+for _ in range(5):  # give up after 5 attempts
     r = requests.post(url, headers=headers, json=body, timeout=10)
     if r.status_code != 429:
         break
     time.sleep(int(r.headers.get("Retry-After", "1")))
+r.raise_for_status()
+print(r.json()["decision"]["label"])
 ```
 
 ## 5. Report a wrong label

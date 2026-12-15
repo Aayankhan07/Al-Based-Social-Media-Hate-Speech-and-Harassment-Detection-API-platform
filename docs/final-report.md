@@ -51,7 +51,9 @@ Image model: test AUROC 0.7830 and dev-seen AUROC 0.7505 on Hateful Memes, compu
 Recorded (`docs/phase-reports/phase2.md`): for the Phase 2 model the mean adversarial drop is 0.8 points and the worst attack (spacing) 3.44 points; the identity-template false-positive-rate gate is **not met** (overall 0.055 against a target of at most 0.05; sexual_orientation 0.3438 against at most 0.15). The per-attack and per-group tables are **pending** here (source: `metrics.json` `robustness`, `bias`; `phase2.md`).
 
 ## 7. External benchmark
-Table for Detoxify, Llama Guard 3, ShieldGemma, baseline and ours on the same items: **pending** (source: `docs/benchmark/<date>.md`). Label mapping and caveats (including that Detoxify is an English model and was trained on Jigsaw data) are copied from the same file. Price sources for cost: **pending** (owner).
+Table for Detoxify, Llama Guard 3, ShieldGemma, baseline and ours on the same items: **pending** (source: `docs/benchmark/<date>.md`). Label mapping and caveats (including that Detoxify is an English model, so `ur` and `ur-Latn` are outside its scope) are copied from the same file. Price sources for cost: **pending** (owner).
+
+Detoxify's training data: according to the `detoxify` package README, its `unbiased` model is trained on Jigsaw's "Unintended Bias in Toxicity Classification" challenge (Civil Comments). Our `jigsaw` dataset is the 2018 "Toxic Comment Classification Challenge" (`ml/moderation_ml/data/download.py` fetches `jigsaw-toxic-comment-classification-challenge`; `docs/phase-reports/phase1.md` lists it only as `jigsaw`), and our bias evaluation also uses the Unintended Bias data (`jigsaw_bias`). These are different Jigsaw releases, but overlap between Detoxify's training data and our Jigsaw test split, or the `jigsaw_bias` data, is possible and was **not verified**. The README statement itself was not re-read while writing this report.
 
 ## 8. Human review and governance
 Review cycle, κ between reviewers, shadow report, promotion and rollback: **pending** (source: `docs/phase-reports/phase3.md`; its exit table lists these as pending).

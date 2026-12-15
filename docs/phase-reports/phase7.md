@@ -38,6 +38,32 @@ Runbook: `docs/benchmark-runbook.md`.
 
 Behind Hugging Face's proxy uvicorn may see only the proxy's address, so 200 per minute would be shared by every caller. The Space's real hop count is not known and no value is promised. Procedure and the two checks: `docs/deploy.md` section 3. Keep it enabled only if both hold, otherwise set `IP_RATE_LIMIT_PER_MIN=0` again. Result of the checks: **pending** (not run; no access to the Space).
 
+## Everything that is new for the deploy
+
+One list for the owner. Nothing here is live until the branch is merged to `main` (merging deploys the API Space automatically through `deploy-api.yml`). Nothing was deployed or checked against the Space from this work.
+
+Before merging:
+
+1. Space variables `IP_RATE_LIMIT_PER_MIN=0` and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS=0` (table above). The deploy workflow also appends `ENV IP_RATE_LIMIT_PER_MIN=0` to the API Space's Dockerfile; a Space variable overrides it.
+2. Repository variable `HF_SPACE` (existing) and, only if used, `HF_IMAGE_SPACE`; no new secrets.
+
+What changes in the API image and its behaviour once deployed:
+
+| what | where | effect |
+| --- | --- | --- |
+| Per-address rate limit, `IP_RATE_LIMIT_PER_MIN` (code default 200) and `IP_RATE_LIMIT_TRUSTED_PROXY_HOPS` | `ratelimit.py`, `settings.py`, `main.py` | off on the Space until the two checks in `docs/deploy.md` section 3 pass |
+| Request-body cap before parsing and before auth (413 `payload_too_large`) | `body_limit.py`, `main.py`, `detector_server.py` | JSON routes 256 KiB or more, image and thread caps derived from settings; valid requests unchanged (spec 02) |
+| `GET /v1/models/active` (public, whitelisted metrics) | `routers/models.py` | the console `/evaluation` page reads it; empty until a model card and benchmark block are attached |
+| `attach-metrics` CLI check (`systems.ours.version` must equal the version) | `cli.py` | owner step 4 below |
+| Key creation retries on a prefix collision; a console token without `sub` answers 401 | `routers/keys.py`, `auth_console.py` | no 500s there |
+| `apps/api/requirements.lock`, `scripts/lock.sh` | `apps/api` | audited in CI; the Docker image still installs from `pyproject.toml` (F16) |
+| Workflows: `deploy-api.yml` deploys only for pushes to this repository (or manual dispatch) with `contents: read`; `ci.yml` least-privilege permissions; new weekly `security.yml` (`pip-audit`, `npm audit`) | `.github/workflows/` | no new secrets |
+| Console: `/evaluation` page, accurate home text | `apps/console` | deployed by Vercel from `main` |
+| Extension (not deployed; loaded unpacked) | `apps/extension` | shared request queue, 429 pause, 401/403 stop |
+| Benchmark and model card tooling | `ml/` | runs on the owner's or a laptop; no deploy |
+
+No database migration is part of this phase. The first deploy after the merge also needs the owner steps below.
+
 ## Extension live demo
 
 Pending: date, video, selectors that needed changes.
