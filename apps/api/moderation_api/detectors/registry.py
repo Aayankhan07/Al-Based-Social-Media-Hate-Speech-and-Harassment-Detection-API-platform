@@ -1,3 +1,4 @@
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutTimeout
 from time import perf_counter
@@ -29,7 +30,17 @@ class DetectorRegistry:
         self._settings = settings
         self._detectors: dict[str, Detector] = {}
         self._shadows: dict[str, Detector] = {}
-        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="detector")
+        # One pool per detector name: hung image calls must not queue text calls behind them.
+        self._pools: dict[str, ThreadPoolExecutor] = {}
+        self._pools_lock = threading.Lock()
+
+    def _pool_for(self, name: str) -> ThreadPoolExecutor:
+        with self._pools_lock:
+            pool = self._pools.get(name)
+            if pool is None:
+                pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix=f"detector-{name}")
+                self._pools[name] = pool
+            return pool
 
     def load_all(self) -> None:
         s = self._settings
@@ -149,7 +160,7 @@ class DetectorRegistry:
 
         t0 = perf_counter()
         try:
-            out = run_with_timeout(self.get(name), inp, timeout_s, pool=self._pool)
+            out = run_with_timeout(self.get(name), inp, timeout_s, pool=self._pool_for(name))
             self.validate_output(out)
             return out
         except InvalidImage:
