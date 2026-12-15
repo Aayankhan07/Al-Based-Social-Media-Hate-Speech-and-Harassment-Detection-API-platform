@@ -11,7 +11,8 @@ export default function Home() {
         </h1>
         <p className="max-w-2xl text-muted-foreground">
           One API call returns a label (hate, offensive, harassment or neutral), a confidence score,
-          the targeted group, a severity, a recommended action, and the words that drove the decision.
+          the targeted group, a severity, a recommended action, and the words that drove the
+          decision.
         </p>
         <div className="flex gap-3">
           <Button render={<Link href="/login" />}>Get an API key</Button>
@@ -27,13 +28,17 @@ export default function Home() {
       <section className="space-y-2 text-sm">
         <h2 className="text-lg font-semibold">Limitations</h2>
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-          <li>Text only for now. Images and conversation threads come in later releases.</li>
           <li>
-            The model makes mistakes, especially on sarcasm, reclaimed slurs and code-switched text. Use
-            it to prioritise human review, not to replace it.
+            The API moderates text, images and conversation threads. Image and thread detection are
+            optional per deployment: an endpoint answers 503 when its detector is not enabled.
           </li>
           <li>
-            Per-language accuracy, robustness, bias and a benchmark against other moderators are published on the{" "}
+            The model makes mistakes, especially on sarcasm, reclaimed slurs and code-switched text.
+            Use it to prioritise human review, not to replace it.
+          </li>
+          <li>
+            Per-language accuracy, robustness, bias and a benchmark against other moderators are
+            published on the{" "}
             <Link href="/evaluation" className="underline">
               Evaluation
             </Link>{" "}

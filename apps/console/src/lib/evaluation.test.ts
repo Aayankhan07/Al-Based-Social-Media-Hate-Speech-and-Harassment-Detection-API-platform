@@ -5,6 +5,7 @@ import {
   confusionRows,
   fmt,
   languageRows,
+  overallRow,
   pct,
   robustnessRows,
   subsetNote,
@@ -134,6 +135,15 @@ describe("evaluation rows", () => {
     ]);
     expect(benchmarkRows(sub)[0].items).toBe("100 of 900");
     expect(benchmarkRows(M)[0].items).toBe("pending");
+  });
+
+  it("has an overall row even when per_language is empty", () => {
+    const m = { overall: { macro_f1: 0.71234, n: 40 }, per_language: {} } as ModelMetrics;
+    expect(languageRows(m)).toEqual([]);
+    expect(overallRow(m)).toEqual({ macroF1: "0.71", n: 40 });
+    expect(overallRow({ overall: {} } as ModelMetrics)).toBeNull();
+    expect(overallRow({} as ModelMetrics)).toBeNull();
+    expect(overallRow(null as unknown as ModelMetrics)).toBeNull();
   });
 
   it("never throws on partial or malformed metrics", () => {

@@ -14,6 +14,7 @@ import {
   confusionRows,
   fmt,
   languageRows,
+  overallRow,
   pct,
   robustnessRows,
   subsetNote,
@@ -74,6 +75,7 @@ export function ModelCard({ model }: { model: ActiveModel }) {
   const m: ModelMetrics =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as ModelMetrics) : {};
   const langs = languageRows(m);
+  const overall = overallRow(m);
   const conf = confusionRows(m);
   const bias = biasRows(m);
   const rob = robustnessRows(m);
@@ -85,11 +87,11 @@ export function ModelCard({ model }: { model: ActiveModel }) {
         {model.detector} model <span className="font-mono">{model.model_version}</span>
       </h2>
       <Section title="Macro-F1 per language" testId="per-language">
-        {langs.length ? (
+        {overall || langs.length ? (
           <Grid
             head={["language", "macro-F1", "n"]}
             rows={[
-              ["overall", fmt(m.overall?.macro_f1), m.overall?.n ?? null],
+              ...(overall ? [["overall", overall.macroF1, overall.n]] : []),
               ...langs.map((r) => [r.language, r.macroF1, r.n]),
             ]}
           />

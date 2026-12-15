@@ -24,6 +24,8 @@ export default defineConfig({
         SUPABASE_JWT_SECRET: "test-secret",
         CORS_ORIGINS: "http://localhost:3100",
         REVIEW_SAMPLE_RATE: "0",
+        // The browser tests send many requests from one address: keep the per-address limit off.
+        IP_RATE_LIMIT_PER_MIN: "0",
       },
       reuseExistingServer: false,
       timeout: 120_000,

@@ -26,9 +26,9 @@ export default function EvaluationPage() {
       <header className="space-y-2">
         <h1 className="text-xl font-semibold">Evaluation</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          The public model card of the versions serving requests now. Every number comes from the
-          evaluation scripts run on pinned test data; values not measured yet say pending. Decisions
-          are advisory: keep a human in the loop.
+          The public model card of the versions serving requests now. Every number is reported with
+          the model version it was measured on; values not measured yet say pending. Decisions are
+          advisory: keep a human in the loop.
         </p>
       </header>
       {error && <p role="alert">Could not load the model card: {error}</p>}

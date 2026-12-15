@@ -101,6 +101,13 @@ export function languageRows(m: ModelMetrics) {
   }));
 }
 
+/** The overall macro-F1 row; null when it was not measured. Independent of per_language. */
+export function overallRow(m: ModelMetrics): { macroF1: string; n: number | null } | null {
+  const o = obj<F1Block>(m?.overall);
+  if (!isNum(o.macro_f1)) return null;
+  return { macroF1: fmt(o.macro_f1), n: isNum(o.n) ? o.n : null };
+}
+
 export function confusionRows(m: ModelMetrics) {
   const c = m?.confusion;
   if (!Array.isArray(c)) return [];
