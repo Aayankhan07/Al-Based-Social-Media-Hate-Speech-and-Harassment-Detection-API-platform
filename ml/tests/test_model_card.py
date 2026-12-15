@@ -104,3 +104,53 @@ def test_subset_is_stated():
     md = render_model_card(METRICS, benchmark=bench)
     assert "benchmark used a subset" in md and "ours: 50 of 500 items" in md
     assert "benchmark used a subset" not in render_model_card(METRICS)
+
+
+def test_only_text_datasets_listed_and_no_own_claims():
+    metrics = METRICS | {"per_dataset": {"jigsaw": {"macro_f1": 0.7, "accuracy": 0.8, "n": 5}}}
+    mans = {
+        "jigsaw": {"sha256": "b" * 64, "n": 3},
+        "hateful_memes": {"sha256": "c" * 64, "n": 4},
+        "synthetic_threads": {"sha256": "d" * 64, "n": 5},
+        "own": {"sha256": "e" * 64, "n": 6},
+    }
+    md = render_model_card(metrics, manifests=mans)
+    assert "| jigsaw |" in md
+    for gone in ("hateful_memes", "synthetic_threads", "| own |"):
+        assert gone not in md.split("## Evaluation")[0]
+    assert "YouTube" not in md and "Annotators" not in md and "labelled by two" not in md
+    assert "not collected for this version" in md
+    assert "regions for images" not in md
+
+
+def test_no_per_dataset_means_pending_training():
+    md = render_model_card({"version": "v"}, manifests={"jigsaw": {"sha256": "b" * 64, "n": 3}})
+    assert "| jigsaw |" not in md and "| Pending | Pending | Pending |" in md
+
+
+def test_own_data_shows_collection_text():
+    md = render_model_card(METRICS)
+    assert "YouTube" in md and "Annotators" in md
+
+
+def test_promotion_sentence_uses_passed_result():
+    md = render_model_card(METRICS)
+    assert "not promoted" not in md and "this version: thresholds passed: False" in md
+    assert "this version: thresholds passed: pending" in render_model_card({"version": "v"})
+
+
+def test_probes_only_when_present():
+    assert "probe" not in render_model_card({"version": "v"}).lower()
+    md = render_model_card(
+        METRICS | {"probes": {"n": 8, "correct": 4, "items": [{"text": "SECRET"}]}}
+    )
+    assert "4 of 8 hand-written probes correct" in md and "SECRET" not in md
+
+
+def test_manifest_counts_records_and_sessions(tmp_path):
+    from moderation_ml.eval.benchmark_external import read_manifests
+
+    (tmp_path / "a.sha256").write_text("abc  10000 records\n")
+    (tmp_path / "b.sha256").write_text("abd  1200 sessions\n")
+    got = read_manifests(tmp_path)
+    assert got["a"]["n"] == 10000 and got["b"]["n"] == 1200

@@ -31,7 +31,7 @@ INTENDED_USE = [
     "Urdu for human moderation.",
     "`recommended_action` is advisory; the API never takes an action itself. Platforms decide, "
     "and keep a human in the loop for removals and escalations.",
-    "Every decision carries an explanation (word spans for text, regions for images) so that a "
+    "Every decision of the text detector carries an explanation (word spans) so that a "
     "reviewer can check it.",
 ]
 OUT_OF_SCOPE = [
@@ -42,19 +42,18 @@ OUT_OF_SCOPE = [
 LIMITATIONS = [
     "Languages: English, Urdu (Arabic script) and Roman Urdu only; code-mixing beyond Roman Urdu "
     "with English is not modelled.",
-    "Sarcasm, irony, reclaimed slurs and implicit hate remain hard; see the probe results kept "
-    "with the model's metrics.json.",
-    "Memes depend on OCR: text the OCR misses (stylised fonts, low contrast, Nastaliq) is not "
-    "seen by the text branch.",
+    "Sarcasm, irony, reclaimed slurs and implicit hate remain hard.",
     "The comparison with LLM guards uses an approximate label mapping (External benchmark).",
 ]
-ETHICS = [
+OWN_ETHICS = [
     "Collected comments come only from public YouTube comments through the official YouTube "
     "Data API; author ids are stored as salted SHA-256 hashes; raw data is never committed.",
     "Annotators were briefed that content is offensive and followed the wellbeing note in "
     "`ml/moderation_ml/label/guideline.md`.",
-    "False positives on identity mentions are measured and published per group (Bias); a model "
-    "version that fails the bias thresholds is not promoted.",
+]
+ETHICS = [
+    "False positives on identity mentions are measured and published per group (Bias). Policy: a "
+    "model version must pass the bias thresholds to be promoted; {bias_result}.",
     "Explanations show the words behind a decision so that reviewers and affected users can "
     "contest it.",
 ]
@@ -88,25 +87,42 @@ def _f1_rows(blocks: list[tuple[str, dict]]) -> list[str]:
     return rows + [""]
 
 
-def _training(manifests: dict | None, kappa: dict | None) -> list[str]:
-    out = [SECTIONS[3], "", "| dataset | manifest sha256 | records |", "| --- | --- | --- |"]
-    if manifests:
-        for name, m in sorted(manifests.items()):
-            n = m["n"] if m.get("n") is not None else "unknown"
-            out.append(f"| {name} | `{m['sha256'][:16]}…` | {n} |")
-    else:
-        out.append("| Pending | Pending | Pending |")
-    out += [
+def _datasets(metrics: dict) -> set[str]:
+    return set(metrics.get("per_dataset") or {})
+
+
+def _training(metrics: dict, manifests: dict | None, kappa: dict | None) -> list[str]:
+    names = _datasets(metrics)
+    out = [
+        SECTIONS[3],
         "",
-        "Our own YouTube comments (`own`) are labelled by two annotators following "
-        "`ml/moderation_ml/label/guideline.md`; disagreements are resolved before training.",
+        "Datasets behind this version's text metrics:",
         "",
+        "| dataset | manifest sha256 | records |",
+        "| --- | --- | --- |",
     ]
+    rows = sorted((k, m) for k, m in (manifests or {}).items() if k in names)
+    for name, m in rows:
+        n = m["n"] if m.get("n") is not None else "unknown"
+        out.append(f"| {name} | `{m['sha256'][:16]}…` | {n} |")
+    if not rows:
+        out.append("| Pending | Pending | Pending |")
+    out.append("")
+    if "own" in names:
+        out += [
+            "Our own YouTube comments (`own`) are labelled by two annotators following "
+            "`ml/moderation_ml/label/guideline.md`; disagreements are resolved before training.",
+            "",
+        ]
+    else:
+        out += ["Our own comments were not collected for this version.", ""]
     if kappa:
         out += ["| label | Cohen's κ |", "| --- | --- |"]
         out += [f"| {k} | {_f(val)} |" for k, val in kappa.items()] + [""]
-    else:
+    elif "own" in names:
         out += ["Inter-annotator agreement (Cohen's κ per label): pending.", ""]
+    else:
+        out += ["Inter-annotator agreement (Cohen's κ per label): n/a (no own data).", ""]
     return out
 
 
@@ -218,7 +234,7 @@ def render_model_card(
     ]
     out += [SECTIONS[1], ""] + _bullets(INTENDED_USE)
     out += [SECTIONS[2], ""] + _bullets(OUT_OF_SCOPE)
-    out += _training(manifests, kappa)
+    out += _training(metrics, manifests, kappa)
     out += _evaluation(metrics)
     out += _robustness(metrics)
     out += _bias(metrics)
@@ -238,8 +254,17 @@ def render_model_card(
         out += _subset_note(benchmark)
     else:
         out += ["Pending: run `benchmark_external.py` (see `docs/benchmark-runbook.md`).", ""]
-    out += [SECTIONS[9], ""] + _bullets(LIMITATIONS)
-    out += [SECTIONS[10], ""] + _bullets(ETHICS)
+    limits = list(LIMITATIONS)
+    probes = metrics.get("probes")
+    if probes and "n" in probes and "correct" in probes:
+        limits.append(f"{probes['correct']} of {probes['n']} hand-written probes correct.")
+    out += [SECTIONS[9], ""] + _bullets(limits)
+    passed = ((metrics.get("bias") or {}).get("templates") or {}).get("passed")
+    result = f"this version: thresholds passed: {'pending' if passed is None else passed}"
+    ethics = (OWN_ETHICS if "own" in _datasets(metrics) else []) + [
+        e.format(bias_result=result) for e in ETHICS
+    ]
+    out += [SECTIONS[10], ""] + _bullets(ethics)
     out += [SECTIONS[11], ""] + _bullets(REPORTING)
     return "\n".join(out)
 

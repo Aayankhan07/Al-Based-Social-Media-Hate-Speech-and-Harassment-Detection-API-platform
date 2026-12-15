@@ -74,6 +74,8 @@ def read_manifests(d: Path) -> dict[str, dict]:
         parts = p.read_text(encoding="utf-8").split()
         if parts:
             n = next((int(x[2:]) for x in parts[1:] if x.startswith("n=")), None)
+            if n is None and len(parts) >= 3 and parts[1].isdigit():
+                n = int(parts[1])  # "10000 records" / "1200 sessions"
             out[p.stem] = {"sha256": parts[0], "n": n}
     return out
 
