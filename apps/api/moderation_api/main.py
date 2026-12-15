@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -57,7 +59,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.registry = registry
     if settings.enforce_active_version:
         with app.state.session_factory() as db:
-            problems = version_problems(db, registry.versions(), registry.shadow_versions())
+            loaded = registry.versions()
+            # DECISION: a remote detector that was down at start has no version yet ("");
+            # it is left out so text keeps serving, as for HttpDetector.load() (spec 04).
+            for name in [n for n, v in loaded.items() if not v]:
+                logging.getLogger(__name__).warning(
+                    "ENFORCE_ACTIVE_VERSION: %s detector version unknown (not reachable at start);"
+                    " not checked",
+                    name,
+                )
+                del loaded[name]
+            problems = version_problems(db, loaded, registry.shadow_versions())
         if problems:
             raise RuntimeError("ENFORCE_ACTIVE_VERSION: refusing to start: " + "; ".join(problems))
     app.state.limiter = build_limiter(settings, app.state.session_factory)

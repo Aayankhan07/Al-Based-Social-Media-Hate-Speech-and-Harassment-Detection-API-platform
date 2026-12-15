@@ -63,3 +63,34 @@ def test_starts_when_versions_match(tmp_path):
 def test_not_enforced_by_default(tmp_path):
     url = _db(tmp_path, [])
     create_app(Settings(_env_file=None, env="test", text_detector="stub", database_url=url))
+
+
+def test_enforced_start_skips_a_remote_detector_that_is_down(tmp_path, monkeypatch, caplog):
+    import httpx
+
+    down = httpx.Client(
+        base_url="http://image-detector:8001",
+        transport=httpx.MockTransport(
+            lambda request: (_ for _ in ()).throw(httpx.ConnectError("x", request=request))
+        ),
+    )
+    monkeypatch.setattr("moderation_api.detectors.http._make_client", lambda url, t: down)
+    url = _db(tmp_path, [_mv("text-stub-0.0.1", "active")])
+    app = create_app(_settings(url, image_detector_url="http://image-detector:8001"))
+    assert app.state.registry.versions()["image"] == ""
+    assert "image" in caplog.text and "unknown" in caplog.text
+
+
+def test_enforced_start_checks_a_remote_detector_that_is_up(tmp_path, monkeypatch):
+    import httpx
+
+    def up(request):
+        return httpx.Response(
+            200, json={"status": "ok", "detector": "image", "version": "image-x", "device": "cpu"}
+        )
+
+    client = httpx.Client(base_url="http://image-detector:8001", transport=httpx.MockTransport(up))
+    monkeypatch.setattr("moderation_api.detectors.http._make_client", lambda url, t: client)
+    url = _db(tmp_path, [_mv("text-stub-0.0.1", "active")])
+    with pytest.raises(RuntimeError, match="no active image version"):
+        create_app(_settings(url, image_detector_url="http://image-detector:8001"))

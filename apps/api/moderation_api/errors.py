@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from moderation_api.detectors.registry import DetectorTimeout
+from moderation_api.detectors.registry import DetectorTimeout, DetectorUnavailable
 from moderation_api.ids import new_id
 
 ERROR_BASE = "https://docs.moderation-api.local/errors"
@@ -71,6 +71,10 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(DetectorTimeout)
     async def _timeout(request: Request, exc: DetectorTimeout):
+        return problem(request, 503, "detector_unavailable", str(exc))
+
+    @app.exception_handler(DetectorUnavailable)
+    async def _unavailable(request: Request, exc: DetectorUnavailable):
         return problem(request, 503, "detector_unavailable", str(exc))
 
     @app.exception_handler(Exception)

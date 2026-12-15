@@ -20,6 +20,10 @@ class DetectorTimeout(Exception):
     pass
 
 
+class DetectorUnavailable(Exception):
+    """A detector could not be reached or answered with an error (→ 503)."""
+
+
 class DetectorRegistry:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -32,10 +36,20 @@ class DetectorRegistry:
         det = self._text_detector(s.text_detector, s.text_model_path)
         det.load()
         self._detectors["text"] = det
-        if s.image_detector == "stub":
+        if s.image_detector_url:
+            # DECISION: the URL wins over IMAGE_DETECTOR (spec 11: HttpDetector when URL set).
+            from moderation_api.detectors.http import HttpDetector
+
+            img: Detector | None = HttpDetector(
+                "image",
+                s.image_detector_url,
+                timeout_s=s.image_detector_timeout_s,
+                token=s.detector_shared_token,
+            )
+        elif s.image_detector == "stub":
             from moderation_api.detectors.image_stub import StubImageDetector
 
-            img: Detector | None = StubImageDetector()
+            img = StubImageDetector()
         elif s.image_detector == "clip":
             from moderation_api.detectors.image_clip import ImageClipDetector
 

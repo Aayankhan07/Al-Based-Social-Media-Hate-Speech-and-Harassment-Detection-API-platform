@@ -97,10 +97,13 @@ Configuration (env vars, see `11-infra-devops-observability.md`):
 | `TEXT_DETECTOR` | `stub`, `onnx` | `stub` |
 | `TEXT_MODEL_PATH` | path to directory with `model.onnx`, `tokenizer/`, `labels.json`, `version.txt` | `./artifacts/text` |
 | `IMAGE_DETECTOR` | `none`, `stub`, `clip` | `none` |
+| `IMAGE_DETECTOR_URL` | URL of a detector server | empty |
 | `THREAD_DETECTOR` | `none`, `stub`, `v1` | `none` |
 | `LANGID_DETECTOR` | `heuristic`, `charngram` | `heuristic` |
 
 <!-- added during Phase 4 --> `THREAD_DETECTOR=stub` and `v1` build the same `ThreadV1Detector` (it has no artifact; with `TEXT_DETECTOR=stub` it is deterministic). Its timeout is `THREAD_DETECTOR_TIMEOUT_S` (default 15 s), because it runs the text detector on up to 200 messages.
+
+<!-- added during Phase 6 --> `HttpDetector` (`detectors/http.py`) implements `Detector` and `explain()` by calling a detector server (`moderation_api/detector_server.py`): `GET /health` → `{status, detector, version, device}`; `POST /v1/predict` with `{image_base64, caption, language, text, normalized_text}` → `DetectorOutput`; `POST /v1/explain` with `{input, output}` → `Explanation`; header `Authorization: Bearer <DETECTOR_SHARED_TOKEN>` when set. When `IMAGE_DETECTOR_URL` is set it replaces `IMAGE_DETECTOR`. Its `load()` does not fail when the remote is down; `/health` shows `"error"` (one bounded 2 s check per 10 s, shared by concurrent callers) and calls raise `DetectorUnavailable` (→ 503). A remote 415 becomes `InvalidImage` (→ 415); a 200 answer that is not a valid `DetectorOutput`/`Explanation` (for example an HTML page from a sleeping Space) is also `DetectorUnavailable`. Error details never contain the detector URL or token. With `ENFORCE_ACTIVE_VERSION=true`, a remote detector whose version is still unknown at start (it was down) is left out of the check and a warning is logged; a remote that is up is checked like any other.
 
 `none` means the endpoint returns `503 detector_unavailable` and `/health` reports `"missing"` without failing overall unless `REQUIRE_DETECTORS` lists it.
 
