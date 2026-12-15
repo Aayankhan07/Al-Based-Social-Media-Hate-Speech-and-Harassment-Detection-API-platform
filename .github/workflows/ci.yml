@@ -64,8 +64,13 @@ jobs:
       - name: create keys
         run: |
           $COMPOSE exec -T api python -m moderation_api.cli create-user --id u_ci --email ci@example.com
-          echo "LIMIT_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name limit --rate-limit 5 | tail -n 1)" >> "$GITHUB_ENV"
-          echo "IMAGE_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name image | tail -n 1)" >> "$GITHUB_ENV"
+          LIMIT_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name limit --rate-limit 5 | tail -n 1)
+          IMAGE_KEY=$($COMPOSE exec -T api python -m moderation_api.cli create-key --user-id u_ci --name image | tail -n 1)
+          # Never print the keys; fail here, not later in the smoke test, when one is empty.
+          [ -n "$LIMIT_KEY" ] || { echo "create-key returned no limit key"; exit 1; }
+          [ -n "$IMAGE_KEY" ] || { echo "create-key returned no image key"; exit 1; }
+          echo "LIMIT_KEY=$LIMIT_KEY" >> "$GITHUB_ENV"
+          echo "IMAGE_KEY=$IMAGE_KEY" >> "$GITHUB_ENV"
       - name: ops smoke
         run: >-
           python infra/scripts/ops_smoke.py --api http://localhost:8000 --api-b http://localhost:8002
