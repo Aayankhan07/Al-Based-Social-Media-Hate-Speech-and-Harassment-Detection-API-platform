@@ -69,7 +69,7 @@ services:
     ports: ["3000:3000"]
     depends_on: [api]
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:v3.0.1
     profiles: [obs]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -80,7 +80,7 @@ services:
       - ./prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
   grafana:
-    image: grafana/grafana
+    image: grafana/grafana:11.4.0
     profiles: [obs]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}

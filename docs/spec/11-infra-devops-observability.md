@@ -10,8 +10,8 @@
 | `api` | built from `apps/api/Dockerfile` | 8000 | mounts `./artifacts` read-only; env from `.env` |
 | `console` | built from `apps/console/Dockerfile` | 3000 | Phase 1b |
 | `image-detector` | built from `apps/api/Dockerfile.image` | 8001 | Phase 6; `HttpDetector` target |
-| `prometheus` | `prom/prometheus` | 9090 | Phase 6 |
-| `grafana` | `grafana/grafana` | 3001 | Phase 6; dashboards in `infra/grafana/` |
+| `prometheus` | `prom/prometheus:v3.0.1` | 9090 | Phase 6; <!-- added during Phase 6 --> pinned, not `latest`, so a rebuild cannot change behaviour |
+| `grafana` | `grafana/grafana:11.4.0` | 3001 | Phase 6; pinned like Prometheus; dashboards in `infra/grafana/` |
 
 <!-- added during Phase 6 --> Compose profiles: plain `up` starts `db`, `api`, `console`; `--profile image` adds `image-detector`; `--profile replicas` adds `api-b` (second API replica on port 8002, depends on a healthy `api` so migrations run once; set `RATE_LIMIT_BACKEND=postgres`); `--profile obs` adds `prometheus` (config `infra/prometheus/prometheus.yml`, or `PROMETHEUS_CONFIG=prometheus.space.yml` to scrape the Space; 15-day retention) and `grafana` (provisioning in `infra/grafana/provisioning/`). `Dockerfile.image` takes `ARG TORCH_INDEX` (CPU wheel index by default).
 

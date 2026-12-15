@@ -18,9 +18,9 @@ def test_compose_services_and_profiles():
     assert s["api-b"]["profiles"] == ["replicas"] and s["api-b"]["ports"] == ["8002:8000"]
     assert s["api-b"]["environment"]["RATE_LIMIT_BACKEND"] == "${RATE_LIMIT_BACKEND:-postgres}"
     assert s["api-b"]["depends_on"]["api"] == {"condition": "service_healthy"}
-    assert s["prometheus"]["image"] == "prom/prometheus"
+    assert s["prometheus"]["image"] == "prom/prometheus:v3.0.1"
     assert s["prometheus"]["ports"] == ["9090:9090"]
-    assert s["grafana"]["image"] == "grafana/grafana" and s["grafana"]["ports"] == ["3001:3000"]
+    assert s["grafana"]["image"] == "grafana/grafana:11.4.0" and s["grafana"]["ports"] == ["3001:3000"]
     for name in ("prometheus", "grafana"):
         assert s[name]["profiles"] == ["obs"]
     for name in ("db", "api", "console"):
