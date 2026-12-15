@@ -1,7 +1,7 @@
 import { Batcher } from "./lib/batcher";
 import { processBatch } from "./lib/pipeline";
 import type { ExplainReply, Msg, ReadyReply } from "./lib/types";
-import { collectNew, type CommentRef } from "./lib/youtube";
+import { collectNew, isLive, type CommentRef } from "./lib/youtube";
 
 function send<T>(msg: Msg): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -26,6 +26,7 @@ const batcher = new Batcher<CommentRef>(
 function scan(): void {
   // DECISION: YouTube navigates without page loads, so the script runs on every page and acts on /watch.
   if (location.pathname !== "/watch") return;
+  for (const [t, top] of tops) if (!isLive(top)) tops.delete(t);
   for (const c of collectNew(document)) {
     if (!c.isReply) tops.set(c.threadId, c);
     batcher.add(c);

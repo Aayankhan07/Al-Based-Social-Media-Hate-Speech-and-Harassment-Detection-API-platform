@@ -83,3 +83,37 @@ describe("stale verdicts", () => {
     await vi.waitFor(() => expect(document.querySelector(".mod-why")!.textContent).toContain("No explanation"));
   });
 });
+
+describe("fix round 1", () => {
+  it("Why? can be retried after a failure and reuses its panel", async () => {
+    const c = comment("you are bad");
+    const explain = vi
+      .fn<(id: string) => Promise<ExplainReply>>()
+      .mockResolvedValueOnce({ explanation: null, error: "still computing" })
+      .mockResolvedValueOnce({ explanation: { method: "occlusion", spans: [{ start: 8, end: 11, text: "bad", weight: 0.7 }] } });
+    applyVerdict(c, V, explain);
+    const why = buttonNamed("Why?");
+    why.click();
+    await vi.waitFor(() => expect(document.querySelector(".mod-why")!.textContent).toBe("still computing"));
+    expect(why.disabled).toBe(false);
+    why.click();
+    await vi.waitFor(() => expect(document.querySelector(".mod-why mark")?.textContent).toBe("bad"));
+    expect(document.querySelectorAll(".mod-why")).toHaveLength(1);
+  });
+
+  it("does not blur again a comment the user revealed", () => {
+    const c = comment("you are bad");
+    applyVerdict(c, V, vi.fn());
+    buttonNamed("Show anyway").click();
+    applyVerdict(c, V, vi.fn());
+    expect(c.textEl.classList.contains("mod-blur")).toBe(false);
+  });
+
+  it("blurs comments longer than the request limit", () => {
+    const long = "x".repeat(12000);
+    const c = comment(long);
+    c.text = long.slice(0, 10000);
+    applyVerdict(c, V, vi.fn());
+    expect(c.textEl.classList.contains("mod-blur")).toBe(true);
+  });
+});

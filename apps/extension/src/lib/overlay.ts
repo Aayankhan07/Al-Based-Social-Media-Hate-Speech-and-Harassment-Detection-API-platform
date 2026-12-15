@@ -28,6 +28,20 @@ export function renderSpans(panel: HTMLElement, text: string, spans: Span[]): vo
   }
 }
 
+export const MAX_CHARS = 10000;
+
+/** The text a request carries for an element: trimmed and cut to the API limit. */
+export function commentText(el: HTMLElement): string {
+  return (el.textContent ?? "").trim().slice(0, MAX_CHARS);
+}
+
+/** True while the element is on the page and still shows the comment this ref was made from. */
+export function isLive(c: CommentRef): boolean {
+  if (!c.textEl.isConnected) return false;
+  if (c.textEl.dataset.modId !== undefined && c.textEl.dataset.modId !== c.id) return false;
+  return commentText(c.textEl) === c.text;
+}
+
 /** Remove the blur and the bar this module added next to a comment text element. */
 export function clearVerdict(textEl: HTMLElement): void {
   textEl.classList.remove("mod-blur");
@@ -37,8 +51,8 @@ export function clearVerdict(textEl: HTMLElement): void {
 
 export function applyVerdict(c: CommentRef, v: Verdict, explain: (requestId: string) => Promise<ExplainReply>): void {
   // The element may have been reused for another comment while the request was in flight.
-  if (c.textEl.dataset.modId !== undefined && c.textEl.dataset.modId !== c.id) return;
-  if ((c.textEl.textContent ?? "").trim() !== c.text) return;
+  if (!isLive(c)) return;
+  if (c.textEl.dataset.modRevealed === c.id) return; // the user chose to see it
   clearVerdict(c.textEl);
   if (!v.blur) return;
   c.textEl.classList.add("mod-blur");
@@ -50,13 +64,17 @@ export function applyVerdict(c: CommentRef, v: Verdict, explain: (requestId: str
   const show = button("Show anyway");
   show.addEventListener("click", () => {
     c.textEl.classList.remove("mod-blur");
+    c.textEl.dataset.modRevealed = c.id;
     show.remove();
   });
+  let panel: HTMLElement | null = null;
   why.addEventListener("click", async () => {
     why.disabled = true;
-    const panel = document.createElement("div");
-    panel.className = "mod-why";
-    bar.append(panel);
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.className = "mod-why";
+      bar.append(panel);
+    }
     if (v.spans.length || !v.explainable) {
       renderSpans(panel, c.text, v.spans);
       return;
@@ -64,11 +82,15 @@ export function applyVerdict(c: CommentRef, v: Verdict, explain: (requestId: str
     panel.textContent = "Finding the words behind this decision…";
     try {
       const r = await explain(v.requestId);
-      if (r?.explanation) renderSpans(panel, c.text, r.explanation.spans);
-      else panel.textContent = r?.error ?? "No explanation available.";
+      if (r?.explanation) {
+        renderSpans(panel, c.text, r.explanation.spans);
+        return;
+      }
+      panel.textContent = r?.error ?? "No explanation available.";
     } catch {
       panel.textContent = "No explanation available.";
     }
+    why.disabled = false; // failed or not ready: allow another try
   });
   bar.append(label, why, show);
   c.textEl.insertAdjacentElement("afterend", bar);

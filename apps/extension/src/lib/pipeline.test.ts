@@ -47,3 +47,16 @@ describe("processBatch", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("processBatch stale refs", () => {
+  it("drops refs whose element now belongs to another comment", async () => {
+    document.body.innerHTML = "";
+    const stale = comment("c1", "old");
+    stale.textEl.dataset.modId = "c9";
+    const live = comment("c2", "live");
+    live.textEl.dataset.modId = "c2";
+    const send = vi.fn(async () => ({ verdicts: {} }) as ModerateReply);
+    await processBatch([stale, live], () => undefined, send as unknown as Send, vi.fn(), () => {});
+    expect(send).toHaveBeenCalledWith({ type: "moderate", items: [{ id: "c2", text: "live" }] });
+  });
+});

@@ -1,4 +1,4 @@
-import { clearVerdict } from "./overlay";
+import { clearVerdict, commentText, isLive } from "./overlay";
 import type { ThreadMessageIn } from "./types";
 
 // Every assumption about YouTube's page structure lives here (checked in the live demo).
@@ -9,7 +9,7 @@ export const SELECTORS = {
   author: "#author-text",
   replies: "ytd-comment-replies-renderer",
 };
-const MAX_CHARS = 10000;
+export { isLive };
 
 export type CommentRef = { id: string; textEl: HTMLElement; text: string; author: string; threadId: string; isReply: boolean };
 
@@ -21,7 +21,7 @@ export function collectNew(root: ParentNode): CommentRef[] {
   for (const el of Array.from(root.querySelectorAll(SELECTORS.comment))) {
     const textEl = el.querySelector<HTMLElement>(SELECTORS.text);
     if (!textEl) continue;
-    const text = (textEl.textContent ?? "").trim().slice(0, MAX_CHARS);
+    const text = commentText(textEl);
     if (textEl.dataset.modId !== undefined) {
       if (textEl.dataset.modText === text) continue;
       // YouTube reused this element for another comment: the old verdict no longer applies.
@@ -34,7 +34,9 @@ export function collectNew(root: ParentNode): CommentRef[] {
       delete textEl.dataset.modId;
       continue;
     }
-    if (!thread.dataset.modThread) thread.dataset.modThread = `t${++counter}`;
+    const isReply = el.closest(SELECTORS.replies) !== null;
+    // A new top comment means YouTube reused the thread renderer: start a new thread id.
+    if (!thread.dataset.modThread || !isReply) thread.dataset.modThread = `t${++counter}`;
     const id = `c${++counter}`;
     textEl.dataset.modId = id;
     out.push({
@@ -43,7 +45,7 @@ export function collectNew(root: ParentNode): CommentRef[] {
       text,
       author: el.querySelector(SELECTORS.author)?.textContent?.trim() ?? "",
       threadId: thread.dataset.modThread!,
-      isReply: el.closest(SELECTORS.replies) !== null,
+      isReply,
     });
   }
   return out;

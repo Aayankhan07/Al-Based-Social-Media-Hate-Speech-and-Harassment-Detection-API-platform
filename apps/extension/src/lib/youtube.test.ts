@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { collectNew, planRequests, type CommentRef } from "./youtube";
+import { collectNew, isLive, planRequests, type CommentRef } from "./youtube";
 
 const COMMENT = (author: string, text: string) =>
   `<ytd-comment-view-model><a id="author-text">${author}</a><span id="content-text">${text}</span></ytd-comment-view-model>`;
@@ -59,5 +59,26 @@ describe("collectNew with reused elements", () => {
     first.textEl.textContent = "";
     expect(collectNew(document)).toEqual([]);
     expect(first.textEl.classList.contains("mod-blur")).toBe(false);
+  });
+});
+
+describe("reused thread renderer", () => {
+  it("gives a new top comment a new thread id and does not reuse the old top", () => {
+    const [top, reply] = collectNew(document);
+    const topEl = document.querySelector<HTMLElement>("ytd-comment-thread-renderer > ytd-comment-view-model #content-text")!;
+    topEl.textContent = "another video's top comment";
+    const replyEl = reply.textEl;
+    replyEl.textContent = "another reply";
+    const again = collectNew(document);
+    expect(again.map((r) => r.isReply)).toEqual([false, true]);
+    expect(again[0].threadId).toBe(again[1].threadId);
+    expect(again[0].threadId).not.toBe(top.threadId);
+  });
+
+  it("isLive is false once the element is reused or removed", () => {
+    const [top] = collectNew(document);
+    expect(isLive(top)).toBe(true);
+    top.textEl.textContent = "changed";
+    expect(isLive(top)).toBe(false);
   });
 });

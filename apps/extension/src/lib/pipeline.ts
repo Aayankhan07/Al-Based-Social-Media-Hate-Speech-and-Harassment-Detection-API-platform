@@ -1,4 +1,4 @@
-import { applyVerdict } from "./overlay";
+import { applyVerdict, isLive } from "./overlay";
 import type { ExplainReply, ModerateReply, Msg } from "./types";
 import { planRequests, toThreadMessages, type CommentRef } from "./youtube";
 
@@ -22,7 +22,11 @@ export async function processBatch(
   explain: (id: string) => Promise<ExplainReply>,
   warn: (m: string) => void,
 ): Promise<void> {
-  const plan = planRequests(batch, topOf);
+  // Drop refs whose element was reused or removed while they waited in the queue.
+  const plan = planRequests(batch.filter(isLive), (t) => {
+    const top = topOf(t);
+    return top && isLive(top) ? top : undefined;
+  });
   const run = async (refs: CommentRef[], build: () => Promise<Msg>) => {
     try {
       show(refs, await send(await build()), explain, warn);
