@@ -130,7 +130,7 @@ docs/deploy.md, docs/phase-reports/phase6.md, Makefile, specs 02/03/04/07/11/14 
 **Interfaces:**
 - Produces: `PROCESS_REGISTRY: CollectorRegistry`; `MODERATION_LABELS` (Counter `moderation_label_total`, labels `endpoint, label`); `DETECTOR_LATENCY` (Histogram `detector_latency_seconds`, label `detector`); `DETECTOR_ERRORS` (Counter `detector_errors_total`, label `detector`); `RATE_LIMITED` (Counter `rate_limited_total`); `REVIEW_ITEMS_CREATED` (Counter `review_items_created_total`, label `reason`); `LATENCY_BUCKETS: tuple[float, ...]`; `setup_metrics(app: FastAPI) -> CollectorRegistry` (also stores it as `app.state.metrics_registry` and adds `GET /metrics`).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_metrics.py`:
 
@@ -177,12 +177,12 @@ def test_two_apps_in_one_process(settings):
     create_app(settings)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_metrics.py -q`
 Expected: FAIL — `/metrics` returns 404.
 
-- [ ] **Step 3: Add the dependencies and check the library signature**
+- [x] **Step 3: Add the dependencies and check the library signature**
 
 In `apps/api/pyproject.toml` `dependencies`, after `"huggingface-hub>=0.24",` add:
 
@@ -194,7 +194,7 @@ In `apps/api/pyproject.toml` `dependencies`, after `"huggingface-hub>=0.24",` ad
 Run: `cd apps/api && .venv/Scripts/pip install -e ".[dev]" && .venv/Scripts/python -c "import inspect, prometheus_fastapi_instrumentator as p; print(inspect.signature(p.Instrumentator)); print(inspect.signature(p.metrics.default))"`
 Expected: both signatures list a `registry` parameter, and `metrics.default` lists `latency_lowr_buckets`. If either is missing, the installed version is too old: raise the pin to the version that has them and re-run.
 
-- [ ] **Step 4: Write the module**
+- [x] **Step 4: Write the module**
 
 `apps/api/moderation_api/observability.py`:
 
@@ -282,12 +282,12 @@ In `apps/api/moderation_api/main.py` add `from moderation_api.observability impo
     setup_metrics(app)
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_metrics.py -q`
 Expected: PASS (3 tests). Then `make test` — PASS.
 
-- [ ] **Step 6: Spec notes**
+- [x] **Step 6: Spec notes**
 
 In `docs/spec/02-api-contract.md`, replace the line ``- `GET /metrics` → Prometheus text format (Phase 6).`` with:
 
@@ -301,7 +301,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the `prometheus-fastapi-i
   <!-- added during Phase 6 --> Code: `apps/api/moderation_api/observability.py`. Latency buckets (seconds): 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 5, 10, 15 for both HTTP and detector histograms.
 ```
 
-- [ ] **Step 7: Lint and commit**
+- [x] **Step 7: Lint and commit**
 
 ```bash
 make fmt && make lint
@@ -319,7 +319,7 @@ git commit -m "feat(api): Prometheus /metrics with HTTP and moderation metric de
 - Consumes: Task 1 counters.
 - Produces: SQLAlchemy listeners `_count_request` (on `RequestRecord` `after_insert`) and `_count_review_item` (on `ReviewItem` `after_insert`) in `observability.py`; `DetectorRegistry.run` observes `detector_latency_seconds{detector}` and increments `detector_errors_total{detector}`; `rate_limit` increments `rate_limited_total`. Test helpers `sample(name: str, labels: dict | None = None) -> float` and `ops_request(rid: str, *, label="hate", endpoint="text", created_at=None, api_key_id="key_test", model_version="text-stub-0.0.1", input_text="some text") -> RequestRecord` (not added to a session).
 
-- [ ] **Step 1: Write the test helpers and the failing tests**
+- [x] **Step 1: Write the test helpers and the failing tests**
 
 `apps/api/tests/helpers_ops.py`:
 
@@ -427,12 +427,12 @@ def test_rate_limited_counter(client, auth, db):
     assert sample("rate_limited_total") == before + 1
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_metric_counters.py -q`
 Expected: FAIL — counters stay at their previous values (deltas are 0).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Append to `apps/api/moderation_api/observability.py` (add `from sqlalchemy import event` and `from moderation_api.db.models import RequestRecord, ReviewItem` to the imports):
 
@@ -479,12 +479,12 @@ In `apps/api/moderation_api/ratelimit.py`, inside `rate_limit`, as the first lin
         RATE_LIMITED.inc()
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_metric_counters.py tests/test_detectors.py tests/test_ratelimit.py -q`
 Expected: PASS. Then `make test` — PASS. Also check ml still imports the detectors without prometheus: `cd ml && .venv/Scripts/python -c "import moderation_api.detectors.registry"` — no error.
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the metrics bullet add:
 
@@ -492,7 +492,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the metrics bullet add:
   <!-- added during Phase 6 --> Labels: `detector_errors_total{detector}`, `review_items_created_total{reason}`, `rate_limited_total` (none). `moderation_label_total` and `review_items_created_total` are incremented when a `requests` / `review_items` row is inserted, so every endpoint and review path is counted. A corrupt image (415) is not a detector error.
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -509,7 +509,7 @@ git commit -m "feat(api): count labels, review items, detector latency/errors an
 **Interfaces:**
 - Produces: `configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None`; `log_fields() -> dict` (the current request's mutable log fields; a throwaway dict outside a request); `AccessLogMiddleware`; `SKIP_PATHS = ("/health", "/metrics")`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_access_log.py`:
 
@@ -558,12 +558,12 @@ def test_health_and_metrics_not_logged(client, logbuf):
     assert [x for x in _lines(logbuf) if x.get("event") == "request"] == []
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_access_log.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.logs'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `apps/api/pyproject.toml` `dependencies` add `"structlog>=24.1",` and run `cd apps/api && .venv/Scripts/pip install -e ".[dev]"`.
 
@@ -654,12 +654,12 @@ def _count_request(mapper, connection, target) -> None:
 
 In `apps/api/Dockerfile`, in the `CMD` line replace `uvicorn moderation_api.main:app --host 0.0.0.0 --port 8000` with `uvicorn moderation_api.main:app --host 0.0.0.0 --port 8000 --no-access-log` (our JSON line replaces uvicorn's access line).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_access_log.py tests/test_auth.py tests/test_moderate_text.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the structlog bullet add:
 
@@ -667,7 +667,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the structlog bullet add:
   <!-- added during Phase 6 --> One line per HTTP request except `/health` and `/metrics`: `event="request"`, `level`, `timestamp`, `request_id`, `method`, `path`, `status`, `latency_ms`, and when known `key_prefix`, `endpoint`, `label` (`apps/api/moderation_api/logs.py`). Uvicorn's access log is off (`--no-access-log`).
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -685,7 +685,7 @@ git commit -m "feat(api): structured JSON access log per request without request
 - Consumes: Phase 3 `moderation_api.services.governance.shadow_agreement(db, version) -> tuple[int, float | None]`; `ModelVersion.status`, `ReviewItem.status`.
 - Produces: `GovernanceCollector(session_factory, ttl_s: float = 30.0, clock=time.monotonic)` (a `prometheus_client` collector yielding `review_queue_depth`, `shadow_agreement_ratio{model_version}`, `shadow_predictions_count{model_version}`), registered on `app.state.metrics_registry` in `create_app`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_governance_gauges.py`:
 
@@ -746,12 +746,12 @@ def test_gauges_on_metrics_endpoint(client):
     assert "# TYPE shadow_agreement_ratio gauge" in body
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance_gauges.py -q`
 Expected: FAIL — `ImportError: cannot import name 'GovernanceCollector'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Append to `apps/api/moderation_api/observability.py` (add `import logging`, `import time`, `from prometheus_client.core import GaugeMetricFamily`, `from prometheus_client.registry import Collector`, `from sqlalchemy import func` and `ModelVersion` to the models import):
 
@@ -822,12 +822,12 @@ In `apps/api/moderation_api/main.py` import `GovernanceCollector` next to `setup
     setup_metrics(app).register(GovernanceCollector(app.state.session_factory))
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_governance_gauges.py tests/test_metrics.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the metrics bullet add:
 
@@ -835,7 +835,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the metrics bullet add:
   <!-- added during Phase 6 --> Scrape-time gauges for the dashboard: `review_queue_depth` (review items with status `pending`), `shadow_agreement_ratio{model_version}` and `shadow_predictions_count{model_version}` for versions in `shadow` status; read from the database at most every 30 s per replica.
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -856,7 +856,7 @@ git commit -m "feat(api): review queue depth and shadow agreement gauges"
 **Interfaces:**
 - Produces: ORM classes `UsageDaily(api_key_id, date, endpoint, label, count, created_at)` (composite PK), `RateLimitBucket(key_id, tokens, updated_s, created_at)`, `MetricsHistory(id, detector, model_version, metric, value, n, sample_date, detail, created_at)` with unique constraint `uq_metrics_history_sample`; Alembic revision `e7b9d3a5c1f2` whose `down_revision` is the head found in the precondition check (normally Phase 3's `c4d2e8f1a9b3`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `apps/api/tests/test_db_models.py`:
 
@@ -928,12 +928,12 @@ def test_phase6_postgres_sql_locks_down_new_tables(monkeypatch):
     )
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_db_models.py tests/test_migrations.py -q`
 Expected: FAIL — `ImportError: cannot import name 'MetricsHistory'` and alembic "Can't locate revision identified by 'e7b9d3a5c1f2'".
 
-- [ ] **Step 3: Implement the models**
+- [x] **Step 3: Implement the models**
 
 In `apps/api/moderation_api/db/models.py` add `Date` and `UniqueConstraint` to the `sqlalchemy` import list (keep it sorted) and `import datetime as dt` next to `from datetime import datetime`. Append:
 
@@ -983,7 +983,7 @@ class MetricsHistory(Base):
 
 (`dt.date`, not a bare `date`: in `date: Mapped[date] = …` Python assigns the column before it evaluates the annotation, so a bare `date` would refer to the column.)
 
-- [ ] **Step 4: Write the migration**
+- [x] **Step 4: Write the migration**
 
 First run `cd apps/api && .venv/Scripts/alembic heads` and use the printed revision as `down_revision` below (expected `c4d2e8f1a9b3`, Phase 3). If it differs, put the printed value in both the docstring and `down_revision`.
 
@@ -1076,12 +1076,12 @@ def downgrade() -> None:
         op.drop_table(table)
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_db_models.py tests/test_migrations.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 6: Spec 03**
+- [x] **Step 6: Spec 03**
 
 In `docs/spec/03-data-model.md`:
 - In the first paragraph's prefix list add `mh_` and append `<!-- changed during Phase 6 -->`.
@@ -1120,7 +1120,7 @@ Unique `(detector, metric, model_version, sample_date)`; re-recording a sample r
 ```
 - In `## Migrations` append: `<!-- added during Phase 6 --> The Phase 6 migration (`e7b9d3a5c1f2`) adds `usage_daily`, `rate_limit_buckets` and `metrics_history` with RLS enabled and `anon`/`authenticated` revoked on Postgres.`
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 make fmt && make lint
@@ -1138,7 +1138,7 @@ git commit -m "feat(db): usage_daily, rate_limit_buckets and metrics_history tab
 - Consumes: `RateLimitBucket` (Task 5).
 - Produces: `PostgresTokenBucketLimiter(session_factory, clock: Callable[[], float] = time.time)` with `check(key_id: str, per_min: int) -> tuple[bool, int, int]` (same contract as `TokenBucketLimiter.check`: allowed, remaining, retry-after seconds); `build_limiter(settings, session_factory) -> TokenBucketLimiter | PostgresTokenBucketLimiter`; CLI `create-key … [--rate-limit N]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `apps/api/tests/test_ratelimit_postgres.py`:
 
@@ -1272,12 +1272,12 @@ def test_create_key_with_rate_limit(app, capsys, monkeypatch):
         assert db.query(ApiKey).filter(ApiKey.prefix == key[:11]).one().rate_limit_per_min == 5
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_ratelimit_postgres.py tests/test_cli.py -q`
 Expected: FAIL — `ImportError: cannot import name 'PostgresTokenBucketLimiter'`; CLI `unrecognized arguments: --rate-limit`.
 
-- [ ] **Step 3: Implement the limiter**
+- [x] **Step 3: Implement the limiter**
 
 In `apps/api/moderation_api/ratelimit.py` add to the imports:
 
@@ -1349,7 +1349,7 @@ In `apps/api/moderation_api/main.py` change the import to `from moderation_api.r
     app.state.limiter = build_limiter(settings, app.state.session_factory)
 ```
 
-- [ ] **Step 4: Implement the CLI option**
+- [x] **Step 4: Implement the CLI option**
 
 In `apps/api/moderation_api/cli.py`, in `create_key` add this keyword as the last argument of the `ApiKey(...)` call:
 
@@ -1363,18 +1363,18 @@ and in `main()` after the `k.add_argument("--env", ...)` line:
     k.add_argument("--rate-limit", type=int, default=None, help="requests per minute (default 60)")
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_ratelimit_postgres.py tests/test_ratelimit.py tests/test_cli.py -q`
 Expected: PASS (the Postgres concurrency test is skipped locally and runs in CI's Postgres step). Then `make test` — PASS.
 
-- [ ] **Step 6: Spec notes**
+- [x] **Step 6: Spec notes**
 
 In `docs/spec/02-api-contract.md`, under `## Rate limiting` add the bullet: `- <!-- added during Phase 6 --> With RATE_LIMIT_BACKEND=postgres the bucket lives in the database and is shared by all API replicas; with memory (default) each process has its own bucket.` (format `RATE_LIMIT_BACKEND`, `postgres`, `memory` as code).
 
 In `docs/spec/11-infra-devops-observability.md`, in the env table row for `RATE_LIMIT_BACKEND`, append to the description: `<!-- added during Phase 6 --> postgres stores buckets in rate_limit_buckets (one locked row per key per request); use it whenever more than one API process serves traffic` (names as code).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 make fmt && make lint
@@ -1392,7 +1392,7 @@ git commit -m "feat(api): Postgres-backed token bucket shared across API replica
 - Consumes: `UsageDaily` (Task 5), `RequestRecord`, test helper `ops_request` (Task 2).
 - Produces: `as_date(v) -> date`; `usage_rows(db, start: date, end: date, api_key_id: str | None = None) -> list[tuple[date, str, str, str, int]]` (day, api_key_id, endpoint, label, count) aggregated live from `requests`; `materialise_day(db, day: date) -> int` (rows written; replaces that day); `watermark(db) -> date | None` (latest `usage_daily.date`); `pending_days(db, today: date) -> list[date]`; `rollup(db, today: date) -> list[date]`; CLI `rollup-usage [--date YYYY-MM-DD]`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_usage_rollup.py`:
 
@@ -1450,12 +1450,12 @@ def test_cli_rollup(app, db, api_key, capsys, monkeypatch):
     assert "2026-12-08" in capsys.readouterr().out
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_usage_rollup.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.services.usage'`.
 
-- [ ] **Step 3: Implement the service**
+- [x] **Step 3: Implement the service**
 
 `apps/api/moderation_api/services/usage.py`:
 
@@ -1530,7 +1530,7 @@ def rollup(db: Session, today: date) -> list[date]:
     return days
 ```
 
-- [ ] **Step 4: CLI and workflow**
+- [x] **Step 4: CLI and workflow**
 
 In `apps/api/moderation_api/cli.py` make sure `from datetime import UTC, date, datetime` is imported (merge with Phase 3's `from datetime import UTC, datetime`) and add `from moderation_api.services.usage import materialise_day, rollup`, plus:
 
@@ -1580,12 +1580,12 @@ jobs:
           cd apps/api && python -m moderation_api.cli rollup-usage
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_usage_rollup.py tests/test_cli.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 6: Spec note**
+- [x] **Step 6: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, after the CI section add:
 
@@ -1600,7 +1600,7 @@ In `docs/spec/11-infra-devops-observability.md`, after the CI section add:
 | `usage-rollup.yml` | 00:27 daily | `python -m moderation_api.cli rollup-usage` | `DATABASE_URL` |
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 make fmt && make lint
@@ -1617,7 +1617,7 @@ git commit -m "feat(api): nightly usage_daily materialisation with catch-up"
 - Consumes: `as_date`, `usage_rows`, `watermark` (Task 7); `UsageDaily`.
 - Produces: unchanged `GET /v1/usage` contract; days ≤ watermark come from `usage_daily`, later days from `requests`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `apps/api/tests/test_usage.py`:
 
@@ -1674,12 +1674,12 @@ def test_from_to_bounds_apply_to_materialised_days(client, auth, db):
 
 (`two_days_ago` can fall on the day before `old + 1` only if the test straddles midnight UTC; that is acceptable flakiness of seconds per day. If it bites, freeze the date with a fixed `to` query parameter.)
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_usage.py -q`
 Expected: FAIL — `test_usage_reads_materialised_days` finds no entry for yesterday (`KeyError`).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Replace `apps/api/moderation_api/routers/usage.py` with:
 
@@ -1749,16 +1749,16 @@ def usage(
     )
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_usage.py tests/test_usage_rollup.py -q`
 Expected: PASS. Then `make test` — PASS (the console E2E suite also reads `/v1/usage`; CI runs it).
 
-- [ ] **Step 5: Spec note**
+- [x] **Step 5: Spec note**
 
 In `docs/spec/02-api-contract.md`, under `## GET /v1/usage` add: `<!-- added during Phase 6 --> Days up to the latest materialised day are read from usage_daily (nightly job); later days, normally today, are counted from requests at request time. Days are UTC.` (table names as code).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -1780,7 +1780,7 @@ git commit -m "feat(api): /v1/usage reads usage_daily and counts only recent day
 - Consumes: `DetectorRegistry`, `DetectorTimeout`, `InvalidImage`.
 - Produces: `WireInput(image_base64, caption, language, text, normalized_text)` (all optional); `encode_input(inp: DetectorInput) -> dict`; `decode_input(body: WireInput) -> DetectorInput`; `create_detector_app(settings: Settings | None = None) -> FastAPI` serving `GET /health`, `POST /v1/predict`, `POST /v1/explain`, with `app.state.registry`; no module-level app (run with `uvicorn --factory moderation_api.detector_server:create_detector_app`). Settings `detector_shared_token: str = ""` and `image_device: str = "cpu"` (the latter used in Task 11).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_detector_server.py`:
 
@@ -1864,12 +1864,12 @@ def test_never_proxies_to_itself(settings):
     assert type(srv.state.registry.get("image")).__name__ == "StubImageDetector"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_detector_server.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.detector_server'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `apps/api/moderation_api/settings.py`, after `image_detector_timeout_s: float = 15.0` add:
 
@@ -2008,12 +2008,12 @@ def create_detector_app(settings: Settings | None = None) -> FastAPI:
 
 (No module-level `app`: uvicorn builds it with `--factory`, so importing the module in tests never loads a model from a developer's `.env`.)
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_detector_server.py -q`
 Expected: PASS (8 tests). Then `make test` — PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 make fmt && make lint
@@ -2031,7 +2031,7 @@ git commit -m "feat(api): detector server exposing the image detector over HTTP"
 - Consumes: Task 9 wire format and server.
 - Produces: `DetectorUnavailable(Exception)` in `registry.py` (→ 503 `detector_unavailable`); `HttpDetector(name: str, base_url: str, *, timeout_s: float, token: str = "", clock=time.monotonic)` implementing `Detector` plus `explain()`, attribute `_client` (an `httpx.Client`); module function `_make_client(base_url: str, timeout_s: float) -> httpx.Client` (patched in tests); `HEALTH_TTL_S = 10.0`. Registry: `IMAGE_DETECTOR_URL` set ⇒ `HttpDetector("image", url, timeout_s=IMAGE_DETECTOR_TIMEOUT_S, token=DETECTOR_SHARED_TOKEN)`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_http_detector.py`:
 
@@ -2164,12 +2164,12 @@ class TestApiThroughRemoteImageDetector:
         assert r.status_code == 503 and r.json()["type"].endswith("/detector_unavailable")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_http_detector.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_api.detectors.http'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `apps/api/pyproject.toml` add `"httpx>=0.27",` to runtime `dependencies` (keep it in `dev` too).
 
@@ -2293,12 +2293,12 @@ class HttpDetector:
         return Explanation.model_validate(self._post("/v1/explain", body))
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_http_detector.py tests/test_detector_server.py tests/test_detectors.py tests/test_image_endpoint.py tests/test_errors.py -q`
 Expected: PASS. Then `make test` — PASS.
 
-- [ ] **Step 5: Spec notes**
+- [x] **Step 5: Spec notes**
 
 In `docs/spec/04-detector-interface.md`, in the registry configuration table add the row `` | `IMAGE_DETECTOR_URL` | URL of a detector server | empty | `` and below the table:
 
@@ -2310,7 +2310,7 @@ In `docs/spec/07-image-detector.md`, at the end of `## Serving` add: `<!-- added
 
 In `docs/spec/11-infra-devops-observability.md`, add an env table row: `` | `DETECTOR_SHARED_TOKEN` | `` | bearer token between the API and a detector server; required by the server when set <!-- added during Phase 6 --> | ``.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -2328,7 +2328,7 @@ git commit -m "feat(api): HttpDetector for a remote image detector container"
 - Consumes: `Settings.image_device` (Task 9).
 - Produces: `ImageClipDetector(path, text_detector, threads=2, defer_explanations=True, ocr=None, device="cpu")` with attribute `device`; `load()` raises `RuntimeError` when `device` starts with `cuda` and CUDA is not available; the registry passes `device=s.image_device`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_image_device.py`:
 
@@ -2378,12 +2378,12 @@ def test_default_device_is_cpu(tmp_path):
     assert ImageClipDetector(tmp_path, StubTextDetector()).device == "cpu"
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_image_device.py -q`
 Expected: FAIL — `KeyError: 'device'` and `AttributeError: ... has no attribute 'device'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `apps/api/moderation_api/detectors/image_clip.py`:
 
@@ -2432,18 +2432,18 @@ In `apps/api/moderation_api/detectors/image_clip.py`:
 
 In `apps/api/moderation_api/detectors/registry.py`, in the `clip` branch add `device=s.image_device,` to the `ImageClipDetector(...)` call.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_image_device.py tests/test_image_clip.py tests/test_detectors.py -q`
 Expected: PASS (torch tests skip when torch is not installed in `apps/api/.venv`). Then `make test` — PASS.
 
-- [ ] **Step 5: Spec notes**
+- [x] **Step 5: Spec notes**
 
 In `docs/spec/11-infra-devops-observability.md` add the env row `` | `IMAGE_DEVICE` | `cpu` | `cpu` or `cuda` (GPU deployment of the image detector); `cuda` fails at start if CUDA is unavailable <!-- added during Phase 6 --> | ``.
 
 In `docs/spec/07-image-detector.md`, `## Serving`, add: `<!-- added during Phase 6 --> IMAGE_DEVICE=cuda moves CLIP, the fusion head and easyocr to the GPU; build Dockerfile.image with --build-arg TORCH_INDEX=<CUDA wheel index matching the host driver>.` (names as code).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 make fmt && make lint
@@ -2461,7 +2461,7 @@ git commit -m "feat(api): IMAGE_DEVICE setting for running the image detector on
 - Consumes: `moderation_api.detector_server:create_detector_app` (Task 9), `IMAGE_DEVICE` (Task 11).
 - Produces: compose services `image-detector` (profile `image`, port 8001), `api-b` (profile `replicas`, port 8002), `prometheus` and `grafana` (profile `obs`; Grafana files arrive in Task 13); Prometheus job `api` scraping `api:8000` and `api-b:8000`; test helper constant `REPO` in `tests/test_infra_files.py`; deploy job `image-space`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `apps/api/pyproject.toml` add `"pyyaml>=6"` to the `dev` extra and run `cd apps/api && .venv/Scripts/pip install -e ".[dev]"`.
 
@@ -2518,12 +2518,12 @@ def test_deploy_workflow_has_image_space_job():
     assert any("Dockerfile.image" in step.get("run", "") for step in job["steps"])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_infra_files.py -q`
 Expected: FAIL — `KeyError: 'image-detector'` and missing files.
 
-- [ ] **Step 3: `Dockerfile.image`**
+- [x] **Step 3: `Dockerfile.image`**
 
 `apps/api/Dockerfile.image`:
 
@@ -2552,7 +2552,7 @@ HEALTHCHECK --interval=15s --timeout=3s CMD python -c "import urllib.request,sys
 CMD ["sh", "-c", "python scripts/fetch_artifacts.py && uvicorn --factory moderation_api.detector_server:create_detector_app --host 0.0.0.0 --port 8001 --no-access-log"]
 ```
 
-- [ ] **Step 4: Compose**
+- [x] **Step 4: Compose**
 
 Replace `infra/docker-compose.yml` with (db and console are unchanged):
 
@@ -2658,7 +2658,7 @@ volumes:
   promdata:
 ```
 
-- [ ] **Step 5: Prometheus configs and the image Space README**
+- [x] **Step 5: Prometheus configs and the image Space README**
 
 `infra/prometheus/prometheus.yml`:
 
@@ -2708,7 +2708,7 @@ Image/meme detector (OCR + CLIP fusion) for the moderation API. It is called by 
 This Space is deployed from `apps/api` (`Dockerfile.image`) by `.github/workflows/deploy-api.yml`; do not edit it here. See `docs/deploy.md` in the source repository.
 ```
 
-- [ ] **Step 6: Deploy job for the image Space**
+- [x] **Step 6: Deploy job for the image Space**
 
 In `.github/workflows/deploy-api.yml` add a second job after `space`:
 
@@ -2741,14 +2741,14 @@ In `.github/workflows/deploy-api.yml` add a second job after `space`:
           git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_IMAGE_SPACE}" main
 ```
 
-- [ ] **Step 7: Run tests and validate compose**
+- [x] **Step 7: Run tests and validate compose**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_infra_files.py -q`
 Expected: PASS (4 tests).
 
 If Docker is available: `docker compose -f infra/docker-compose.yml --profile image --profile replicas --profile obs config -q` — exits 0 (compose may warn that `infra/grafana/...` does not exist yet; Task 13 adds it). Building `Dockerfile.image` downloads torch (several GB); it is optional here and is done by the owner in 17.3/17.6.
 
-- [ ] **Step 8: Spec note**
+- [x] **Step 8: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the compose table add:
 
@@ -2756,7 +2756,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the compose table add:
 <!-- added during Phase 6 --> Compose profiles: plain `up` starts `db`, `api`, `console`; `--profile image` adds `image-detector`; `--profile replicas` adds `api-b` (second API replica on port 8002, depends on a healthy `api` so migrations run once; set `RATE_LIMIT_BACKEND=postgres`); `--profile obs` adds `prometheus` (config `infra/prometheus/prometheus.yml`, or `PROMETHEUS_CONFIG=prometheus.space.yml` to scrape the Space; 15-day retention) and `grafana` (provisioning in `infra/grafana/provisioning/`). `Dockerfile.image` takes `ARG TORCH_INDEX` (CPU wheel index by default).
 ```
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 make fmt && make lint
@@ -2778,7 +2778,7 @@ git commit -m "feat(infra): image-detector container, second API replica, Promet
 - Consumes: metric names from Tasks 1, 2, 4; `metrics_history` (Task 5); compose `grafana` service env `GRAFANA_DB_*` (Task 12); `REPO`, `_yaml` from `tests/test_infra_files.py`.
 - Produces: dashboard uid `moderation`; datasource uids `prometheus` and `moderation-db`; alert rule uids `moderation-text-p95`, `moderation-error-rate`, `moderation-neutral-drift` (used by Task 14's smoke script).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_grafana_files.py`:
 
@@ -2878,12 +2878,12 @@ def test_every_queried_metric_is_exposed(client, auth):
     assert used and used <= exposed, used - exposed
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_grafana_files.py -q`
 Expected: FAIL — `FileNotFoundError: ... infra/grafana/moderation.json`.
 
-- [ ] **Step 3: Provisioning files**
+- [x] **Step 3: Provisioning files**
 
 `infra/grafana/provisioning/datasources/datasources.yml`:
 
@@ -3043,7 +3043,7 @@ groups:
                 - evaluator: { type: gt, params: [0.15] }
 ```
 
-- [ ] **Step 4: Dashboard**
+- [x] **Step 4: Dashboard**
 
 `infra/grafana/moderation.json`:
 
@@ -3156,12 +3156,12 @@ groups:
 }
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_grafana_files.py tests/test_infra_files.py -q`
 Expected: PASS. Then `make test` — PASS. (Grafana itself loads these files in Task 14's CI job; that is the check that the provisioning format is accepted.)
 
-- [ ] **Step 6: Spec note**
+- [x] **Step 6: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the alerts bullet add:
 
@@ -3169,7 +3169,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the alerts bullet add:
   <!-- added during Phase 6 --> Files: `infra/grafana/moderation.json` (uid `moderation`), `infra/grafana/provisioning/{datasources,dashboards,alerting}/`. Alert rule uids `moderation-text-p95` (p95 of `http_request_duration_seconds{handler="/v1/moderate/text"}` over 5 min > 0.5 s for 10 min), `moderation-error-rate` (5xx share over 5 min > 0.02 for 5 min), `moderation-neutral-drift` (|neutral share 1 h − neutral share 7 d| > 0.15 for 30 min). No data = OK. The drift monitor series (`metrics_history`) is plotted on the dashboard through the `moderation-db` Postgres datasource until the Phase 7 `/evaluation` page exists.
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 make fmt && make lint
@@ -3187,7 +3187,7 @@ git commit -m "feat(infra): Grafana dashboard, alert rules and provisioning"
 - Consumes: compose services (Task 12), Grafana uids (Task 13), CLI `create-key --rate-limit` (Task 6), detector server (Task 9).
 - Produces: `infra/scripts/ops_smoke.py` (standard library only) with `tiny_png() -> bytes`, `shared_limit_problems(results: list[tuple[str, int]], limit: int) -> list[str]`, `check_health/check_image/check_shared_limit/check_metrics/check_prometheus/check_grafana(...) -> list[str]`, `main(argv) -> int`; CI job `ops`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `apps/api/tests/test_ops_smoke.py`:
 
@@ -3253,12 +3253,12 @@ def test_ci_runs_ops_job():
     assert "infra/scripts/ops_smoke.py" in runs and "--rate-limit 5" in runs
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_ops_smoke.py -q`
 Expected: FAIL — `FileNotFoundError` for `infra/scripts/ops_smoke.py`.
 
-- [ ] **Step 3: The smoke script**
+- [x] **Step 3: The smoke script**
 
 `infra/scripts/ops_smoke.py`:
 
@@ -3436,7 +3436,7 @@ if __name__ == "__main__":
 
 (The repo's ruff config lives in `apps/api` and `ml`, not here; keep this file within 100-character lines by hand.)
 
-- [ ] **Step 4: Compose override for CI**
+- [x] **Step 4: Compose override for CI**
 
 `infra/docker-compose.ci.yml`:
 
@@ -3474,7 +3474,7 @@ services:
       REQUIRE_DETECTORS: "text,image"
 ```
 
-- [ ] **Step 5: CI job**
+- [x] **Step 5: CI job**
 
 In `.github/workflows/ci.yml` add a job after `docker`:
 
@@ -3512,7 +3512,7 @@ In `.github/workflows/ci.yml` add a job after `docker`:
         if: failure()
 ```
 
-- [ ] **Step 6: Run tests to verify they pass**
+- [x] **Step 6: Run tests to verify they pass**
 
 Run: `cd apps/api && .venv/Scripts/python -m pytest tests/test_ops_smoke.py -q`
 Expected: PASS (7 tests). Then `make test` — PASS.
@@ -3531,7 +3531,7 @@ $COMPOSE down -v
 
 Expected: `ops smoke: ok`. If Grafana rejects the datasource type, change `type:` to `postgres` in `datasources.yml` and in the dashboard's drift panel, and note it in the commit message.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 make fmt && make lint
@@ -3555,7 +3555,7 @@ After pushing the branch, check that the `ops` job is green on GitHub (`gh run l
 - Consumes: API ORM models `RequestRecord`, `ModelVersion`, `MetricsHistory` (Task 5; the API package is installed `--no-deps` in the ml env); `moderation_ml.eval.evaluate._block(y, p) -> dict` (keys `macro_f1, accuracy, per_class, n`).
 - Produces: `METRIC = "drift_macro_f1"`; `DriftItem(request_id, language, text, model_label)`; `sample_requests(db, *, now: datetime, n=100, days=7, detector="text", model_version=None) -> tuple[str, list[DriftItem]]`; `write_sample(out_dir, *, version, detector, sample_date, items) -> None` (files `to_label.csv`, `predictions.jsonl`, `meta.json`); `read_labelled(out_dir) -> tuple[dict, list[tuple[str, str, str]]]` (meta, `(gold, predicted, language)`); `score_pairs(pairs) -> dict`; `record_score(db, *, meta, scores) -> MetricsHistory`; `history_table(db, detector="text") -> str`; CLI `python -m moderation_ml.eval.drift {sample,record,history}`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `ml/tests/test_drift.py`:
 
@@ -3679,12 +3679,12 @@ def test_cli_sample_and_history(engine, tmp_path, capsys):
     assert "drift_macro_f1" in capsys.readouterr().out
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_drift.py -q`
 Expected: FAIL — `ModuleNotFoundError: No module named 'moderation_ml.eval.drift'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `ml/moderation_ml/eval/drift.py`:
 
@@ -3926,7 +3926,7 @@ if __name__ == "__main__":
 
 (`ml/pyproject.toml` already has `sqlalchemy` and `psycopg`; the API models come from the `--no-deps` install made by `make ml-install`.)
 
-- [ ] **Step 4: Makefile targets**
+- [x] **Step 4: Makefile targets**
 
 Append to `Makefile`:
 
@@ -3943,12 +3943,12 @@ drift-history:
 	cd $(ML) && python -m moderation_ml.eval.drift history
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `cd ml && .venv/Scripts/python -m pytest tests/test_drift.py -q`
 Expected: PASS (6 tests). Then `make ml-test` — PASS.
 
-- [ ] **Step 6: Spec note**
+- [x] **Step 6: Spec note**
 
 In `docs/spec/11-infra-devops-observability.md`, under the drift monitor bullet add:
 
@@ -3956,7 +3956,7 @@ In `docs/spec/11-infra-devops-observability.md`, under the drift monitor bullet 
   <!-- added during Phase 6 --> Implemented as `ml/moderation_ml/eval/drift.py` (`make drift-sample`, `make drift-record DATE=YYYY-MM-DD`, `make drift-history`). Sample: up to 100 `text` requests with stored input from the last 7 days, served by the `active` text version, seeded by the sample date, written to `data/drift/<date>/`; the annotator file has no model label (blind relabel; `skip` drops a row). "F1 against the active model" = macro-F1 of the labels that version served vs the gold labels (same definition as `evaluate.py`). One `metrics_history` row per sample (`metric = drift_macro_f1`). Plotted on the Grafana dashboard until `/evaluation` exists (Phase 7).
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 cd ml && ruff format . && ruff check --fix . && cd ..
@@ -3978,7 +3978,7 @@ git commit -m "feat(ml): weekly drift monitor writing metrics_history"
 **Interfaces:**
 - Consumes: everything above. No code; no new tests (documentation of steps whose code is tested in Tasks 1–15).
 
-- [ ] **Step 1: Makefile**
+- [x] **Step 1: Makefile**
 
 Append to `Makefile`:
 
@@ -3998,7 +3998,7 @@ rollup-usage:
 	cd $(API) && python -m moderation_api.cli rollup-usage
 ```
 
-- [ ] **Step 2: `docs/deploy.md` — Phase 6 section**
+- [x] **Step 2: `docs/deploy.md` — Phase 6 section**
 
 Append a section `## 6. Operations and scale (Phase 6)` with these subsections, in this order, written as numbered owner steps (each with the exact commands or settings shown here):
 
@@ -4019,11 +4019,11 @@ CREATE POLICY grafana_reader_select ON public.metrics_history FOR SELECT TO graf
 6. **Weekly drift sample.** Every week (same weekday): `DATABASE_URL=<prod> make drift-sample` → open `data/drift/<date>/to_label.csv`, fill `gold_label` without looking at the model's output (`skip` for unusable rows) → `DATABASE_URL=<prod> make drift-record DATE=<date>` → `make drift-history`. Never commit `data/drift/`. After four weeks the drift panel shows four points.
 7. **GPU demonstration (once).** On a GPU host of your choice (Modal, RunPod, HF Spaces GPU or similar; may be paid): build `docker build -f apps/api/Dockerfile.image --build-arg TORCH_INDEX=<CUDA wheel index matching the host driver, from pytorch.org> -t moderation-image-gpu apps/api`, run it with `--gpus all` (or the host's equivalent), env `IMAGE_DEVICE=cuda`, `TEXT_DETECTOR=onnx`, `IMAGE_DETECTOR=clip`, `HF_MODEL_REPO`, `HF_TOKEN`, `DETECTOR_SHARED_TOKEN`, port 8001. Check `/health` shows `"device": "cuda"`. Point a local API (`IMAGE_DETECTOR_URL=<gpu host url>`) at it, run `infra/k6/image.js`, save the summary as `infra/k6/results/<date>-gpu/image.json`, record p50/p95 and the host type in `docs/phase-reports/phase6.md`, then tear the host down.
 
-- [ ] **Step 3: k6 README**
+- [x] **Step 3: k6 README**
 
 In `infra/k6/README.md` add a section `## Image detector on GPU (Phase 6)` that points to `docs/deploy.md` section 6.7 and states the results path `results/<date>-gpu/image.json`.
 
-- [ ] **Step 4: Phase report skeleton**
+- [x] **Step 4: Phase report skeleton**
 
 Create `docs/phase-reports/phase6.md`:
 
@@ -4065,11 +4065,11 @@ Create `docs/phase-reports/phase6.md`:
 - pending
 ```
 
-- [ ] **Step 5: Roadmap and plans index**
+- [x] **Step 5: Roadmap and plans index**
 
 In `docs/spec/14-roadmap-gates.md`, under `## Phase 6 — Operations and scale`, add the line ``Plan: `docs/superpowers/plans/2026-12-10-phase6-ops-scale.md` `` (the owner moves this plan from `.superpowers/sdd/pending-plans/` to `docs/superpowers/plans/` when approving it). In `docs/superpowers/plans/README.md`, set Phase 6's plan to `2026-12-10-phase6-ops-scale.md` and its status to `in progress`.
 
-- [ ] **Step 6: Final checks and commit**
+- [x] **Step 6: Final checks and commit**
 
 Run: `make test && make lint && make ml-test`
 Expected: all PASS.
