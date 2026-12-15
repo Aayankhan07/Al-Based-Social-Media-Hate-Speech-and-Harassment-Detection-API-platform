@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy.pool import StaticPool
 
 from moderation_api.db.session import make_engine
@@ -20,3 +21,17 @@ def test_postgres_pool_sized_from_settings_without_pre_ping():
     assert eng.pool._max_overflow == 30
     assert eng.pool._pre_ping is False
     assert eng.pool._recycle == 300
+
+
+def test_postgres_connect_timeout_is_bounded(monkeypatch):
+    eng = make_engine("postgresql+psycopg://u:p@db.invalid/x")
+    seen = {}
+
+    def fake_connect(*args, **kwargs):
+        seen.update(kwargs)
+        raise RuntimeError("no connection in this test")
+
+    monkeypatch.setattr(eng.dialect, "connect", fake_connect)
+    with pytest.raises(RuntimeError):
+        eng.pool._creator()
+    assert seen["connect_timeout"] == 10

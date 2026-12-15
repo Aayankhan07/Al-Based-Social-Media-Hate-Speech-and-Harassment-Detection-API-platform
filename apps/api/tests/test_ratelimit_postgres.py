@@ -209,7 +209,7 @@ def test_database_error_is_503_with_retry_after(tmp_path, monkeypatch):
         lim.check("k", per_min=5)
     assert exc.value.status == 503 and exc.value.type == "rate_limiter_unavailable"
     assert exc.value.headers == {"Retry-After": "1"}
-    assert "secret" not in exc.value.detail and "k" != exc.value.detail
+    assert exc.value.detail == "The rate limiter is unavailable; retry shortly"
 
 
 @pytest.mark.skipif(not TEST_DB.startswith("postgresql"), reason="needs Postgres (CI)")
@@ -217,20 +217,20 @@ def test_autocommit_on_postgres_and_pool_isolation_restored():
     engine = make_engine(TEST_DB, pool_size=1, max_overflow=0)  # one connection, reused
     Base.metadata.create_all(engine)
     sf = make_session_factory(engine)
-    with engine.connect() as c:
-        normal = c.get_isolation_level()
-    assert normal != "AUTOCOMMIT"
-    levels: list[str] = []
-    event.listen(
-        engine,
-        "before_cursor_execute",
-        lambda conn, cur, stmt, *a: levels.append(conn.get_isolation_level()),
-    )
+    seen: list[tuple[bool, object]] = []
+
+    def record(conn, cur, stmt, *a):
+        raw = conn.connection.dbapi_connection  # the psycopg connection
+        seen.append((raw.autocommit, raw.info.transaction_status))
+
+    event.listen(engine, "before_cursor_execute", record)
     lim = PostgresTokenBucketLimiter(sf)
     assert lim.check("k_autocommit", per_min=5)[0]
-    assert levels == ["AUTOCOMMIT"]
-    with engine.connect() as c:  # the very same pooled connection
-        assert c.get_isolation_level() == normal
+    from psycopg.pq import TransactionStatus
+
+    assert seen == [(True, TransactionStatus.IDLE)]  # autocommit, no BEGIN sent
+    with engine.connect() as c:  # the very same pooled connection (pool_size=1)
+        assert c.connection.dbapi_connection.autocommit is False
         assert c.execute(text("SHOW transaction_isolation")).scalar() == "read committed"
     with sf() as db:  # committed without an explicit COMMIT
         assert db.get(RateLimitBucket, "k_autocommit") is not None

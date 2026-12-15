@@ -15,7 +15,15 @@ def make_engine(url: str, pool_size: int = 5, max_overflow: int = 10) -> Engine:
         return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
     # No pre-ping: it costs a round trip per checkout. Recycle connections before poolers
     # (e.g. Supabase) drop idle ones instead.
-    return create_engine(url, pool_size=pool_size, max_overflow=max_overflow, pool_recycle=300)
+    # connect_timeout: an unreachable database must not hold a worker for psycopg's default
+    # (over two minutes).
+    return create_engine(
+        url,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
+        pool_recycle=300,
+        connect_args={"connect_timeout": 10},
+    )
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
