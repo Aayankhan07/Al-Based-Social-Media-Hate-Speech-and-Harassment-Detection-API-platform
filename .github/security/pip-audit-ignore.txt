@@ -1,0 +1,2 @@
+# One vulnerability id per line (e.g. a PYSEC- or GHSA- id), each with a triage row in
+# docs/security/dependency-audit.md. Lines starting with # are ignored.

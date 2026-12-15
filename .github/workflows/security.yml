@@ -1,0 +1,37 @@
+name: security
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/api/requirements.lock
+      - apps/api/pyproject.toml
+      - apps/console/package-lock.json
+      - apps/extension/package-lock.json
+      - .github/security/**
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit
+      - name: audit the API lock file
+        # The lock is complete and pinned, so nothing is installed: --no-deps --disable-pip.
+        run: |
+          ignores=$(grep -v '^[[:space:]]*#' .github/security/pip-audit-ignore.txt | awk 'NF {print "--ignore-vuln " $1}')
+          pip-audit -r apps/api/requirements.lock --no-deps --disable-pip $ignores
+  npm-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [apps/console, apps/extension]
+    defaults: { run: { working-directory: "${{ matrix.dir }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: npm audit --omit=dev --audit-level=high
