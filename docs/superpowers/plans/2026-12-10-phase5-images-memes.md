@@ -1307,7 +1307,7 @@ git commit -m "feat(ml): image evaluation (AUROC, macro-F1, OCR word accuracy) a
 
 No new code. Produces the artifact and the numbers for the report. Run from the repo root on the laptop (CPU). Caches live on `D:` as set up in Phase 1.
 
-- [x] **Step 1 (owner): get Hateful Memes.** Accept the dataset licence on the page you download it from and place the release as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`. Do not commit anything under `data/`.
+- [ ] **Step 1 (owner): get Hateful Memes.** (Files are in place from Hugging Face copies; licence acceptance is still to be confirmed by the owner.) Accept the dataset licence on the page you download it from and place the release as `data/raw/hateful_memes/{img/, train.jsonl, dev_seen.jsonl, test_seen.jsonl}`. Do not commit anything under `data/`.
 - [x] **Step 2: unify.** `python -m moderation_ml.image.memes hateful` → expect about 8,500 train, 500 dev, 1,000 test records (exact counts depend on the release). Commit `ml/data/manifests/hateful_memes.sha256`.
 - [ ] **Step 3 (owner + second annotator): own memes.** Follow `ml/moderation_ml/label/meme_guideline.md`; produce `data/raw/own_memes/{img/, labels_a.csv, labels_b.csv}`. Run `python -m moderation_ml.image.memes own`; resolve `disagreements.csv` until it exits 0. Record κ per label. Commit `ml/data/manifests/own_memes.sha256`. (If own memes are not ready yet, continue with Hateful Memes only and re-run Steps 4–5 later.)
 - [x] **Step 4: train.**
