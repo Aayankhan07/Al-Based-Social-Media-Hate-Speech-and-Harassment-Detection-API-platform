@@ -52,10 +52,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(title="Moderation API", version="1.0.0")
-    # Added after the body cap, so it runs first: its 429s still get X-Request-Id, CORS headers, an access-log line
-    # and HTTP metrics from the middleware around it.
-    # The body cap is innermost of all: the per-address limiter (next) runs first, so an
-    # over-limit caller is answered 429 without the body being looked at.
+    # Innermost = added first. The body cap is innermost of all; the per-address limiter is
+    # next and runs first, so its 429s still get X-Request-Id, CORS headers, an access-log line
+    # and HTTP metrics from the middleware around it, and an over-limit caller's body is never
+    # looked at.
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(IpRateLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
