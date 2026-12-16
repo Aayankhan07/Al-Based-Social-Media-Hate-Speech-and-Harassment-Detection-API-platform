@@ -19,6 +19,12 @@ Pure function: `decide(label, scores, target_groups) -> PolicyDecision(policy_ca
 
 Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn), one term per line, matched on normalised text as whole words, case-insensitive; the terms are normalised the same way. Implicit-threat phrases (`lexicons/threat_implicit.txt`: "i know where you live", "dekh lunga", …) count as a threat match for hate and harassment and route a neutral or offensive text to review. <!-- added during Phase 2: substring matching read "skill" as "kill" and "diet" as "die"; the Phase 1 smoke test showed "I know where you live, watch yourself…" classified neutral. -->
 
+<!-- added after Phase 7: image quality -->
+**Images** use `decide_image`, which applies the rules on this page and then two more:
+
+- `slur` needs a whole-word match in `lexicons/slur.txt` (starter list, to be reviewed by the labelling team); without one the category is `unspecified`.
+- `remove` is kept only when the text model's own label for the words in the image is not `neutral`. Otherwise (it disagrees, or there are no words) the action is `escalate` and a person decides, because the image model alone is not reliable enough.
+
 ### Severity
 
 | label | confidence | severity |
