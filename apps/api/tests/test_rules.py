@@ -128,15 +128,41 @@ def test_a_blocked_word_wins_over_an_allowed_one():
     assert out.policy.recommended_action == "flag"
 
 
-def test_full_word_lists_stay_fast_on_a_full_thread():
+@pytest.mark.parametrize("unit", ["some ordinary words in a long thread ", "xabx xacx xadx "])
+def test_full_word_lists_stay_fast_on_a_full_thread(unit):
+    import itertools
     import time
 
-    rules = KeyRules(block_words=tuple(f"blockedword{i}" for i in range(200)))
-    text = "some ordinary words in a long thread " * 55_000  # about 2 million characters
+    # The second text holds many of the words, but only inside longer words.
+    pairs = ("".join(p) for p in itertools.product("abcdefghijklmno", repeat=2))
+    rules = KeyRules(block_words=tuple(itertools.islice(pairs, 200)))
+    text = unit * (2_000_000 // len(unit))
     pol = decide("neutral", s(neutral=1.0), [], "x")
     t = time.perf_counter()
-    apply_rules(pol, "neutral", s(neutral=1.0), text, rules)
+    out = apply_rules(pol, "neutral", s(neutral=1.0), text, rules)
     assert time.perf_counter() - t < 5
+    assert out.matched_words == []
+
+
+def test_phrases_and_symbols_still_match():
+    def found(text, *words):
+        rules = KeyRules(block_words=words)
+        return apply_rules(
+            decide("neutral", s(neutral=1.0), [], text), "neutral", s(neutral=1.0), text, rules
+        ).matched_words
+
+    assert found("go to hell!", "to hell") == ["to hell"]
+    assert found("hell to go", "to hell") == []
+    assert found("a well-known so-and-so", "so-and-so") == ["so-and-so"]
+    assert found("he said (idiot)", "idiot") == ["idiot"]
+
+
+def test_an_allowed_word_does_not_clear_threat_wording_the_model_missed():
+    unsure = s(neutral=0.6, harassment=0.4)
+    pol = decide("neutral", unsure, [], "i will kill you")
+    rules = KeyRules("high", allow_words=("kill",))
+    out = apply_rules(pol, "neutral", unsure, "i will kill you", rules, rerun=HARMLESS)
+    assert out.policy.recommended_action == "flag"
 
 
 def test_strip_words():

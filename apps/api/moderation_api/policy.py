@@ -53,11 +53,9 @@ def _matches(patterns: tuple[re.Pattern, ...], text: str) -> bool:
     return any(p.search(t) for p in patterns)
 
 
-def mentions_threat(label: Label, normalized_text: str) -> bool:
-    """A harmful text with threat wording, whatever policy category it got."""
-    return label != "neutral" and (
-        _matches(_THREAT, normalized_text) or _matches(_IMPLICIT_THREAT, normalized_text)
-    )
+def threat_wording(normalized_text: str) -> bool:
+    """Any term of the threat lexicons, whatever label and policy category the text got."""
+    return _matches(_THREAT, normalized_text) or _matches(_IMPLICIT_THREAT, normalized_text)
 
 
 def _category(label: Label, conf: float, targets: list[TargetGroup], threat: bool) -> Category:

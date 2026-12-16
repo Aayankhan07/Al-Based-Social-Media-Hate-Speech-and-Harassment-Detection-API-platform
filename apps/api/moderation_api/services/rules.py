@@ -9,7 +9,7 @@ from functools import cached_property
 
 from moderation_api.detectors.base import Label
 from moderation_api.normalize import normalize
-from moderation_api.policy import PolicyDecision, mentions_threat
+from moderation_api.policy import PolicyDecision, threat_wording
 
 # Chosen on the dev split, 500 texts per dataset (docs/spec/09-review-governance.md).
 LOW_MIN_CONFIDENCE = 0.75
@@ -46,6 +46,9 @@ class RuleResult:
     matched_words: list[str] = field(default_factory=list)
 
 
+_TOKEN = re.compile(r"\w+")
+
+
 def _pattern(key: str) -> re.Pattern:
     return re.compile(rf"(?<!\w){re.escape(key)}(?!\w)", re.IGNORECASE)
 
@@ -53,10 +56,17 @@ def _pattern(key: str) -> re.Pattern:
 def _find(normalized_text: str, words: Words) -> Words:
     if not words:
         return ()
-    # The plain substring test is far cheaper than a regex search and rules out most words:
-    # 200 words on a full thread (2 million characters) took half a minute without it.
+    # One regex search per listed word took half a minute for 200 words on a full thread (2 million
+    # characters). A listed word can only match if all its parts are whole words of the text.
     lowered = normalized_text.lower()
-    return tuple((w, k) for w, k in words if k in lowered and _pattern(k).search(normalized_text))
+    tokens = set(_TOKEN.findall(lowered))
+    return tuple(
+        (w, k)
+        for w, k in words
+        if tokens.issuperset(_TOKEN.findall(k))
+        and k in lowered
+        and _pattern(k).search(normalized_text)
+    )
 
 
 def strip_words(normalized_text: str, words: Words) -> str | None:
@@ -113,12 +123,13 @@ def apply_rules(
     off."""
     applied: list[str] = []
     matched: list[str] = []
-    threat = pol.policy_category == "threat" or mentions_threat(label, normalized_text)
+    wording = threat_wording(normalized_text)
+    threat = pol.policy_category == "threat" or (wording and label != "neutral")
     strict = _strict(pol, label, scores, rules.strictness, threat)
     if strict is not pol:
         pol = strict
         applied.append("strictness")
-    if rerun is not None and not threat and pol.recommended_action != "allow":
+    if rerun is not None and not threat and not wording and pol.recommended_action != "allow":
         rest = strip_words(normalized_text, rules.allowed)
         if rest is not None and _harmless(rest, rules, rerun):
             pol = _lift(pol, label)
@@ -137,5 +148,5 @@ def _harmless(rest: str, rules: KeyRules, rerun) -> bool:
     if not any(c.isalnum() for c in rest):
         return True
     pol, label, scores = rerun(rest)
-    threat = pol.policy_category == "threat" or mentions_threat(label, rest)
+    threat = pol.policy_category == "threat"  # the caller ruled out threat wording
     return _strict(pol, label, scores, rules.strictness, threat).recommended_action == "allow"
