@@ -16,6 +16,7 @@ Category = Literal[
     "incitement",
     "targeted_abuse",
     "profanity",
+    "custom_word",
     "unspecified",
     "none",
 ]
