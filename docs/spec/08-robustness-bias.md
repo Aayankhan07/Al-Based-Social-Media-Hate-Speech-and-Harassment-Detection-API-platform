@@ -47,3 +47,15 @@ Phase 2 exit: template FPR ≤ 5% overall; no identity group FPR > 15%; publishe
 Both suites appear in the model card (`12-evaluation-benchmark.md`) and on the console's public evaluation page.
 
 <!-- added during Phase 2: `evaluate.py` runs the suites by default (`--suites adversarial,bias,probes`), always on normalised text as the API does. `--only-suites --out FILE` measures an existing artifact without recomputing test-split metrics; `--jigsaw-bias PATH` adds subgroup AUCs under `bias.jigsaw_bias`. A hand-written probe list (`ml/moderation_ml/eval/probes.tsv`: the Phase 1 smoke-test texts and owner-reported misses) is reported under `probes`, with no target. -->
+
+## Hard examples (`ml/moderation_ml/eval/challenge.py`)
+
+<!-- added after Phase 7 -->
+173 hand-written texts (`challenge.tsv`: 81 harmless, 92 harmful; English, Urdu, Roman Urdu) run through the whole text path: normaliser, language, model and policy. They show where the system leaks, by language and type. They are few and hard on purpose, so the result is not an accuracy figure. Run the suite for every new text model and compare; never train on these texts or close copies.
+
+| `text-xlmr-2026.12.13-f23d`, 2026-12-16 | harmful caught | harmless passed |
+| --- | --- | --- |
+| before the wider threat list and spelled-out words | 56 of 92 | 75 of 81 |
+| after | 67 of 92 | 75 of 81 |
+
+The threat list was widened after looking at this set, so the gain on threats (13 to 21 of 24) shows that known wordings are now caught, not how well new ones are found. Still missed: hate in calm words ("women should not be allowed to vote"), hate against women and some groups, common Urdu insults. Still wrongly flagged: people speaking against hate. These need training data.

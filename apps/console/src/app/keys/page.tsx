@@ -78,7 +78,10 @@ function KeysTable({ token }: { token: string }) {
                 <TableCell className="text-right">
                   {!k.revoked_at && (
                     <>
-                      <KeySettingsDialog apiKey={k} token={token} onSaved={load} />
+                      {/* An API from before rules per key sends no strictness. */}
+                      {k.strictness && (
+                        <KeySettingsDialog apiKey={k} token={token} onSaved={load} />
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => revoke(k)}>
                         Revoke
                       </Button>

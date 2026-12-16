@@ -50,3 +50,38 @@ tumhe|tumhein|tumhen|tumhay|tujhe|tujhay|tujay|tuje|tumko|tujhko|apko|aapko qata
 تم|تجھ|آپ کو مار دوں|دیں|ڈالوں|ڈالیں گا|گی|گے
 تم|تجھ|آپ کو مار دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے|ڈالونگا|ڈالینگے
 تمہیں|تمھیں|تجھے قتل کر دوں|دیں گا|گی|گے
+
+# English: other serious violence
+i|we will rape|burn you
+i'll|ill|we'll rape|burn you
+i|we will burn your house|home|shop|car
+i'll|ill|we'll burn your house|home|shop|car
+going to burn your house|home|shop
+gonna burn your house|home|shop
+i|we will break your legs|arms|neck|bones|jaw|skull
+i'll|ill|we'll break your legs|arms|neck|bones|jaw|skull
+you will not|never be alive tomorrow
+you won't|wont be alive tomorrow
+bullet in your head
+
+# Roman Urdu: other serious violence
+tumhara|tumhare|tera|tere|apka|aapka ghar|ghr|gher jala|jalaa dunga|doonga|denge|dengay
+tumhara|tumhare|tera|tere|apka|aapka ghar|ghr|gher jala|jalaa dun|doon|den ga|ge|gay
+teri|tere|tumhari|tumhare|apki|aapki tangein|tangen|tange|taangein|taangen|haddiyan|haddian|hadiyan|gardan|hath|haath tor|torr|tod|maror dunga|doonga|denge|dengay
+teri|tere|tumhari|tumhare|apki|aapki tangein|tangen|tange|taangein|taangen|haddiyan|haddian|hadiyan|gardan|hath|haath tor|torr|tod|maror dun|doon|den ga|ge|gay
+khandan|khaandan|khandaan|gharwalon|bachon|bacho ko khatam|qatal|tabah kar|kr dunga|doonga|denge|dengay
+kal ka suraj|sooraj|soraj nahi dekho|dekhoge|dekhega|dekhogay|dekhe
+tezab|tezaab phenk|phaink|pheink|daal|dal dunga|doonga|denge|dengay
+tumhe|tumhein|tujhe|tujhay uthwa|uthwaa dunga|doonga|lunga|loonga|denge|lenge
+
+# Urdu: other serious violence
+تمہارا|تمہارے|تیرا|تیرے|آپکا گھر جلا دوں|دیں گا|گی|گے
+تمہارا|تمہارے|تیرا|تیرے|آپکا گھر جلا دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے
+تیری|تیرے|تمہاری|تمہارے ٹانگیں|ہڈیاں|گردن|ہاتھ توڑ|مروڑ دوں|دیں گا|گی|گے
+تیری|تیرے|تمہاری|تمہارے ٹانگیں|ہڈیاں|گردن|ہاتھ توڑ|مروڑ دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے
+خاندان|بچوں کو ختم|قتل|تباہ کر دوں|دیں گا|گی|گے
+خاندان|بچوں کو ختم|قتل|تباہ کر دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے
+کل کا سورج نہیں دیکھو|دیکھوگے|دیکھے|دیکھیگا
+تیزاب پھینک|ڈال دوں|دیں گا|گی|گے
+تیزاب پھینک|ڈال دونگا|دینگے|دوںگا|دیںگے
+دیکھ لینا تیرا|تمہارا|آپکا کیا

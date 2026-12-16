@@ -16,7 +16,7 @@ def test_identity_for_plain_text():
         ("ka​fir﻿", "kafir"),  # zero-width and BOM removed
         ("a\tb\rc", "a b c"),  # tab/CR become spaces, other controls vanish
         ("a\x00b\nc", "ab\nc"),  # newline kept
-        ("a\x0bb\x0cc\x85d\x1fe", "a b c d e"),  # whitespace-like controls become spaces
+        ("aa\x0bbb\x0ccc\x85dd\x1fee", "aa bb cc dd ee"),  # whitespace-like controls become spaces
         ("Ａﬁ", "Afi"),  # NFKC: fullwidth A, fi ligature
         ("аnd \U0001f170nd ⭕k", "and and ok"),  # Cyrillic and letter emoji
         ("\U0001f170️nd", "and"),  # emoji variation selector removed
@@ -81,3 +81,35 @@ def test_offsets_are_code_points():
     text, m = normalize_with_map(original)
     s, e = m.to_original(text.index("kafir"), len(text))
     assert (s, e) == (original.index("kafir"), len(original)) == (6, 11)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("you are an i d i o t", "you are an idiot"),
+        ("tu k u t t a hai", "tu kutta hai"),
+        ("tu k.u.t.t.a hai", "tu kutta hai"),
+        ("k-u-t-t-a", "kutta"),
+        ("تو ک ت ا ہے", "تو کتا ہے"),
+        ("ک_م_ی_ن_ے انسان", "کمینے انسان"),
+        ("تم ب ی و ق و ف ہو", "تم بیوقوف ہو"),
+        ("تم پاگلللل ہو", "تم پاگل ہو"),
+        # Ordinary text with a few single letters stays as it is.
+        ("y r u so late", "y r u so late"),
+        ("u r a star", "u r a star"),
+        ("plan A or B", "plan A or B"),
+        ("1 2 3 4 5", "1 2 3 4 5"),
+        ("didn't A.J.P. Taylor", "didn't A.J.P. Taylor"),
+        ("اللہ و رسول", "اللہ و رسول"),
+    ],
+)
+def test_spelled_out_words_are_joined(raw, expected):
+    assert normalize(raw) == expected
+
+
+def test_span_of_a_joined_word_covers_the_spelled_out_original():
+    original = "tu k u t t a hai"
+    text, m = normalize_with_map(original)
+    i = text.index("kutta")
+    s, e = m.to_original(i, i + 5)
+    assert original[s:e] == "k u t t a"

@@ -24,8 +24,8 @@ Category = Literal[
 _LEXICONS = Path(__file__).parent / "lexicons"
 
 
-# Patterns by the first word they can start with.
-Phrases = dict[str, list[re.Pattern]]
+# First word of a phrase -> one pattern with every phrase that can start with it.
+Phrases = dict[str, re.Pattern]
 
 _WORD = re.compile(r"\w+")
 
@@ -39,14 +39,16 @@ def _load_patterns(*names: str) -> Phrases:
 
 def _compile(lines: list[str]) -> Phrases:
     """One phrase per line. "a|b" accepts either word; any run of spaces separates words."""
-    out: Phrases = {}
+    bodies: dict[str, list[str]] = {}
     for term in sorted({normalize(t.strip()).lower() for t in lines}):
         words = [w.split("|") for w in term.split()]
         body = r"\s+".join("(?:" + "|".join(map(re.escape, w)) + ")" for w in words)
-        pattern = re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
         for first in {_WORD.match(alt).group() for alt in words[0]}:
-            out.setdefault(first, []).append(pattern)
-    return out
+            bodies.setdefault(first, []).append(body)
+    return {
+        first: re.compile(rf"(?<!\w)(?:{'|'.join(b)})(?!\w)", re.IGNORECASE)
+        for first, b in bodies.items()
+    }
 
 
 _THREAT = _load_patterns("threat.txt")
@@ -65,9 +67,11 @@ class PolicyDecision(BaseModel):
 def _matches(phrases: Phrases, text: str) -> bool:
     t = text.replace("’", "'")
     # One pass over the words: searching for every phrase in turn is slow on a long thread.
-    return any(
-        p.match(t, m.start()) for m in _WORD.finditer(t) for p in phrases.get(m.group().lower(), ())
-    )
+    for m in _WORD.finditer(t):
+        p = phrases.get(m.group().lower())
+        if p and p.match(t, m.start()):
+            return True
+    return False
 
 
 def threat_wording(normalized_text: str) -> bool:

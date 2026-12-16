@@ -196,11 +196,36 @@ def fold_urdu_script(chars: list[Char]) -> list[Char]:
     return [(_URDU_MAP.get(ch, ch), s, e) for ch, s, e in chars if ch not in _TASHKEEL]
 
 
-# DECISION: whitespace runs are left alone; only visible characters collapse.
+_GAP = "[ ._*-]"
+_UR = "[\u0621-\u064a\u0671-\u06d3]"
+# DECISION: four Latin letters, because "y r u late" and "u r a star" are normal chat; three Urdu
+# ones, because single Urdu letters hardly ever stand side by side.
+_SPELLED_OUT = re.compile(
+    rf"(?<![\w'’])(?:[A-Za-z](?:{_GAP}[A-Za-z]){{3,}}|{_UR}(?:{_GAP}{_UR}){{2,}})(?!\w)"
+)
+
+
+def join_spelled_out(chars: list[Char]) -> list[Char]:
+    """Joins "i d i o t" and "k.u.t.t.a" to one word. Every letter keeps its own original range."""
+    text = _text(chars)
+    out: list[Char] = []
+    pos = 0
+    for m in _SPELLED_OUT.finditer(text):
+        out.extend(chars[pos : m.start()])
+        out.extend(c for c in chars[m.start() : m.end()] if c[0].isalpha())
+        pos = m.end()
+    out.extend(chars[pos:])
+    return out
+
+
+# DECISION: whitespace runs are left alone; only visible characters collapse. No Urdu word has
+# the same letter three times in a row, so there a run becomes one letter.
 _REPEAT = re.compile(r"(\S)\1{3,}")
+_REPEAT_UR = re.compile(rf"({_UR})\1{{2,}}")
 
 
 def collapse_repeats(chars: list[Char]) -> list[Char]:
+    chars = _sub(chars, _REPEAT_UR, lambda m: m.group(1))
     return _sub(chars, _REPEAT, lambda m: m.group(1) * 3)
 
 
@@ -255,6 +280,7 @@ STEPS: dict[str, Callable[[list[Char]], list[Char]]] = {
     "urls": strip_urls_mentions,
     "leet": fold_leet,
     "urdu_script": fold_urdu_script,
+    "spelled_out": join_spelled_out,
     "repeats": collapse_repeats,
     "ur_latn_variants": fold_ur_latn,
 }
