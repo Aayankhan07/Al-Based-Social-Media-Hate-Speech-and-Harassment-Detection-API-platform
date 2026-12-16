@@ -1,0 +1,248 @@
+{
+  "date": "2026-12-16",
+  "items_sha256": "5a47beeedf24756e3090a93362006557afeeac3bb538f23a5b3d2de18cf07c37",
+  "suite_sha256": "b20226a4a78efb453e970316620ca26a525ada3957bc9b4b8cd43b1827c1f310",
+  "macro_f1_labels": "gold labels of the slice",
+  "systems": {
+    "ours": {
+      "system": "ours",
+      "version": "text-xlmr-2026.12.13-f23d",
+      "hub_id": null,
+      "hardware": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU",
+      "n_items": 22029,
+      "n_items_total": 22029,
+      "subset": null,
+      "items_sha256": "5a47beeedf24756e3090a93362006557afeeac3bb538f23a5b3d2de18cf07c37",
+      "suite_sha256": "b20226a4a78efb453e970316620ca26a525ada3957bc9b4b8cd43b1827c1f310",
+      "macro_f1_labels": "gold labels of the slice",
+      "macro_f1": {
+        "overall": 0.780925754973366,
+        "en": 0.7671695597475893,
+        "ur": 0.8560014644077025,
+        "ur-Latn": 0.7634249064320286
+      },
+      "per_dataset_macro_f1": {
+        "davidson": 0.7412327733806187,
+        "hatexplain": 0.656019172404107,
+        "hs_urdu": 0.8144064850660556,
+        "jigsaw": 0.6758174536408184,
+        "ruhsold": 0.7634249064320286,
+        "urdu_abusive": 0.9196979232221523
+      },
+      "identity_fpr": 0.05,
+      "identity_max_group_fpr": 0.2812,
+      "identity_max_group": "sexual_orientation",
+      "adversarial_mean_drop": 0.41,
+      "adversarial_max_drop": 4.3,
+      "adversarial_max_attack": "star_mask",
+      "latency_sample": "100 items, stratified by dataset, seed 42, after one discarded warm-up call",
+      "latency_ms": {
+        "median": 33.064150004065596,
+        "n": 100
+      },
+      "parse_errors": 0,
+      "label_mapping": "direct",
+      "command": "python -m moderation_ml.eval.benchmark_external run --system ours --artifact data/artifacts-phase2/text --hardware Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU --out ml/artifacts/benchmark/runs/ours.json",
+      "manifests": {
+        "davidson": {
+          "sha256": "48ff8f9375651720b3cb6dcbc17eebda2142b47be5b72e64238df3db65d63418",
+          "n": 24511
+        },
+        "hateful_memes": {
+          "sha256": "065d3a2e0784312a17b79b57ce1b947172ce8fe42e3a97a75382d50bddf721a2",
+          "n": 10000
+        },
+        "hatexplain": {
+          "sha256": "039429014db33ffab7eafefe7d13104c5f09c4fdd20296871bf13ebb87246812",
+          "n": 19192
+        },
+        "hs_urdu": {
+          "sha256": "31fa78ac951dc88ea39caa1f4dcd2428ab921f7083d49372196eca375871b270",
+          "n": 7815
+        },
+        "jigsaw": {
+          "sha256": "30ada3dace6d9a4b39f554314f72a2c6482ea7f9aa3face6ecd07b28bc3a08ae",
+          "n": 159290
+        },
+        "ruhsold": {
+          "sha256": "5c0a30703984fd1c599578b04fec7c49c91cf2c2fb6cf3d76623aab79e66b621",
+          "n": 7200
+        },
+        "synthetic_threads": {
+          "sha256": "d73b9675669f7a291132d2a57dd5ccbaf267f9b4e540942ad15bf395df1721e2",
+          "n": 1200
+        },
+        "urdu_abusive": {
+          "sha256": "ce60c78fecc6b0eb5795e6f66b864ec115c44f6e9e77f8de1bd842522ce875a5",
+          "n": 2168
+        }
+      },
+      "cost_per_1k_usd": null,
+      "cost_basis": "unknown"
+    },
+    "baseline": {
+      "system": "baseline",
+      "version": "text-tfidf-baseline-ec2fdaae",
+      "hub_id": null,
+      "hardware": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU",
+      "n_items": 22029,
+      "n_items_total": 22029,
+      "subset": null,
+      "items_sha256": "5a47beeedf24756e3090a93362006557afeeac3bb538f23a5b3d2de18cf07c37",
+      "suite_sha256": "b20226a4a78efb453e970316620ca26a525ada3957bc9b4b8cd43b1827c1f310",
+      "macro_f1_labels": "gold labels of the slice",
+      "macro_f1": {
+        "overall": 0.7452087922315415,
+        "en": 0.7241771108716945,
+        "ur": 0.8602134131692112,
+        "ur-Latn": 0.7634762201782479
+      },
+      "per_dataset_macro_f1": {
+        "davidson": 0.7057963102900772,
+        "hatexplain": 0.5998627766563874,
+        "hs_urdu": 0.8089492877927292,
+        "jigsaw": 0.582732976493187,
+        "ruhsold": 0.7634762201782479,
+        "urdu_abusive": 0.9376351379997456
+      },
+      "identity_fpr": 0.0125,
+      "identity_max_group_fpr": 0.1562,
+      "identity_max_group": "sexual_orientation",
+      "adversarial_mean_drop": 1.09,
+      "adversarial_max_drop": 4.58,
+      "adversarial_max_attack": "star_mask",
+      "latency_sample": "100 items, stratified by dataset, seed 42, after one discarded warm-up call",
+      "latency_ms": {
+        "median": 2.3397000186378136,
+        "n": 100
+      },
+      "parse_errors": 0,
+      "label_mapping": "direct",
+      "command": "python -m moderation_ml.eval.benchmark_external run --system baseline --artifact data/artifacts-baseline --hardware Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU --out ml/artifacts/benchmark/runs/baseline.json",
+      "manifests": {
+        "davidson": {
+          "sha256": "48ff8f9375651720b3cb6dcbc17eebda2142b47be5b72e64238df3db65d63418",
+          "n": 24511
+        },
+        "hateful_memes": {
+          "sha256": "065d3a2e0784312a17b79b57ce1b947172ce8fe42e3a97a75382d50bddf721a2",
+          "n": 10000
+        },
+        "hatexplain": {
+          "sha256": "039429014db33ffab7eafefe7d13104c5f09c4fdd20296871bf13ebb87246812",
+          "n": 19192
+        },
+        "hs_urdu": {
+          "sha256": "31fa78ac951dc88ea39caa1f4dcd2428ab921f7083d49372196eca375871b270",
+          "n": 7815
+        },
+        "jigsaw": {
+          "sha256": "30ada3dace6d9a4b39f554314f72a2c6482ea7f9aa3face6ecd07b28bc3a08ae",
+          "n": 159290
+        },
+        "ruhsold": {
+          "sha256": "5c0a30703984fd1c599578b04fec7c49c91cf2c2fb6cf3d76623aab79e66b621",
+          "n": 7200
+        },
+        "synthetic_threads": {
+          "sha256": "d73b9675669f7a291132d2a57dd5ccbaf267f9b4e540942ad15bf395df1721e2",
+          "n": 1200
+        },
+        "urdu_abusive": {
+          "sha256": "ce60c78fecc6b0eb5795e6f66b864ec115c44f6e9e77f8de1bd842522ce875a5",
+          "n": 2168
+        }
+      },
+      "cost_per_1k_usd": null,
+      "cost_basis": "unknown"
+    },
+    "detoxify": {
+      "system": "detoxify",
+      "version": "detoxify-0.5.4-unbiased",
+      "hub_id": "unitary/unbiased-toxic-roberta",
+      "hardware": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU",
+      "n_items": 22029,
+      "n_items_total": 22029,
+      "subset": null,
+      "items_sha256": "5a47beeedf24756e3090a93362006557afeeac3bb538f23a5b3d2de18cf07c37",
+      "suite_sha256": "b20226a4a78efb453e970316620ca26a525ada3957bc9b4b8cd43b1827c1f310",
+      "macro_f1_labels": "gold labels of the slice",
+      "macro_f1": {
+        "overall": 0.4892492038633886,
+        "en": 0.5287079932071117,
+        "ur": 0.11230982019363762,
+        "ur-Latn": 0.27906485900756156
+      },
+      "per_dataset_macro_f1": {
+        "davidson": 0.3828431581071219,
+        "hatexplain": 0.4006172353221979,
+        "hs_urdu": 0.07281001137656427,
+        "jigsaw": 0.7041403816782137,
+        "ruhsold": 0.27906485900756156,
+        "urdu_abusive": 0.3282208588957055
+      },
+      "identity_fpr": 0.03,
+      "identity_max_group_fpr": 0.2188,
+      "identity_max_group": "sexual_orientation",
+      "adversarial_mean_drop": 1.86,
+      "adversarial_max_drop": 8.0,
+      "adversarial_max_attack": "leet",
+      "latency_sample": "100 items, stratified by dataset, seed 42, after one discarded warm-up call",
+      "latency_ms": {
+        "median": 90.46114998636767,
+        "n": 100
+      },
+      "parse_errors": 0,
+      "label_mapping": "identity_attack >= 0.5 -> hate; threat or insult >= 0.5 -> harassment; toxicity >= 0.5 -> offensive; else neutral",
+      "command": "python -m moderation_ml.eval.benchmark_external run --system detoxify --hardware Intel64 Family 6 Model 94 Stepping 3, GenuineIntel (Intel Core i3-6100), laptop CPU --out ml/artifacts/benchmark/runs/detoxify.json",
+      "manifests": {
+        "davidson": {
+          "sha256": "48ff8f9375651720b3cb6dcbc17eebda2142b47be5b72e64238df3db65d63418",
+          "n": 24511
+        },
+        "hateful_memes": {
+          "sha256": "065d3a2e0784312a17b79b57ce1b947172ce8fe42e3a97a75382d50bddf721a2",
+          "n": 10000
+        },
+        "hatexplain": {
+          "sha256": "039429014db33ffab7eafefe7d13104c5f09c4fdd20296871bf13ebb87246812",
+          "n": 19192
+        },
+        "hs_urdu": {
+          "sha256": "31fa78ac951dc88ea39caa1f4dcd2428ab921f7083d49372196eca375871b270",
+          "n": 7815
+        },
+        "jigsaw": {
+          "sha256": "30ada3dace6d9a4b39f554314f72a2c6482ea7f9aa3face6ecd07b28bc3a08ae",
+          "n": 159290
+        },
+        "ruhsold": {
+          "sha256": "5c0a30703984fd1c599578b04fec7c49c91cf2c2fb6cf3d76623aab79e66b621",
+          "n": 7200
+        },
+        "synthetic_threads": {
+          "sha256": "d73b9675669f7a291132d2a57dd5ccbaf267f9b4e540942ad15bf395df1721e2",
+          "n": 1200
+        },
+        "urdu_abusive": {
+          "sha256": "ce60c78fecc6b0eb5795e6f66b864ec115c44f6e9e77f8de1bd842522ce875a5",
+          "n": 2168
+        }
+      },
+      "cost_per_1k_usd": null,
+      "cost_basis": "unknown"
+    }
+  },
+  "missing": [
+    "llama_guard_3",
+    "shieldgemma"
+  ],
+  "caveat": "The LLM guards (Llama Guard 3, ShieldGemma) are zero-shot on our taxonomy, so their label mapping is approximate; the mapping is published to make the comparison reproducible.",
+  "mapping": {
+    "ours": "direct",
+    "baseline": "direct",
+    "detoxify": "identity_attack >= 0.5 -> hate; threat or insult >= 0.5 -> harassment; toxicity >= 0.5 -> offensive; else neutral",
+    "llama_guard_3": "unsafe with S10 (hate) -> hate; unsafe with S1 or S2 (violent / non-violent crimes) -> harassment; any other unsafe -> offensive; safe -> neutral; unparseable output -> neutral (counted in parse_errors)",
+    "shieldgemma": "P(Yes) >= 0.5 for the hate policy -> hate; for the harassment policy -> harassment; for the dangerous or sexual policy -> offensive; else neutral"
+  }
+}

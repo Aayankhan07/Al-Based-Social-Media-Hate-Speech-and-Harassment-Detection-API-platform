@@ -4812,27 +4812,27 @@ git commit -m "docs: quickstart, outside-developer test, final report and presen
 
 Needs on the laptop: `data/processed/*.jsonl`, the active text artifact (folder whose `version.txt` is the active version; usually `data/artifacts/text/`), `ml/artifacts/baseline/`. Needs network once, for the Detoxify download. If the data or artifacts are missing, stop and record "blocked: <what is missing>" in `docs/phase-reports/phase7.md`.
 
-- [ ] **Step 1: Record the hardware**
+- [x] **Step 1: Record the hardware**
 
 Run: `ml/.venv/Scripts/python -c "import platform; print(platform.processor())"` and use the output (with "laptop CPU") as `--hardware`.
 
-- [ ] **Step 2: Run the three CPU systems**
+- [x] **Step 2: Run the three CPU systems**
 
 Run the three `run` commands from section 1 of `docs/benchmark-runbook.md` (baseline, ours, detoxify), each with `--hardware "<output of Step 1>, laptop CPU"`. If `pip install -e "ml[bench]"` or the Detoxify checkpoint download fails (no network), skip Detoxify and record it as pending.
 
 Expected: each prints a JSON summary; `ml/artifacts/benchmark/runs/{baseline,ours,detoxify}.json` exist.
 
-- [ ] **Step 3: Combine without prices**
+- [x] **Step 3: Combine without prices**
 
 Run: `ml/.venv/Scripts/python -m moderation_ml.eval.benchmark_external combine ml/artifacts/benchmark/runs/*.json --date $(date +%F)`
 Expected: a table with cost **pending** for every row and `llama_guard_3`, `shieldgemma` rows **pending**. Copy `<date>.json` and `<date>.md` to `docs/benchmark/`.
 
-- [ ] **Step 4: Render the model card**
+- [x] **Step 4: Render the model card**
 
 Run: `ml/.venv/Scripts/python -m moderation_ml.eval.model_card --metrics <active artifact>/metrics.json --benchmark docs/benchmark/<date>.json --out docs/model-card.md`
 If the Phase 1 labelling report (`docs/phase-reports/phase1.md`) lists κ per label printed by `label/agreement.py`, pass each as `--kappa label=value`; otherwise leave κ pending.
 
-- [ ] **Step 5: Update the Phase 7 report and commit**
+- [x] **Step 5: Update the Phase 7 report and commit**
 
 Fill the "Benchmark runs" table in `docs/phase-reports/phase7.md` (where each ran, status). Check `git status`: only `docs/` files are staged — never `ml/artifacts/`.
 

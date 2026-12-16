@@ -4,12 +4,12 @@ Working record. Every value is copied from a produced file or marked **pending**
 
 Plan: `docs/superpowers/plans/2026-12-10-phase7-benchmark-release.md`. Specs: 12, 13, 10.
 
-Status: **in progress**. Code and documents are written; the benchmark run, the owner deployment steps and the live checks have not happened.
+Status: **in progress**. Code and documents are written; the three CPU systems are benchmarked (2026-12-16). The two GPU systems, the cost column, the remaining owner steps and the live extension and outside-developer checks have not happened.
 
 | exit criterion (spec 14) | status | evidence |
 | --- | --- | --- |
-| Benchmark table for Detoxify, Llama Guard 3, ShieldGemma, baseline, ours: same test set and adversarial suite, latency and cost | pending (a run is in progress; Task 17 fills this) | `docs/benchmark/<date>.md` |
-| Model card generated and published on `/evaluation` | pending (generator and page are written; the card and the attached metrics are not produced yet) | `docs/model-card.md`, console `/evaluation` |
+| Benchmark table for Detoxify, Llama Guard 3, ShieldGemma, baseline, ours: same test set and adversarial suite, latency and cost | partly done: ours, baseline and Detoxify measured; Llama Guard 3, ShieldGemma and all costs pending | `docs/benchmark/2026-12-16.md` |
+| Model card generated and published on `/evaluation` | card generated; not yet attached to an active version, so `/evaluation` does not show it | `docs/model-card.md`, console `/evaluation` |
 | OWASP API checklist completed; `pip-audit`/`npm audit` clean or triaged | review written, findings open | `docs/security-review.md`, `docs/security/dependency-audit.md` |
 | Chrome extension demo works on a live YouTube page | pending (built and unit-tested; never run on a live page) | screen recording (owner) |
 | Outside developer integrates from the docs alone in < 30 minutes | pending | `docs/release/outside-developer-test.md` |
@@ -17,17 +17,26 @@ Status: **in progress**. Code and documents are written; the benchmark run, the 
 
 ## Benchmark runs
 
-Values are left to Task 17; this table is filled from its run files only.
+Run on 2026-12-16 on the full test split (22,029 items) and the 500-item adversarial suite; all three runs carry the same item and suite hashes. Results: `docs/benchmark/2026-12-16.md` and `.json`.
 
 | system | where it ran | run file | status |
 | --- | --- | --- | --- |
-| ours | pending | `ml/artifacts/benchmark/runs/ours.json` | pending |
-| baseline | pending | `.../baseline.json` | pending |
-| detoxify | pending | `.../detoxify.json` | pending |
+| ours (`text-xlmr-2026.12.13-f23d`) | laptop CPU (Intel Core i3-6100) | `ml/artifacts/benchmark/runs/ours.json` | done |
+| baseline (`text-tfidf-baseline-ec2fdaae`) | laptop CPU (Intel Core i3-6100) | `.../baseline.json` | done |
+| detoxify (`detoxify-0.5.4-unbiased`) | laptop CPU (Intel Core i3-6100) | `.../detoxify.json` | done |
 | llama_guard_3 | pending (owner GPU) | `.../llama_guard_3.json` | pending |
 | shieldgemma | pending (owner GPU) | `.../shieldgemma.json` | pending |
 
 Runbook: `docs/benchmark-runbook.md`.
+
+How to read the results:
+
+- Ours has the highest overall macro-F1 (0.781, against 0.745 for the baseline and 0.489 for Detoxify). The gain over the baseline comes from English (0.767 against 0.724). On Urdu (0.856 against 0.860) and Roman Urdu (0.763 for both) the much simpler baseline does as well.
+- The baseline flags fewer neutral identity sentences (false-positive rate 0.013, against 0.050 for ours and 0.030 for Detoxify) and is faster (median 2.3 ms against 33.1 ms). Ours loses the least accuracy under attack (mean 0.41 points, against 1.09 and 1.86).
+- Detoxify does better than ours on the Jigsaw slice (0.704 against 0.676). Its `unbiased` model is listed under Jigsaw's 2019 Unintended Bias challenge, while our `jigsaw` data is the 2018 Toxic Comment set. Overlap between its training data and our test items is possible and was not verified.
+- Detoxify's README does not list Urdu or Roman Urdu among its languages, so its `ur` and `ur-Latn` scores show a language gap, not a like-for-like comparison. Its scores also pass through an approximate label mapping, published with the table.
+- For our model this run differs from the Phase 2 `metrics.json`: identity false-positive rate 0.050 against 0.055, `sexual_orientation` 0.281 against 0.344, mean adversarial drop 0.41 against 0.80 points. The cause was not investigated. The Phase 2 bias gate stays **not met**: `sexual_orientation` is above the 0.15 limit in both.
+- The laptop slept during the Detoxify run, which resumed from its prediction cache. Latency for all three systems was measured again afterwards, one system at a time, on 100 single texts each.
 
 ## New Space variables (per-address rate limit)
 
