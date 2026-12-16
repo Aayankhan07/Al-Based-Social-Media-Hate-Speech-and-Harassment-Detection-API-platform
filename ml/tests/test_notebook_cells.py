@@ -20,7 +20,10 @@ def test_phase2_steps_in_notebook():
     assert "--augment adversarial" in src
     assert "moderation-xlmr-checkpoint-{RUN_NAME}" in src
     assert 'm["robustness"]' in src and 'm["bias"]["templates"]' in src
-    assert "FORCE_UPLOAD" in src
+    assert "processed-v3" in src
+    # The notebook must never write to text/, which the live API reads.
+    assert 'path_in_repo=f"candidates/{version}"' in src
+    assert src.count("upload_folder(") == 2  # checkpoint backup and candidate
 
 
 def test_code_cells_compile():

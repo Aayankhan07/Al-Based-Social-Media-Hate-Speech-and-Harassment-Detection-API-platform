@@ -36,6 +36,7 @@ HF_USER = "Aynkhn"                       # your Hugging Face username
 DATA_REPO = f"{HF_USER}/moderation-data"  # private dataset repo with data/processed/*.jsonl
 ARTIFACT_REPO = f"{HF_USER}/moderation-artifacts"  # private model repo the API reads
 GITHUB_REPO = "Aayankhan07/Al-Based-Social-Media-Hate-Speech-and-Harassment-Detection-API-platform"
+BRANCH = "text-retrain-v3"
 
 os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 GITHUB_TOKEN = userdata.get("GITHUB_TOKEN")
@@ -72,7 +73,7 @@ run("nvidia-smi --query-gpu=name,memory.total --format=csv")""",
     (
         "code",
         """if not os.path.isdir(REPO_DIR):
-    run(f"git clone -q https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}")
+    run(f"git clone -q -b {BRANCH} https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}")
 else:
     run(f"git -C {REPO_DIR} pull -q")
 os.chdir(REPO_DIR)
@@ -102,10 +103,12 @@ from huggingface_hub import snapshot_download
 from moderation_ml.data.split import write_manifest
 from moderation_ml.schema import read_jsonl
 
-snapshot_download(DATA_REPO, repo_type="dataset", local_dir="data/processed", allow_patterns=["*.jsonl"])
-for f in sorted(Path("data/processed").glob("*.jsonl")):
+snapshot_download(DATA_REPO, repo_type="dataset", local_dir="data", allow_patterns=["processed-v3/*.jsonl", "heldout/*"])
+files = sorted(Path("data/processed-v3").glob("*.jsonl"))
+assert files, "data/processed-v3 is missing in the dataset repo; upload it from the laptop first"
+for f in files:
     recs = read_jsonl(f)
-    expected = Path(f"ml/data/manifests/{f.stem}.sha256").read_text().split()[0]
+    expected = Path(f"ml/data/manifests-v3/{f.stem}.sha256").read_text().split()[0]
     got = write_manifest(Path(tempfile.mkdtemp()) / "m", recs)
     print(f"{f.stem:<14} {len(recs):>7} records  {'ok' if got == expected else 'MANIFEST MISMATCH'}")""",
     ),
@@ -119,7 +122,7 @@ for f in sorted(Path("data/processed").glob("*.jsonl")):
         "code",
         """from huggingface_hub import HfApi, snapshot_download
 
-RUN_NAME = "phase2-adv"  # a new name trains afresh; the Phase 1 backup stays untouched
+RUN_NAME = "v3-balanced"  # a new name trains afresh; earlier backups stay untouched
 CKPT_REPO = f"{HF_USER}/moderation-xlmr-checkpoint-{RUN_NAME}"  # private backup of the trained model
 TRAIN_AGAIN = False  # set True to retrain even if a backup exists
 
@@ -131,7 +134,7 @@ if backup and not TRAIN_AGAIN:
 else:
     run(
         f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
-        f" --data data/processed --out {OUT}/xlmr --epochs 3 --batch-size 32 --max-len 128"
+        f" --data data/processed-v3 --out {OUT}/xlmr --epochs 3 --batch-size 32 --max-len 128"
         " --augment adversarial"
     )
     # Back up right away: a later failure or a lost session must not cost another training run.
@@ -144,16 +147,17 @@ else:
         "code",
         """run(f"python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending")
 run("python -m moderation_ml.export.quantize artifacts/text")
-run("python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed")""",
+run("python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed-v3")""",
     ),
     (
         "code",
         """import json
+import shutil
 
 from moderation_ml.export.register import make_version
 
 metrics_path = Path("artifacts/text/metrics.json")
-version = make_version("xlm-roberta-base", metrics_path, Path("ml/data/manifests"))
+version = make_version("xlm-roberta-base", metrics_path, Path("ml/data/manifests-v3"))
 Path("artifacts/text/version.txt").write_text(version)
 m = json.loads(metrics_path.read_text())
 m["version"] = version
@@ -183,42 +187,66 @@ for p in m["probes"]["items"]:
     ("md", "## 5. Language identifier (char n-grams, CPU, a few minutes)"),
     (
         "code",
-        'run("python -m moderation_ml.train.langid_train --data data/processed --out artifacts/langid")',
-    ),
-    ("md", "## 6. Upload artifacts to the private model repo and keep a copy in `OUT`"),
-    (
-        "code",
-        """import shutil
-
-from huggingface_hub import HfApi
-
-# Phase 1 held-out macro-F1 (docs/phase-reports/phase1.md). The API serves whatever is uploaded,
-# so a model more than 1 point worse in any language is kept back unless FORCE_UPLOAD = True.
-PHASE1_MACRO_F1 = {"en": 0.772, "ur": 0.858, "ur-Latn": 0.774}
-FORCE_UPLOAD = False
-now = {lang: m["per_language"].get(lang, {}).get("macro_f1", 0.0) for lang in PHASE1_MACRO_F1}
-regressed = {lang: round(f1, 3) for lang, f1 in now.items() if f1 < PHASE1_MACRO_F1[lang] - 0.01}
-shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
-if regressed and not FORCE_UPLOAD:
-    print("NOT uploaded: macro-F1 more than 1 point below Phase 1 in", regressed, "- copy kept in", OUT)
-else:
-    api = HfApi()
-    api.create_repo(ARTIFACT_REPO, private=True, exist_ok=True)
-    api.upload_folder(folder_path="artifacts", repo_id=ARTIFACT_REPO,
-                      allow_patterns=["text/**", "langid/**"], commit_message=f"text model {version}")
-    print("uploaded", version, "to", ARTIFACT_REPO, "and copied to", OUT)""",
+        'run("python -m moderation_ml.train.langid_train --data data/processed-v3 --out artifacts/langid")',
     ),
     (
         "md",
-        """## 7. Report back
+        """## 6. Old model against new model, on the same tests
 
-Paste the printed per-language macro-F1 lines and the version into `docs/phase-reports/phase2.md` (or send them to whoever maintains it), together with the adversarial, identity-template and probe lines, and whether the artifacts were uploaded. The API picks the model up from `ARTIFACT_REPO` on its next start (`TEXT_DETECTOR=onnx`, `HF_MODEL_REPO`, see `docs/deploy.md`).""",
+The live model is downloaded and measured on exactly the same texts. HateCheck and the hard examples were never used for training.""",
+    ),
+    (
+        "code",
+        """snapshot_download(ARTIFACT_REPO, local_dir="live", allow_patterns=["text/**", "langid/**"])
+run("python -m moderation_ml.eval.evaluate --predictor onnx --artifact live/text --data data/processed-v3 --suites ''")
+results = {}
+for name, root in (("live", "live"), ("new", "artifacts")):
+    run(f"python -m moderation_ml.eval.hatecheck --model {root}/text --data data/heldout/hatecheck.parquet --out {OUT}/{name}-hatecheck.json")
+    run(f"python -m moderation_ml.eval.challenge --model {root}/text --langid {root}/langid --out {OUT}/{name}-challenge.json")
+    shutil.copy(f"{root}/text/metrics.json", f"{OUT}/{name}-metrics.json")
+    results[name] = {k: json.loads(Path(f"{OUT}/{name}-{k}.json").read_text()) for k in ("hatecheck", "challenge", "metrics")}
+L, N = results["live"], results["new"]
+
+
+def show(what, old, new):
+    print(f"{what:<44} {old:>7.3f} -> {new:>7.3f}   {'better' if new > old else 'same' if new == old else 'WORSE'}")
+
+
+for k in ("harmful_caught", "harmless_passed"):
+    show(f"HateCheck {k}", L["hatecheck"][k], N["hatecheck"][k])
+for k, v in N["hatecheck"]["by_type"].items():
+    show(f"  {k}", L["hatecheck"]["by_type"][k]["right"], v["right"])
+for a, b in (("harmful_caught", "harmful"), ("safe_passed", "safe")):
+    show(f"hard examples {a}", L["challenge"][a] / L["challenge"][b], N["challenge"][a] / N["challenge"][b])
+for k, g in N["challenge"]["by_group"].items():
+    old = L["challenge"]["by_group"][k]
+    show(f"  {k}", old["correct"] / old["n"], g["correct"] / g["n"])
+for group in ("per_language", "per_dataset"):
+    for k, v in N["metrics"][group].items():
+        show(f"{group} {k} macro-F1", L["metrics"][group][k]["macro_f1"], v["macro_f1"])""",
+    ),
+    (
+        "md",
+        """## 7. Keep the new model as a candidate
+
+It goes to `candidates/<version>/` of the private model repo. The API reads only `text/`, so **nothing changes in the live app**. Going live is a separate decision after reading the comparison.""",
+    ),
+    (
+        "code",
+        """shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
+api = HfApi()
+api.upload_folder(folder_path="artifacts", path_in_repo=f"candidates/{version}", repo_id=ARTIFACT_REPO,
+                  allow_patterns=["text/**", "langid/**"], commit_message=f"candidate {version}")
+for f in Path(OUT).glob("*.json"):
+    api.upload_file(path_or_fileobj=str(f), path_in_repo=f"candidates/{version}/comparison/{f.name}", repo_id=ARTIFACT_REPO)
+print("candidate saved:", version, "- the live app is unchanged")""",
     ),
 ]
 
 LAPTOP_UPLOAD = """## One-time: upload the prepared data from the laptop
 
-Run from the repository root after `python -m moderation_ml.data.split ...` has produced `data/processed/*.jsonl`
+Run from the repository root after `python -m moderation_ml.data.split ...` and `python -m moderation_ml.data.compose` have produced
+`data/processed-v3/*.jsonl`
 (the data stays private; never commit it):
 
 ```python
@@ -226,17 +254,17 @@ from huggingface_hub import HfApi
 
 api = HfApi()  # uses your `hf auth login` token
 api.create_repo("Aynkhn/moderation-data", repo_type="dataset", private=True, exist_ok=True)
-api.upload_folder(folder_path="data/processed", repo_id="Aynkhn/moderation-data",
-                  repo_type="dataset", allow_patterns=["*.jsonl"])
+api.upload_folder(folder_path="data", repo_id="Aynkhn/moderation-data", repo_type="dataset",
+                  allow_patterns=["processed-v3/*.jsonl", "heldout/hatecheck.parquet"])
 ```
 
-Re-run it whenever the data changes; the notebook checks every file against `ml/data/manifests/`.
+Re-run it whenever the data changes; the notebook checks every file against `ml/data/manifests-v3/`.
 """
 
 
 KAGGLE_INTRO = """# Train the XLM-R text detector on Kaggle (free GPU, 30 h/week)
 
-Same steps as the Colab notebook: trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script), exports int8 ONNX, evaluates per language, trains the language identifier, and uploads the artifacts to the private Hugging Face model repo the API downloads at start.
+Same steps as the Colab notebook: trains `xlm-roberta-base` on all prepared data (English, Roman Urdu, Urdu script), exports int8 ONNX, evaluates per language, trains the language identifier, and compares it with the live model and saves it as a candidate in the private Hugging Face model repo. It does not change the live app.
 
 **Before you start (once):**
 
@@ -257,6 +285,7 @@ HF_USER = "Aynkhn"                       # your Hugging Face username
 DATA_REPO = f"{HF_USER}/moderation-data"  # private dataset repo with data/processed/*.jsonl
 ARTIFACT_REPO = f"{HF_USER}/moderation-artifacts"  # private model repo the API reads
 GITHUB_REPO = "Aayankhan07/Al-Based-Social-Media-Hate-Speech-and-Harassment-Detection-API-platform"
+BRANCH = "text-retrain-v3"
 
 secrets = UserSecretsClient()
 os.environ["HF_TOKEN"] = secrets.get_secret("HF_TOKEN")
