@@ -27,8 +27,8 @@ Rejected after reading samples: the FIRE Urdu threat set ("the prime minister as
 - [x] Loaders, leak filter, balancing, HateCheck and hard-example runners, tests
 - [x] Notebook: trains, compares old and new on the same tests, saves a candidate only
 - [ ] Owner checks the Urdu and Roman Urdu sentences
-- [ ] Upload `data/processed-v3` and the HateCheck file to the private dataset repo
-- [ ] Train on Kaggle
+- [x] Upload `data/processed-v3` and the HateCheck file to the private dataset repo
+- [ ] Train on Kaggle: `xlm-roberta-base` (MIT) and `cardiffnlp/twitter-xlm-roberta-base` (198M tweets; its page states no licence), same data and settings
 - [ ] Compare and decide
 
 ## Going live only if

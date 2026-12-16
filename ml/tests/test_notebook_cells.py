@@ -14,16 +14,23 @@ def _cells() -> list[tuple[str, str]]:
     return mod.CELLS
 
 
-def test_phase2_steps_in_notebook():
+def test_training_steps_in_notebook():
     src = "\n".join(s for _, s in _cells())
-    assert "pip install -q --no-deps -e apps/api" in src
-    assert "--augment adversarial" in src
-    assert "moderation-xlmr-checkpoint-{RUN_NAME}" in src
+    assert "pip install -q --no-deps -e apps/api" in src and "tokenizers<1" in src
+    assert "--augment adversarial" in src and "processed-v3" in src
+    assert "xlm-roberta-base" in src and "cardiffnlp/twitter-xlm-roberta-base" in src
     assert 'm["robustness"]' in src and 'm["bias"]["templates"]' in src
-    assert "processed-v3" in src
-    # The notebook must never write to text/, which the live API reads.
-    assert 'path_in_repo=f"candidates/{version}"' in src
-    assert src.count("upload_folder(") == 2  # checkpoint backup and candidate
+
+
+def test_notebook_never_writes_where_the_live_api_reads():
+    src = "\n".join(s for _, s in _cells())
+    artifact_uploads = [
+        x for x in src.split("api.upload_") if "ARTIFACT_REPO" in x.split("\n\n")[0]
+    ]
+    assert artifact_uploads
+    for upload in artifact_uploads[1:]:
+        call = upload.split("repo_id=ARTIFACT_REPO")[0]
+        assert 'path_in_repo="candidates/' in call or 'path_in_repo=f"candidates/' in call
 
 
 def test_code_cells_compile():

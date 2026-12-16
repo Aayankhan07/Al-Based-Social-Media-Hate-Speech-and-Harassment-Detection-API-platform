@@ -72,14 +72,14 @@ run("nvidia-smi --query-gpu=name,memory.total --format=csv")
 
 ```python
 if not os.path.isdir(REPO_DIR):
-    run(
-        f"git clone -q -b {BRANCH} https://x-access-token:{GITHUB_TOKEN}@github.com/{GITHUB_REPO}.git {REPO_DIR}"
-    )
+    login = f"x-access-token:{GITHUB_TOKEN}@" if GITHUB_TOKEN else ""  # the repository is public
+    run(f"git clone -q -b {BRANCH} https://{login}github.com/{GITHUB_REPO}.git {REPO_DIR}")
 else:
     run(f"git -C {REPO_DIR} pull -q")
 os.chdir(REPO_DIR)
 run("git log --oneline -1")
-run("pip install -q -e ml")
+# tokenizers 1.0 removed a call the API's detector uses.
+run("pip install -q -e ml 'tokenizers<1'")
 # The ml package imports the API's normaliser (moderation_api.normalize is stdlib only).
 run("pip install -q --no-deps -e apps/api")
 
@@ -117,56 +117,49 @@ for f in files:
     recs = read_jsonl(f)
     expected = Path(f"ml/data/manifests-v3/{f.stem}.sha256").read_text().split()[0]
     got = write_manifest(Path(tempfile.mkdtemp()) / "m", recs)
-    print(
-        f"{f.stem:<14} {len(recs):>7} records  {'ok' if got == expected else 'MANIFEST MISMATCH'}"
-    )
+    assert got == expected, f"{f.stem}: the data differs from the committed manifest"
+    print(f"{f.stem:<16} {len(recs):>7} records  ok")
 ```
 
-## 3. Fine-tune XLM-R
+## 3. Fine-tune both base models
 
-`--max-len 128` keeps a T4 epoch short (social media comments are short). `--augment adversarial` applies a random robustness attack (leetspeak, zero-width characters, look-alike letters, …) to 30% of training texts each epoch, and every text is normalised exactly as the API normalises it. Progress (loss, speed, minutes left) prints every 200 steps; an epoch takes roughly 15–30 minutes with fp16. **Let it run**: stopping it before an epoch ends saves nothing. Dev macro-F1 is printed after each epoch and the best epoch is kept in `OUT`. The trained model is then backed up to the private repo `HF_USER/moderation-xlmr-checkpoint-RUN_NAME`; later runs with the same `RUN_NAME` reuse that backup and skip training unless `TRAIN_AGAIN = True`.
+Same data, same settings, one after the other, so the comparison is fair. Each is backed up to a private repo as soon as it is trained: if the session stops, run the notebook again and it continues from there. `--augment adversarial` disguises 30% of the training texts (leetspeak, look-alike letters, spaces, …). Progress prints every 200 steps.
 
 ```python
-from huggingface_hub import HfApi, snapshot_download
+from huggingface_hub import HfApi
 
-RUN_NAME = "v3-balanced"  # a new name trains afresh; earlier backups stay untouched
-CKPT_REPO = (
-    f"{HF_USER}/moderation-xlmr-checkpoint-{RUN_NAME}"  # private backup of the trained model
-)
+# name: (base model, licence). XLM-R: MIT. The Twitter model states no licence on its page.
+MODELS = {
+    "xlmr": "xlm-roberta-base",
+    "twitter": "cardiffnlp/twitter-xlm-roberta-base",
+}
+RUN_NAME = "v3"  # a new name trains afresh; earlier backups stay untouched
 TRAIN_AGAIN = False  # set True to retrain even if a backup exists
 
 api = HfApi()
-backup = api.repo_exists(CKPT_REPO) and "heads.pt" in api.list_repo_files(CKPT_REPO)
-if backup and not TRAIN_AGAIN:
-    snapshot_download(CKPT_REPO, local_dir=f"{OUT}/xlmr")
-    print(
-        "reusing the trained model backed up in", CKPT_REPO, "(set TRAIN_AGAIN = True to retrain)"
-    )
-else:
+for name, backbone in MODELS.items():
+    ckpt_repo = f"{HF_USER}/moderation-text-checkpoint-{RUN_NAME}-{name}"
+    backup = api.repo_exists(ckpt_repo) and "heads.pt" in api.list_repo_files(ckpt_repo)
+    if backup and not TRAIN_AGAIN:
+        snapshot_download(ckpt_repo, local_dir=f"{OUT}/{name}")
+        print("reusing the trained model backed up in", ckpt_repo)
+        continue
     run(
-        f"python -m moderation_ml.train.finetune_xlmr --backbone xlm-roberta-base"
-        f" --data data/processed-v3 --out {OUT}/xlmr --epochs 3 --batch-size 32 --max-len 128"
+        f"python -m moderation_ml.train.finetune_xlmr --backbone {backbone}"
+        f" --data data/processed-v3 --out {OUT}/{name} --epochs 3 --batch-size 32 --max-len 128"
         " --augment adversarial"
     )
     # Back up right away: a later failure or a lost session must not cost another training run.
-    api.create_repo(CKPT_REPO, private=True, exist_ok=True)
+    api.create_repo(ckpt_repo, private=True, exist_ok=True)
     api.upload_folder(
-        folder_path=f"{OUT}/xlmr", repo_id=CKPT_REPO, commit_message="trained checkpoint"
+        folder_path=f"{OUT}/{name}", repo_id=ckpt_repo, commit_message="trained checkpoint"
     )
-    print("trained model backed up to", CKPT_REPO)
+    print("trained model backed up to", ckpt_repo)
 ```
 
-## 4. Export to int8 ONNX and evaluate on the held-out test split
+## 4. Export, then test both and the live model on the same texts
 
-```python
-run(
-    f"python -m moderation_ml.export.to_onnx --hf {OUT}/xlmr --out artifacts/text --version pending"
-)
-run("python -m moderation_ml.export.quantize artifacts/text")
-run(
-    "python -m moderation_ml.eval.evaluate --predictor onnx --artifact artifacts/text --data data/processed-v3"
-)
-```
+The test split, HateCheck and the hard examples were never used for training.
 
 ```python
 import json
@@ -174,124 +167,97 @@ import shutil
 
 from moderation_ml.export.register import make_version
 
-metrics_path = Path("artifacts/text/metrics.json")
-version = make_version("xlm-roberta-base", metrics_path, Path("ml/data/manifests-v3"))
-Path("artifacts/text/version.txt").write_text(version)
-m = json.loads(metrics_path.read_text())
-m["version"] = version
-metrics_path.write_text(json.dumps(m, indent=2))
-
-TARGETS = {"en": 0.75, "ur": 0.70, "ur-Latn": 0.65}
-print("version", version)
-for lang, block in m["per_language"].items():
-    t = TARGETS.get(lang)
-    print(
-        f"{lang:<8} macro-F1 {block['macro_f1']:.3f}  n={block['n']:<6} target {t}  {'MET' if t and block['macro_f1'] >= t else ''}"
-    )
-for ds, block in m["per_dataset"].items():
-    print(f"  {ds:<14} macro-F1 {block['macro_f1']:.3f}")
-print(
-    "int8 vs fp32:",
-    round(m["overall"]["macro_f1"], 4),
-    "vs",
-    round(m.get("fp32_macro_f1", float("nan")), 4),
-    "(regressed: serve TEXT_MODEL_FILE=model.fp32.onnx)" if m.get("quantization_regressed") else "",
-)
-
-r, t = m["robustness"], m["bias"]["templates"]
-print(
-    f"adversarial: mean drop {r['mean_drop_points']} points (target < 10), worst {r['max_drop_attack']} {r['max_drop_points']} (target <= 20)  {'PASS' if r['passed'] else 'FAIL'}"
-)
-for name, a in r["attacks"].items():
-    if a["n"]:
-        print(
-            f"  {name:<18} n={a['n']:<4} acc {a['acc_original']:.3f} -> {a['acc_perturbed']:.3f}  drop {a['drop_points']}"
-        )
-print(
-    f"identity templates: FPR {t['fpr_overall']} (target <= 0.05), worst group {t['max_group']} {t['max_group_fpr']} (target <= 0.15)  {'PASS' if t['passed'] else 'FAIL'}"
-)
-for g, row in t["per_group"].items():
-    print(f"  {g:<18} n={row['n']:<4} FPR {row['fpr']}")
-for p in m["probes"]["items"]:
-    print(
-        f"probe {p['language']:<8} expected {p['expected']:<10} got {p['predicted']:<10} {p['text'][:60]}"
-    )
-```
-
-## 5. Language identifier (char n-grams, CPU, a few minutes)
-
-```python
 run("python -m moderation_ml.train.langid_train --data data/processed-v3 --out artifacts/langid")
-```
-
-## 6. Old model against new model, on the same tests
-
-The live model is downloaded and measured on exactly the same texts. HateCheck and the hard examples were never used for training.
-
-```python
 snapshot_download(ARTIFACT_REPO, local_dir="live", allow_patterns=["text/**", "langid/**"])
-run(
-    "python -m moderation_ml.eval.evaluate --predictor onnx --artifact live/text --data data/processed-v3 --suites ''"
-)
-results = {}
-for name, root in (("live", "live"), ("new", "artifacts")):
+
+
+def test_model(name: str, text: str, langid: str, suites: str) -> dict:
     run(
-        f"python -m moderation_ml.eval.hatecheck --model {root}/text --data data/heldout/hatecheck.parquet --out {OUT}/{name}-hatecheck.json"
+        f"python -m moderation_ml.eval.evaluate --predictor onnx --artifact {text} --data data/processed-v3 {suites}"
     )
     run(
-        f"python -m moderation_ml.eval.challenge --model {root}/text --langid {root}/langid --out {OUT}/{name}-challenge.json"
+        f"python -m moderation_ml.eval.hatecheck --model {text} --data data/heldout/hatecheck.parquet --out {OUT}/{name}-hatecheck.json"
     )
-    shutil.copy(f"{root}/text/metrics.json", f"{OUT}/{name}-metrics.json")
-    results[name] = {
+    run(
+        f"python -m moderation_ml.eval.challenge --model {text} --langid {langid} --out {OUT}/{name}-challenge.json"
+    )
+    shutil.copy(f"{text}/metrics.json", f"{OUT}/{name}-metrics.json")
+    return {
         k: json.loads(Path(f"{OUT}/{name}-{k}.json").read_text())
         for k in ("hatecheck", "challenge", "metrics")
     }
-L, N = results["live"], results["new"]
 
 
-def show(what, old, new):
-    print(
-        f"{what:<44} {old:>7.3f} -> {new:>7.3f}   {'better' if new > old else 'same' if new == old else 'WORSE'}"
+results = {"live": test_model("live", "live/text", "live/langid", "--suites ''")}
+versions = {}
+for name, backbone in MODELS.items():
+    text = f"artifacts/{name}/text"
+    run(f"python -m moderation_ml.export.to_onnx --hf {OUT}/{name} --out {text} --version pending")
+    run(f"python -m moderation_ml.export.quantize {text}")
+    results[name] = test_model(name, text, "artifacts/langid", "")
+    metrics_path = Path(text) / "metrics.json"
+    version = make_version(backbone, metrics_path, Path("ml/data/manifests-v3"))
+    (Path(text) / "version.txt").write_text(version)
+    metrics_path.write_text(
+        json.dumps(json.loads(metrics_path.read_text()) | {"version": version}, indent=2)
     )
+    versions[name] = version
+    # Saved now, so a failure in the second model cannot lose the first.
+    # candidates/ only: the API reads text/, so the live app does not change.
+    api.upload_folder(
+        folder_path=text,
+        path_in_repo=f"candidates/{version}/text",
+        repo_id=ARTIFACT_REPO,
+        commit_message=f"candidate {version}",
+    )
+    print("candidate saved:", version, "- the live app is unchanged")
+api.upload_folder(
+    folder_path="artifacts/langid",
+    path_in_repo="candidates/langid-v3",
+    repo_id=ARTIFACT_REPO,
+    commit_message="candidate language identifier",
+)
+```
+
+## 5. Comparison: copy everything this cell prints
+
+```python
+names = list(results)
+print(" " * 44 + "".join(f"{n:>10}" for n in names))
+
+
+def row(what: str, values: list[float | None]) -> None:
+    print(f"{what:<44}" + "".join(f"{v:>10.3f}" if v is not None else f"{'-':>10}" for v in values))
 
 
 for k in ("harmful_caught", "harmless_passed"):
-    show(f"HateCheck {k}", L["hatecheck"][k], N["hatecheck"][k])
-for k, v in N["hatecheck"]["by_type"].items():
-    show(f"  {k}", L["hatecheck"]["by_type"][k]["right"], v["right"])
+    row(f"HateCheck {k}", [results[n]["hatecheck"][k] for n in names])
+for k in results["live"]["hatecheck"]["by_type"]:
+    row(f"  {k}", [results[n]["hatecheck"]["by_type"][k]["right"] for n in names])
 for a, b in (("harmful_caught", "harmful"), ("safe_passed", "safe")):
-    show(
+    row(
         f"hard examples {a}",
-        L["challenge"][a] / L["challenge"][b],
-        N["challenge"][a] / N["challenge"][b],
+        [results[n]["challenge"][a] / results[n]["challenge"][b] for n in names],
     )
-for k, g in N["challenge"]["by_group"].items():
-    old = L["challenge"]["by_group"][k]
-    show(f"  {k}", old["correct"] / old["n"], g["correct"] / g["n"])
-for group in ("per_language", "per_dataset"):
-    for k, v in N["metrics"][group].items():
-        show(f"{group} {k} macro-F1", L["metrics"][group][k]["macro_f1"], v["macro_f1"])
-```
-
-## 7. Keep the new model as a candidate
-
-It goes to `candidates/<version>/` of the private model repo. The API reads only `text/`, so **nothing changes in the live app**. Going live is a separate decision after reading the comparison.
-
-```python
-shutil.copytree("artifacts", f"{OUT}/artifacts-{version}", dirs_exist_ok=True)
-api = HfApi()
-api.upload_folder(
-    folder_path="artifacts",
-    path_in_repo=f"candidates/{version}",
-    repo_id=ARTIFACT_REPO,
-    allow_patterns=["text/**", "langid/**"],
-    commit_message=f"candidate {version}",
-)
+for k in results["live"]["challenge"]["by_group"]:
+    groups = [results[n]["challenge"]["by_group"][k] for n in names]
+    row(f"  {k}", [g["correct"] / g["n"] for g in groups])
+for part in ("per_language", "per_dataset"):
+    for k in results["live"]["metrics"][part]:
+        row(f"{part} {k} macro-F1", [results[n]["metrics"][part][k]["macro_f1"] for n in names])
+for name in MODELS:
+    m = results[name]["metrics"]
+    r, t = m["robustness"], m["bias"]["templates"]
+    print(
+        f"{name} {versions[name]}: adversarial mean drop {r['mean_drop_points']}, worst {r['max_drop_points']};"
+        f" identity false positives {t['fpr_overall']}, worst {t['max_group']} {t['max_group_fpr']};"
+        f" quantization regressed: {m.get('quantization_regressed')}"
+    )
 for f in Path(OUT).glob("*.json"):
     api.upload_file(
         path_or_fileobj=str(f),
-        path_in_repo=f"candidates/{version}/comparison/{f.name}",
+        path_in_repo=f"candidates/comparison-v3/{f.name}",
         repo_id=ARTIFACT_REPO,
     )
-print("candidate saved:", version, "- the live app is unchanged")
+print("comparison saved to candidates/comparison-v3")
 ```

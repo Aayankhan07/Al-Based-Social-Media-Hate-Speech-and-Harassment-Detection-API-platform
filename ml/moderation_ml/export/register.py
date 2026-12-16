@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, text
 
 _SHORT = {
     "xlm-roberta-base": "xlmr",
+    "cardiffnlp/twitter-xlm-roberta-base": "xlmt",
     "google/muril-base-cased": "muril",
     "openai/clip-vit-base-patch32": "clip",
 }
