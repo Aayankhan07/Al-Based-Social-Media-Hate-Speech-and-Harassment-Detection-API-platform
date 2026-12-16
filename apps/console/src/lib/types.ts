@@ -1,3 +1,5 @@
+export type Strictness = "low" | "medium" | "high";
+
 export type KeyOut = {
   id: string;
   name: string;
@@ -5,6 +7,10 @@ export type KeyOut = {
   environment: "live" | "test";
   created_at: string;
   revoked_at: string | null;
+  // Optional: an API older than the key rules does not send them.
+  strictness?: Strictness;
+  block_words?: string[];
+  allow_words?: string[];
 };
 
 export type KeyCreated = {
@@ -35,6 +41,8 @@ export type Decision = {
   severity: string;
   recommended_action: string;
   needs_review: boolean;
+  rules_applied?: string[];
+  matched_words?: string[];
 };
 
 export type TextModerationResponse = {
@@ -43,6 +51,7 @@ export type TextModerationResponse = {
   language_detected: string;
   decision: Decision;
   explanation: Explanation;
+  warning?: string | null;
   latency_ms: number;
   created_at: string;
 };

@@ -24,6 +24,8 @@ Mirror of Supabase Auth users (one row per console account).
 | key_hash | text | SHA-256 hex of full key |
 | rate_limit_per_min | integer | default 60 |
 | store_inputs | boolean | default true; when false raw text/images are never persisted |
+| strictness | text | `low`, `medium` (default) or `high` <!-- added after Phase 7: key rules and known images --> |
+| block_words, allow_words | jsonb | arrays of words set by the key's owner, default `[]` |
 | revoked_at | timestamptz null | |
 
 ## requests
@@ -48,6 +50,7 @@ One row per moderation call.
 | needs_review | boolean | |
 | explanation | jsonb | spans/regions |
 | input_hash | text | SHA-256 of normalised input; always stored |
+| image_phash | text null | images without a caption: 256-bit picture hash (hex), `""` when it could not be computed |
 | input_text | text null | only when key.store_inputs; thread: JSON of messages |
 | input_blob_uri | text null | image location when stored |
 | context | jsonb null | echoed client context |
@@ -56,6 +59,18 @@ One row per moderation call.
 Indexes: `(api_key_id, created_at desc)`, `(needs_review, created_at)`, `(model_version)`.
 
 Retention: `input_text` and `input_blob_uri` are nulled after 30 days by a scheduled job (`13-privacy-security.md`).
+
+## image_matches
+
+<!-- added after Phase 7: key rules and known images --> One row per image decided by a reviewer (images without a caption only). Hashes only, never the image.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | text PK | `img_` + ULID |
+| sha256 | text unique | of the image file |
+| phash | text null | 256-bit difference hash, hex |
+| label, target_groups | text, jsonb | the reviewer's decision |
+| request_id | text, indexed | the reviewed request; `DELETE /v1/requests/{id}` removes the row |
 
 ## feedback
 

@@ -54,6 +54,35 @@ Threat lexicon: `apps/api/moderation_api/lexicons/threat.txt` (en, ur, ur-Latn),
 
 True when: action is `escalate` or `remove`; or label ≠ neutral and confidence < 0.6; or the request was selected by sampling (1% of all requests, deterministic on request_id for reproducibility).
 
+<!-- added after Phase 7: key rules and known images -->
+## Per-key rules (`services/rules.py`)
+
+A key's owner sets these in the console (Keys → Rules). They run after the policy engine and change only category, severity and action, in this order:
+
+1. **Strictness.** `low`: a harmful label with confidence below 0.75 is allowed. `high`: content that would be allowed is flagged when its label is harmful or 1 − P(neutral) ≥ 0.25. `medium` changes nothing.
+2. **Allowed words** (text endpoint only). When a flagged text contains one, the model runs again without the allowed words; if the rest is harmless, the action is `allow`. So allowing "gay" does not let "gay" hide an attack.
+3. **Blocked words.** Text that would be allowed is flagged (category `custom_word`). An action is never lowered, and a blocked word wins over an allowed one.
+
+Words match as whole words on normalised text, case-insensitive. Threats (policy category `threat`) are never hidden. A request still goes to review when the model's confidence is below 0.6. For threads, strictness and blocked words apply to each message and to the thread.
+
+Effect of strictness on the text model `text-xlmr-2026.12.13-f23d`, dev split, at most 500 texts per dataset (n = 2,716):
+
+| strictness | harmful texts flagged | harmless texts flagged |
+| --- | --- | --- |
+| low | 80.3% | 6.4% |
+| medium | 94.3% | 14.8% |
+| high | 97.0% | 22.7% |
+
+These count a harmful label as flagged at `medium`; mild offensive texts (confidence < 0.7) are labelled but their action is `allow`. The sample takes equal numbers per dataset, so it has far more harmful texts than real traffic.
+
+## Known images (`services/image_match.py`)
+
+A reviewer's decision on an image without a caption is stored by hash.
+
+- **The same file** gets that decision at once, without the model: `model_version` is `image-match-v1`, `explanation.method` is `known_image`, `ocr_text` is empty, and it does not return to the queue. A decision of `neutral` also counts, so a false alarm is not repeated. Per-key rules do not apply to it.
+- **A look-alike** (256-bit difference hash within 7 bits) of an image reviewed as harmful goes to a person: the model runs, and `allow` or `flag` becomes `escalate`. It is never decided automatically. Measured on 5,000 Hateful Memes images: this distance finds 93% of resized or re-compressed copies, but it also matched 55 pairs of other memes, 36 with different words and 19 with the opposite label.
+- If the second reviewer disagrees with the first, the stored decision is removed. Skipped items store nothing.
+
 ## Review queue
 
 Tables: `review_items` (03). Console page `/review` (10) lists pending items for users with role `reviewer`.

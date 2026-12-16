@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { DecisionCard } from "@/components/decision-card";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HighlightedText } from "@/components/highlighted-text";
+import { PostingWarning } from "@/components/posting-warning";
 import { RegionOverlay } from "@/components/region-overlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +106,7 @@ export function ImagePlayground({ apiKey }: { apiKey: string }) {
         {result ? (
           <>
             <DecisionCard decision={result.res.decision} />
+            <PostingWarning warning={result.res.warning} />
             <RegionOverlay src={result.preview} regions={result.res.explanation.regions ?? []} />
             <HighlightedText
               text={spanText(result.res.ocr_text, result.caption)}
