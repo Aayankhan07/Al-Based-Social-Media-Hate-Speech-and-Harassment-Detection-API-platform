@@ -148,3 +148,64 @@ def test_exif_orientation_is_applied(detector):
     buf = io.BytesIO()
     im.save(buf, format="JPEG", exif=exif)
     assert detector._decode(buf.getvalue()).size == (32, 64)
+
+
+def test_temperature_softens_confidence_but_keeps_the_label(detector):
+    # A head that is always very sure of "hate".
+    last = detector.head.net[-1]
+    with torch.no_grad():
+        last.weight.zero_()
+        last.bias.copy_(torch.tensor([8.0, 0.0, 0.0, 2.0]))
+    detector.cfg["alpha"] = 0.0
+    inp = DetectorInput(image=_png())
+    sure = detector.predict(inp)
+    detector.cfg["temperature"] = 4.0
+    soft = detector.predict(inp)
+    assert (sure.label, soft.label) == ("hate", "hate")
+    assert sure.scores["hate"] > 0.95 > 0.8 > soft.scores["hate"]
+
+
+def test_text_share_follows_the_language_of_the_text(detector):
+    last = detector.head.net[-1]
+    with torch.no_grad():
+        last.weight.zero_()
+        last.bias.copy_(torch.tensor([0.0, 0.0, 0.0, 9.0]))  # the image model says neutral
+    detector.cfg.update(alpha=0.0, alpha_by_language={"ur-Latn": 0.7})
+    inp = DetectorInput(image=_png())  # OCR reads "stubhate": the text model says hate
+    detector.detect_language = lambda text: "en"
+    assert detector.predict(inp).label == "neutral"
+    detector.detect_language = lambda text: "ur-Latn"
+    assert detector.predict(inp).label == "hate"
+    # The caller's language wins over detection.
+    assert detector.predict(DetectorInput(image=_png(), language="en")).label == "neutral"
+
+
+def test_output_carries_the_text_models_own_label(detector):
+    assert detector.predict(DetectorInput(image=_png())).extra["text_label"] == "hate"
+    detector._ocr = lambda img: []
+    assert detector.predict(DetectorInput(image=_png())).extra["text_label"] is None
+
+
+def test_unsure_words_never_reach_the_text(detector):
+    box = [[4, 4], [30, 4], [30, 14], [4, 14]]
+    detector._ocr = lambda img: [(box, "hello", 0.9), (box, "stubhate", 0.05)]
+    detector.cfg["ocr_min_conf"] = 0.2
+    out = detector.predict(DetectorInput(image=_png()))
+    assert out.extra["ocr_text"] == "hello"
+    assert [w["text"] for w in out.extra["ocr_words"]] == ["hello"]
+
+
+def test_small_images_are_enlarged_for_ocr(detector):
+    seen = []
+    box = [[40, 40], [300, 40], [300, 140], [40, 140]]
+
+    def ocr(img):
+        seen.append(img.shape[:2])
+        return [(box, "hi", 0.9)]
+
+    detector._ocr = ocr
+    detector.cfg["ocr_min_side"] = 640
+    out = detector.predict(DetectorInput(image=_png()))  # 64x48
+    assert seen == [(480, 640)]
+    # Boxes stay fractions of the image.
+    assert out.extra["ocr_words"][0]["x"] == pytest.approx(40 / 640)

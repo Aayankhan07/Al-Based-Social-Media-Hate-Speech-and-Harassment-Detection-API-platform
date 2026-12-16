@@ -17,7 +17,7 @@ from moderation_api.detectors.base import DetectorInput, ThreadMessage
 from moderation_api.detectors.image_utils import InvalidImage, sniff_image_type
 from moderation_api.errors import ApiError
 from moderation_api.normalize import normalize
-from moderation_api.policy import decide
+from moderation_api.policy import decide, decide_image
 from moderation_api.ratelimit import rate_limit
 from moderation_api.schemas.common import Decision, ExplanationOut
 from moderation_api.schemas.moderate import (
@@ -186,7 +186,14 @@ def _moderate_image(request, background, key, db, data, caption, language):
     else:
         lang = "und"  # DECISION: nothing readable to identify
     sampled = sample_hit(request_id, settings.review_sample_rate)
-    pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
+    pol = decide_image(
+        out.label,
+        out.scores,
+        out.target_groups,
+        normalized,
+        text_label=out.extra.get("text_label"),
+        sample_hit=sampled,
+    )
     decision = Decision(
         label=out.label,
         scores=out.scores,

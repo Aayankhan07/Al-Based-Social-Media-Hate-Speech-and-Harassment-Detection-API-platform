@@ -170,3 +170,29 @@ def test_two_script_ocr_rereads_tilted_boxes_through_the_free_list():
     read = two_script_ocr(Latin(), urdu)(np.zeros((20, 40, 3)))
     assert [t for _, t, _ in read] == ["اردو", "سلام"]
     assert urdu.asked == ([[0, 10, 0, 5]], [tilted])
+
+
+def test_drop_unsure_removes_low_confidence_words_only():
+    from moderation_api.detectors.image_utils import OcrWord, drop_unsure
+
+    words = [OcrWord("racist", 0, 0, 0.1, 0.1, 0.9), OcrWord("'n1", 0, 0, 0.1, 0.1, 0.05)]
+    assert [w.text for w in drop_unsure(words, 0.2)] == ["racist"]
+    assert drop_unsure(words, 0.0) == words
+
+
+def test_upscaled_size_enlarges_small_images_and_never_shrinks():
+    from moderation_api.detectors.image_utils import ocr_size
+
+    assert ocr_size((300, 150), max_side=1024, min_side=600) == (600, 300)
+    assert ocr_size((800, 400), max_side=1024, min_side=600) == (800, 400)
+    assert ocr_size((2048, 1024), max_side=1024, min_side=600) == (1024, 512)
+    assert ocr_size((300, 150), max_side=1024, min_side=0) == (300, 150)
+    assert ocr_size((5000, 1), max_side=1024, min_side=0) == (1024, 1)
+
+
+def test_text_share_depends_on_language():
+    from moderation_api.detectors.image_utils import text_share
+
+    cfg = {"alpha": 0.0, "alpha_by_language": {"ur": 0.7, "ur-Latn": 0.6}}
+    assert [text_share(cfg, x) for x in ("en", "ur", "ur-Latn", None)] == [0.0, 0.7, 0.6, 0.0]
+    assert text_share({"alpha": 0.5}, "ur") == 0.5

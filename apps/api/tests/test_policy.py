@@ -103,3 +103,37 @@ def test_curly_apostrophe_matches():
 def test_neutral_without_threat_unchanged():
     d = decide("neutral", s(neutral=0.9, hate=0.1), [], "I will regret eating that cake")
     assert d.recommended_action == "allow"
+
+
+def test_image_is_removed_only_when_the_text_model_agrees():
+    from moderation_api.policy import decide_image
+
+    scores = s(hate=0.95, neutral=0.05)
+    both = decide_image("hate", scores, ["religion"], "they are vermin", text_label="hate")
+    assert (both.severity, both.recommended_action) == ("critical", "remove")
+    for text_label in ("neutral", None):
+        d = decide_image("hate", scores, [], "my shadow is black", text_label=text_label)
+        assert (d.severity, d.recommended_action, d.needs_review) == ("critical", "escalate", True)
+
+
+def test_image_category_is_slur_only_when_a_listed_slur_is_in_the_text(monkeypatch):
+    import moderation_api.policy as policy
+
+    monkeypatch.setattr(policy, "_SLUR", policy._compile(["badslur"]))
+    scores = s(hate=0.7, neutral=0.3)
+    hit = policy.decide_image("hate", scores, [], "you badslur", text_label="hate")
+    miss = policy.decide_image("hate", scores, [], "my shadow is black", text_label="hate")
+    assert (hit.policy_category, miss.policy_category) == ("slur", "unspecified")
+
+
+def test_image_policy_keeps_the_other_rules():
+    from moderation_api.policy import decide_image
+
+    for label, scores, text in [
+        ("neutral", s(neutral=0.97), "hi"),
+        ("offensive", s(offensive=0.8, neutral=0.2), "damn"),
+        ("neutral", s(neutral=0.97), "i know where you live"),
+    ]:
+        assert decide_image(label, scores, [], text, text_label=None) == decide(
+            label, scores, [], text
+        )

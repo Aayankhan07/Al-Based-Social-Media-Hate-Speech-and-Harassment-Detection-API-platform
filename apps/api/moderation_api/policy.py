@@ -10,7 +10,14 @@ from moderation_api.normalize import normalize
 Severity = Literal["none", "low", "medium", "high", "critical"]
 Action = Literal["allow", "flag", "limit", "remove", "escalate"]
 Category = Literal[
-    "threat", "slur", "dehumanisation", "incitement", "targeted_abuse", "profanity", "none"
+    "threat",
+    "slur",
+    "dehumanisation",
+    "incitement",
+    "targeted_abuse",
+    "profanity",
+    "unspecified",
+    "none",
 ]
 
 _LEXICONS = Path(__file__).parent / "lexicons"
@@ -20,12 +27,17 @@ def _load_patterns(name: str) -> tuple[re.Pattern, ...]:
     """Whole-word, case-insensitive patterns. Terms pass through the same normaliser as the
     text, so a folded spelling ("qatal" -> "qatl") still matches."""
     lines = (_LEXICONS / name).read_text(encoding="utf-8").splitlines()
-    terms = {normalize(t.strip()).lower() for t in lines if t.strip() and not t.startswith("#")}
+    return _compile([t for t in lines if t.strip() and not t.startswith("#")])
+
+
+def _compile(lines: list[str]) -> tuple[re.Pattern, ...]:
+    terms = {normalize(t.strip()).lower() for t in lines}
     return tuple(re.compile(rf"(?<!\w){re.escape(t)}(?!\w)", re.IGNORECASE) for t in sorted(terms))
 
 
 _THREAT = _load_patterns("threat.txt")
 _IMPLICIT_THREAT = _load_patterns("threat_implicit.txt")
+_SLUR = _load_patterns("slur.txt")
 
 
 class PolicyDecision(BaseModel):
@@ -113,3 +125,24 @@ def decide(
         recommended_action=action,
         needs_review=needs_review,
     )
+
+
+def decide_image(
+    label: Label,
+    scores: dict[Label, float],
+    target_groups: list[TargetGroup],
+    normalized_text: str,
+    *,
+    text_label: str | None,
+    sample_hit: bool = False,
+) -> PolicyDecision:
+    """`decide` for images, with two extra rules. `text_label` is the text model's own label for
+    the words in the image (None when there are none)."""
+    pol = decide(label, scores, target_groups, normalized_text, sample_hit=sample_hit)
+    if pol.policy_category == "slur" and not _matches(_SLUR, normalized_text):
+        pol.policy_category = "unspecified"
+    if pol.recommended_action == "remove" and text_label in (None, "neutral"):
+        # DECISION: the image model alone is not reliable enough to recommend removal.
+        pol.recommended_action = "escalate"
+        pol.needs_review = True
+    return pol
