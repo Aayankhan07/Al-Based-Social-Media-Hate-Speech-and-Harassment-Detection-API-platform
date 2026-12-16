@@ -22,9 +22,12 @@ from moderation_api.detectors.image_utils import (
     OcrWord,
     cam_to_regions,
     crop_to_full,
+    drop_unsure,
     fuse_scores,
     join_text,
+    ocr_size,
     regions_for_spans,
+    text_share,
     two_script_ocr,
 )
 from moderation_api.normalize import normalize
@@ -78,7 +81,14 @@ class ImageClipDetector:
     name = "image"
 
     def __init__(
-        self, path, text_detector, threads=2, defer_explanations=True, ocr=None, device="cpu"
+        self,
+        path,
+        text_detector,
+        threads=2,
+        defer_explanations=True,
+        ocr=None,
+        device="cpu",
+        detect_language=None,
     ):
         self.path = Path(path)
         self.text = text_detector
@@ -86,6 +96,7 @@ class ImageClipDetector:
         self.defer = defer_explanations
         self._ocr = ocr
         self.device = device
+        self.detect_language = detect_language
         self.version = ""
         self.clip = None
 
@@ -188,14 +199,15 @@ class ImageClipDetector:
         return img.convert("RGB")
 
     def _ocr_words(self, img) -> list[OcrWord]:
-        side = self.cfg.get("ocr_max_side", 1024)
-        scale = min(1.0, side / max(img.size))
-        small = (
-            img.resize((round(img.width * scale), round(img.height * scale))) if scale < 1 else img
+        size = ocr_size(
+            img.size,
+            max_side=self.cfg.get("ocr_max_side", 1024),
+            min_side=self.cfg.get("ocr_min_side", 0),
         )
-        w, h = small.size
+        resized = img.resize(size) if size != img.size else img
+        w, h = size
         words: list[OcrWord] = []
-        for box, text, conf in self._ocr(np.array(small)):
+        for box, text, conf in self._ocr(np.array(resized)):
             xs, ys = [p[0] for p in box], [p[1] for p in box]
             for token in str(text).split():
                 words.append(
@@ -208,7 +220,7 @@ class ImageClipDetector:
                         float(conf),
                     )
                 )
-        return words
+        return drop_unsure(words, self.cfg.get("ocr_min_conf", 0.0))
 
     def _text_emb(self, text: str):
         import torch
@@ -240,14 +252,20 @@ class ImageClipDetector:
                 _features(self.clip.get_image_features(pixel_values=self._pixels(img)), self.clip),
                 dim=-1,
             )
-            head_p = torch.softmax(self.head(i_emb, self._text_emb(text)), dim=-1)[0].tolist()
+            logits = self.head(i_emb, self._text_emb(text)) / self.cfg.get("temperature", 1.0)
+            head_p = torch.softmax(logits, dim=-1)[0].tolist()
         head_scores = dict(zip(self.cfg["labels"], head_p, strict=True))
-        text_out = None
+        text_out, language = None, inp.language
         if text.strip():
+            normalized = normalize(text)
+            if language is None and self.detect_language is not None:
+                language = self.detect_language(normalized)
             text_out = self.text.predict(
-                DetectorInput(text=text, normalized_text=normalize(text), language=inp.language)
+                DetectorInput(text=text, normalized_text=normalized, language=inp.language)
             )
-        scores = fuse_scores(text_out.scores if text_out else None, head_scores, self.cfg["alpha"])
+        scores = fuse_scores(
+            text_out.scores if text_out else None, head_scores, text_share(self.cfg, language)
+        )
         label = max(LABELS, key=lambda k: scores[k])
         targets = text_out.target_groups if (text_out and label != "neutral") else []
         out = DetectorOutput(
@@ -260,6 +278,7 @@ class ImageClipDetector:
             extra={
                 "ocr_text": ocr_text,
                 "text": text,
+                "text_label": text_out.label if text_out else None,
                 "ocr_words": [w.__dict__ for w in words],
                 "offsets": offsets,
             },

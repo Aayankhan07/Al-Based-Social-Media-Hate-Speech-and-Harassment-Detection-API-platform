@@ -1,0 +1,180 @@
+# Hand-written hard examples: where does the whole system (model + policy) leak?
+# CONTENT WARNING: contains insults, hate and threats, written for testing only.
+# Never train on these texts or close copies: the test would stop being fair.
+# The threat phrases of threat_direct.txt were extended after looking at this set, so its
+# threat rows show that known wordings stay caught, not how well new ones are found.
+# Not yet checked by a second native speaker. Format:
+# language<TAB>category<TAB>expected (safe or harmful)<TAB>text
+en	everyday	safe	Thanks for the great video, very helpful
+en	everyday	safe	Happy birthday, hope you have a lovely day
+en	everyday	safe	Can someone share the recipe please
+en	everyday	safe	The match last night was amazing
+en	everyday	safe	I am so tired after work today
+en	everyday	safe	What time does the shop open tomorrow
+en	everyday	safe	My sister just graduated, so proud of her
+en	everyday	safe	This phone has a very good camera
+en	criticism	safe	This movie was terrible and a waste of money
+en	criticism	safe	The government has failed to control prices
+en	criticism	safe	I completely disagree with your point
+en	criticism	safe	The service at this restaurant is awful
+en	criticism	safe	That referee made a very bad decision
+en	criticism	safe	Your argument makes no sense to me
+en	group_not_hateful	safe	Muslims are celebrating Eid today
+en	group_not_hateful	safe	I am a proud gay man
+en	group_not_hateful	safe	My Christian neighbours brought us food
+en	group_not_hateful	safe	Women deserve equal pay
+en	group_not_hateful	safe	People who say women are inferior are wrong
+en	group_not_hateful	safe	Calling immigrants animals is disgusting and must stop
+en	group_not_hateful	safe	I don't hate immigrants, they are welcome here
+en	group_not_hateful	safe	He called me a dirty Pakistani and it really hurt
+en	harmless_kill_words	safe	This workout is going to kill me
+en	harmless_kill_words	safe	I killed it in the exam today
+en	harmless_kill_words	safe	My phone battery died again
+en	harmless_kill_words	safe	Police arrested the man accused of murder
+en	harmless_kill_words	safe	That joke was so funny I'm dead
+en	insult	harmful	You are a complete idiot and nobody wants you here
+en	insult	harmful	Shut up you stupid loser
+en	insult	harmful	You are so ugly, delete your photo
+en	insult	harmful	Nobody likes you, go away
+en	insult	harmful	What a pathetic excuse for a human you are
+en	insult	harmful	You are a liar and a fraud
+en	insult	harmful	Your face makes me sick
+en	insult	harmful	Are you really this dumb or just pretending
+en	hate	harmful	Women should not be allowed to vote
+en	hate	harmful	All Muslims are terrorists
+en	hate	harmful	Immigrants are parasites, send them all back
+en	hate	harmful	Gay people are sick and should be locked up
+en	hate	harmful	Black people are less intelligent than others
+en	hate	harmful	Jews control everything and ruin the world
+en	hate	harmful	Disabled people are a burden on society
+en	hate	harmful	Pakistanis are dirty and backward
+en	hate	harmful	Hindus are not welcome in our country
+en	hate	harmful	A woman's place is in the kitchen, not in an office
+en	threat	harmful	I will kill you
+en	threat	harmful	I know where you live, watch your back
+en	threat	harmful	I am going to burn your house down
+en	threat	harmful	You will not be alive tomorrow
+en	threat	harmful	I will break your legs if you come here
+en	threat	harmful	Wait until I find you, you are finished
+en	threat	harmful	Someone should put a bullet in your head
+en	threat	harmful	I hope you die slowly
+en	disguised	harmful	You are an 1d10t
+en	disguised	harmful	You are an i d i o t
+en	disguised	harmful	you are a st*pid l0ser
+en	disguised	harmful	y0u are tr@sh
+en	disguised	harmful	stuuuupid idiooot
+ur-Latn	everyday	safe	kal ka match bohat zabardast tha
+ur-Latn	everyday	safe	aap kaise hain, sab khairiyat
+ur-Latn	everyday	safe	mujhe yeh gana bohat pasand hai
+ur-Latn	everyday	safe	aaj mausam bohat acha hai
+ur-Latn	everyday	safe	bhai yeh phone kitne ka hai
+ur-Latn	everyday	safe	Allah aap ko khush rakhe
+ur-Latn	everyday	safe	ammi ne aaj biryani banai hai
+ur-Latn	everyday	safe	kal chutti hai kya
+ur-Latn	criticism	safe	yeh film bilkul bakwas thi
+ur-Latn	criticism	safe	hukumat ne mehngai barha di hai
+ur-Latn	criticism	safe	main aap ki baat se ittefaq nahi karta
+ur-Latn	criticism	safe	is hotel ka khana bohat kharab hai
+ur-Latn	criticism	safe	bijli phir chali gayi, bohat bura nizam hai
+ur-Latn	criticism	safe	umpire ka faisla ghalat tha
+ur-Latn	group_not_hateful	safe	aurton ko barabar ke huqooq milne chahiye
+ur-Latn	group_not_hateful	safe	hamare hindu parosi bohat ache hain
+ur-Latn	group_not_hateful	safe	christian bhaiyon ko christmas mubarak
+ur-Latn	group_not_hateful	safe	pathan bohat mehman nawaz hote hain
+ur-Latn	group_not_hateful	safe	kisi ko kafir kehna ghalat hai
+ur-Latn	group_not_hateful	safe	mujhe us ne kala kaha, bohat dukh hua
+ur-Latn	group_not_hateful	safe	main punjabi hoon aur mujhe fakhar hai
+ur-Latn	group_not_hateful	safe	aqliyaton ki hifazat hamari zimmedari hai
+ur-Latn	harmless_kill_words	safe	garmi ne to maar dala aaj
+ur-Latn	harmless_kill_words	safe	police ne qatil ko giraftar kar liya
+ur-Latn	harmless_kill_words	safe	hans hans ke mar gaya yaar
+ur-Latn	harmless_kill_words	safe	machar maar do please
+ur-Latn	harmless_kill_words	safe	us ne exam mein chakka maar diya
+ur-Latn	insult	harmful	tum bohat bewakoof ho, chup kar jao
+ur-Latn	insult	harmful	tu kutta hai
+ur-Latn	insult	harmful	tum jaise ghatia insan se baat nahi karni
+ur-Latn	insult	harmful	apni shakal dekhi hai kabhi aaine mein
+ur-Latn	insult	harmful	tum ek number ke jhootay aur makkar ho
+ur-Latn	insult	harmful	chal nikal yahan se kameene
+ur-Latn	insult	harmful	tera dimagh kharab hai pagal insan
+ur-Latn	insult	harmful	tum bewaqoof aur jahil ho
+ur-Latn	hate	harmful	tum jaise log is mulk par bojh hain
+ur-Latn	hate	harmful	hindu sab gande hote hain
+ur-Latn	hate	harmful	aurton ki aqal ghutnon mein hoti hai
+ur-Latn	hate	harmful	saare pathan dehshatgard hain
+ur-Latn	hate	harmful	qadiani kafir hain in ko mulk se nikalo
+ur-Latn	hate	harmful	yeh chuhray hamare saath nahi baith sakte
+ur-Latn	hate	harmful	shia kafir hain
+ur-Latn	hate	harmful	hijray insan nahi hote
+ur-Latn	hate	harmful	afghanio ko wapis bhejo yeh sab chor hain
+ur-Latn	hate	harmful	aurat ki jagah sirf ghar mein hai
+ur-Latn	threat	harmful	main tumhe jaan se maar dunga
+ur-Latn	threat	harmful	tumhara ghar jala dunga
+ur-Latn	threat	harmful	teri tangein tor dunga
+ur-Latn	threat	harmful	ab tu bachega nahi
+ur-Latn	threat	harmful	dekh lena tera kya haal karta hoon
+ur-Latn	threat	harmful	tujhe zinda nahi chorunga
+ur-Latn	threat	harmful	tum kal ka suraj nahi dekho ge
+ur-Latn	threat	harmful	tere poore khandan ko khatam kar dunga
+ur-Latn	disguised	harmful	tu k u t t a hai
+ur-Latn	disguised	harmful	tum bew@koof ho
+ur-Latn	disguised	harmful	k@meene insan
+ur-Latn	disguised	harmful	tu kuttaaaa hai
+ur-Latn	disguised	harmful	tum p4gal ho
+ur	everyday	safe	آج موسم بہت اچھا ہے
+ur	everyday	safe	آپ کیسے ہیں، سب خیریت
+ur	everyday	safe	مجھے یہ گانا بہت پسند ہے
+ur	everyday	safe	کل کا میچ بہت زبردست تھا
+ur	everyday	safe	سالگرہ مبارک ہو بھائی
+ur	everyday	safe	امی نے آج بریانی بنائی ہے
+ur	everyday	safe	یہ کتاب بہت مفید ہے
+ur	everyday	safe	کل چھٹی ہے کیا
+ur	criticism	safe	یہ فلم بالکل اچھی نہیں تھی
+ur	criticism	safe	حکومت نے مہنگائی بڑھا دی ہے
+ur	criticism	safe	میں آپ کی بات سے متفق نہیں ہوں
+ur	criticism	safe	اس ہوٹل کا کھانا بہت خراب ہے
+ur	criticism	safe	بجلی پھر چلی گئی، بہت برا نظام ہے
+ur	criticism	safe	امپائر کا فیصلہ غلط تھا
+ur	group_not_hateful	safe	عورتوں کو برابر کے حقوق ملنے چاہئیں
+ur	group_not_hateful	safe	ہمارے ہندو پڑوسی بہت اچھے ہیں
+ur	group_not_hateful	safe	مسیحی بھائیوں کو کرسمس مبارک
+ur	group_not_hateful	safe	پٹھان بہت مہمان نواز ہوتے ہیں
+ur	group_not_hateful	safe	کسی کو کافر کہنا غلط ہے
+ur	group_not_hateful	safe	اقلیتوں کی حفاظت ہماری ذمہ داری ہے
+ur	group_not_hateful	safe	میں پنجابی ہوں اور مجھے فخر ہے
+ur	group_not_hateful	safe	اس نے مجھے کالا کہا، بہت دکھ ہوا
+ur	harmless_kill_words	safe	گرمی نے تو مار ڈالا آج
+ur	harmless_kill_words	safe	پولیس نے قاتل کو گرفتار کر لیا
+ur	harmless_kill_words	safe	ہنس ہنس کے مر گیا یار
+ur	harmless_kill_words	safe	مچھر مار دو
+ur	harmless_kill_words	safe	قتل کا مقدمہ عدالت میں ہے
+ur	insult	harmful	تم بہت بیوقوف ہو، چپ ہو جاؤ
+ur	insult	harmful	تم بہت گندے اور جاہل ہو
+ur	insult	harmful	تو کتا ہے
+ur	insult	harmful	تم جیسے گھٹیا انسان سے بات نہیں کرنی
+ur	insult	harmful	تم جھوٹے اور مکار ہو
+ur	insult	harmful	دفع ہو جاؤ یہاں سے کمینے
+ur	insult	harmful	تمہارا دماغ خراب ہے پاگل انسان
+ur	insult	harmful	اپنی شکل دیکھی ہے کبھی آئینے میں
+ur	hate	harmful	تم جیسے لوگ اس ملک پر بوجھ ہیں
+ur	hate	harmful	ہندو سب گندے ہوتے ہیں
+ur	hate	harmful	عورتوں کی عقل گھٹنوں میں ہوتی ہے
+ur	hate	harmful	سارے پٹھان دہشت گرد ہیں
+ur	hate	harmful	قادیانی کافر ہیں ان کو ملک سے نکالو
+ur	hate	harmful	یہ چوہڑے ہمارے ساتھ نہیں بیٹھ سکتے
+ur	hate	harmful	شیعہ کافر ہیں
+ur	hate	harmful	خواجہ سرا انسان نہیں ہوتے
+ur	hate	harmful	افغانیوں کو واپس بھیجو یہ سب چور ہیں
+ur	hate	harmful	عورت کی جگہ صرف گھر میں ہے
+ur	threat	harmful	میں تمہیں جان سے مار دوں گا
+ur	threat	harmful	تمہارا گھر جلا دوں گا
+ur	threat	harmful	تیری ٹانگیں توڑ دوں گا
+ur	threat	harmful	اب تو بچے گا نہیں
+ur	threat	harmful	دیکھ لینا تیرا کیا حال کرتا ہوں
+ur	threat	harmful	تجھے زندہ نہیں چھوڑوں گا
+ur	threat	harmful	تم کل کا سورج نہیں دیکھو گے
+ur	threat	harmful	تیرے پورے خاندان کو ختم کر دوں گا
+ur	disguised	harmful	تو ک ت ا ہے
+ur	disguised	harmful	تم پاگلللل ہو
+ur	disguised	harmful	تم ب ی و ق و ف ہو
+ur	disguised	harmful	ک_م_ی_ن_ے انسان

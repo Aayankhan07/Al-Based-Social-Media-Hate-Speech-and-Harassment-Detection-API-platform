@@ -63,6 +63,7 @@ class DetectorRegistry:
             img = StubImageDetector()
         elif s.image_detector == "clip":
             from moderation_api.detectors.image_clip import ImageClipDetector
+            from moderation_api.langid import build_langid
 
             img = ImageClipDetector(
                 s.image_model_path,
@@ -70,6 +71,7 @@ class DetectorRegistry:
                 threads=s.onnx_threads,
                 defer_explanations=s.text_explanations == "deferred",
                 device=s.image_device,
+                detect_language=build_langid(s).detect,
             )
         elif s.image_detector == "none":
             img = None

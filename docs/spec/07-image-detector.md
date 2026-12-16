@@ -11,6 +11,18 @@ Goal: classify images and memes where the hate lives in image + text together, w
 5. **Fusion.** Final scores = `α · text_branch + (1 − α) · vision_head`, α = 0.5 default, tuned on dev. <!-- added during Phase 5 --> α is tuned on a 10 % hold-out of the training split (grid 0.0–1.0, step 0.1, maximising AUROC of harmful-vs-neutral); images with no text and no caption use the vision head alone.
 6. **Explanation.** Spans from the text branch over `ocr_text + caption`; `regions` from Grad-CAM over the CLIP vision tower for the predicted class, thresholded to at most 3 boxes, plus OCR word boxes whose words appear in top spans.
 
+<!-- added after Phase 7: image quality -->
+**Serving settings in `config.json`.** All are optional; an artifact without them behaves as before.
+
+| key | default | meaning |
+| --- | --- | --- |
+| `temperature` | 1.0 | divides the fusion head's logits, fitted on the dev split; makes the confidence honest and never changes the head's label |
+| `alpha_by_language` | none | α per detected language of the words, e.g. `{"ur": 0.7, "ur-Latn": 0.7}`; other languages use `alpha`. CLIP's text tower is English, so for Urdu and Roman Urdu the text model gets the larger share |
+| `ocr_min_side` | 0 | an image whose longest side is smaller is enlarged to this before OCR |
+| `ocr_min_conf` | 0.0 | OCR words below this confidence are dropped |
+
+`python -m moderation_ml.image.calibrate --artifact <old> --out <new dir> --memes <jsonl> --settings '<json>'` writes a new artifact with these keys; the weights stay the same. Then run `evaluate_image` on it, which writes the new metrics and version.
+
 ## Artifact layout
 
 ```

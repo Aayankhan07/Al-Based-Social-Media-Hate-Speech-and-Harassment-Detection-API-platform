@@ -21,6 +21,7 @@ class TextModerationResponse(BaseModel):
     language_detected: str
     decision: Decision
     explanation: ExplanationOut
+    warning: str | None = None
     latency_ms: int
     created_at: str
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KeyCreateDialog } from "@/components/key-create-dialog";
+import { KeySettingsDialog } from "@/components/key-settings-dialog";
 import { RequireSession } from "@/components/require-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,9 +77,15 @@ function KeysTable({ token }: { token: string }) {
                 </TableCell>
                 <TableCell className="text-right">
                   {!k.revoked_at && (
-                    <Button variant="ghost" size="sm" onClick={() => revoke(k)}>
-                      Revoke
-                    </Button>
+                    <>
+                      {/* An API from before rules per key sends no strictness. */}
+                      {k.strictness && (
+                        <KeySettingsDialog apiKey={k} token={token} onSaved={load} />
+                      )}
+                      <Button variant="ghost" size="sm" onClick={() => revoke(k)}>
+                        Revoke
+                      </Button>
+                    </>
                   )}
                 </TableCell>
               </TableRow>

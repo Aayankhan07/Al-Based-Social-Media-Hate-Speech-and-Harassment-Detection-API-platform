@@ -54,14 +54,27 @@ def train_head(
     return head
 
 
-def head_proba(head: FusionHead, img: np.ndarray, txt: np.ndarray) -> np.ndarray:
+def head_logits(head: FusionHead, img: np.ndarray, txt: np.ndarray) -> np.ndarray:
     with torch.no_grad():
-        logits = head(torch.tensor(img), torch.tensor(txt))
-    return torch.softmax(logits, dim=-1).numpy()
+        return head(torch.tensor(img), torch.tensor(txt)).numpy()
 
 
-def fuse(text_p: np.ndarray, head_p: np.ndarray, has_text: np.ndarray, alpha: float) -> np.ndarray:
-    """alpha·text + (1−alpha)·head; rows without any text use the head alone."""
+def softmax(x: np.ndarray) -> np.ndarray:
+    e = np.exp(x - x.max(-1, keepdims=True))
+    return e / e.sum(-1, keepdims=True)
+
+
+def head_proba(
+    head: FusionHead, img: np.ndarray, txt: np.ndarray, temperature: float = 1.0
+) -> np.ndarray:
+    return softmax(head_logits(head, img, txt) / temperature)
+
+
+def fuse(
+    text_p: np.ndarray, head_p: np.ndarray, has_text: np.ndarray, alpha: float | np.ndarray
+) -> np.ndarray:
+    """alpha·text + (1−alpha)·head; rows without any text use the head alone. alpha is one
+    number or one per row."""
     a = np.where(has_text, alpha, 0.0)[:, None]
     return a * text_p + (1 - a) * head_p
 

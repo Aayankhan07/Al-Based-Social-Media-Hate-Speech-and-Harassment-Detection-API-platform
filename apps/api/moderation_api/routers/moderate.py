@@ -17,7 +17,7 @@ from moderation_api.detectors.base import DetectorInput, ThreadMessage
 from moderation_api.detectors.image_utils import InvalidImage, sniff_image_type
 from moderation_api.errors import ApiError
 from moderation_api.normalize import normalize
-from moderation_api.policy import decide
+from moderation_api.policy import decide, decide_image
 from moderation_api.ratelimit import rate_limit
 from moderation_api.schemas.common import Decision, ExplanationOut
 from moderation_api.schemas.moderate import (
@@ -33,15 +33,42 @@ from moderation_api.schemas.moderate import (
     ThreadModerationResponse,
     ThreadSummary,
 )
+from moderation_api.services import image_match
 from moderation_api.services.explanations import complete_explanation
 from moderation_api.services.logging import record_request, review_reason, sample_hit
+from moderation_api.services.rules import RuleResult, apply_rules
 from moderation_api.services.shadow import run_shadow
+from moderation_api.services.warnings import warning_for
 
 router = APIRouter(prefix="/v1")
 
 
 def _now_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _decision(out, ruled: RuleResult, target_groups=None) -> Decision:
+    return Decision(
+        label=out.label,
+        scores=out.scores,
+        confidence=out.scores[out.label],
+        target_groups=out.target_groups if target_groups is None else target_groups,
+        **ruled.policy.model_dump(),
+        rules_applied=ruled.rules_applied,
+        matched_words=ruled.matched_words,
+    )
+
+
+def _text_rerun(registry, settings, lang):
+    """Scores a changed text again for `apply_rules` (allowed words)."""
+
+    def rerun(rest: str):
+        rest = normalize(rest)
+        inp = DetectorInput(text=rest, normalized_text=rest, language=lang)
+        out = registry.run("text", inp, settings.detector_timeout_s)
+        return decide(out.label, out.scores, out.target_groups, rest), out.label, out.scores
+
+    return rerun
 
 
 @router.post("/moderate/text", response_model=TextModerationResponse)
@@ -70,13 +97,17 @@ def moderate_text(
     out = registry.run("text", inp, settings.detector_timeout_s)
     sampled = sample_hit(request_id, settings.review_sample_rate)
     pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
-    decision = Decision(
-        label=out.label,
-        scores=out.scores,
-        confidence=out.scores[out.label],
-        target_groups=out.target_groups,
-        **pol.model_dump(),
+    ruled = apply_rules(
+        pol,
+        out.label,
+        out.scores,
+        normalized,
+        key.rules,
+        rerun=_text_rerun(registry, settings, lang),
     )
+    decision = _decision(out, ruled)
+    reason = review_reason(decision, sampled)
+    decision.needs_review = reason is not None
     latency_ms = int((perf_counter() - t0) * 1000)
     record_request(
         db,
@@ -90,7 +121,7 @@ def moderate_text(
         input_text=body.text,
         context=body.context,
         latency_ms=latency_ms,
-        reason=review_reason(decision, sampled),
+        reason=reason,
     )
     if registry.shadow("text") is not None:
         # Runs after the response is sent; the shadow sees exactly the live input.
@@ -104,6 +135,7 @@ def moderate_text(
         language_detected=lang,
         decision=decision,
         explanation=ExplanationOut(**out.explanation.model_dump()),
+        warning=warning_for(decision.recommended_action, lang),
         latency_ms=latency_ms,
         created_at=_now_iso(),
     )
@@ -172,8 +204,18 @@ def _moderate_image(request, background, key, db, data, caption, language):
     inp = DetectorInput(
         image=data, caption=caption, language=None if language == "auto" else language
     )
+    sha256 = hashlib.sha256(data).hexdigest()
+    # A caption can change what a picture means, so captioned images are never matched.
+    phash = None if caption else image_match.fingerprint(data) or ""
+    known, lookalike = (None, False) if caption else image_match.lookup(db, sha256, phash or None)
+    # End the transaction so the model run (seconds) does not hold a pooled connection.
+    db.close()
     try:
-        out = registry.run("image", inp, settings.image_detector_timeout_s)
+        out = (
+            image_match.known_output(known)
+            if known
+            else registry.run("image", inp, settings.image_detector_timeout_s)
+        )
     except InvalidImage as e:
         raise ApiError(415, "unsupported_media_type", "could not decode the image") from e
     ocr_text = out.extra.get("ocr_text", "")
@@ -186,14 +228,25 @@ def _moderate_image(request, background, key, db, data, caption, language):
     else:
         lang = "und"  # DECISION: nothing readable to identify
     sampled = sample_hit(request_id, settings.review_sample_rate)
-    pol = decide(out.label, out.scores, out.target_groups, normalized, sample_hit=sampled)
-    decision = Decision(
-        label=out.label,
-        scores=out.scores,
-        confidence=out.scores[out.label],
-        target_groups=out.target_groups,
-        **pol.model_dump(),
+    pol = decide_image(
+        out.label,
+        out.scores,
+        out.target_groups,
+        normalized,
+        text_label=out.extra.get("text_label"),
+        sample_hit=sampled,
     )
+    if known:
+        ruled = RuleResult(pol, ["known_image"])
+    else:
+        # Allowed words are not used here: they say nothing about the picture.
+        ruled = apply_rules(pol, out.label, out.scores, normalized, key.rules)
+        if lookalike and ruled.policy.recommended_action in ("allow", "flag"):
+            ruled = _ask_a_person(ruled)
+    decision = _decision(out, ruled)
+    # A person already decided on a known image, so it does not go back to the queue.
+    reason = None if known else review_reason(decision, sampled)
+    decision.needs_review = reason is not None
     latency_ms = int((perf_counter() - t0) * 1000)
     record_request(
         db,
@@ -205,10 +258,11 @@ def _moderate_image(request, background, key, db, data, caption, language):
         out=out,
         decision=decision,
         input_text=text,
-        input_hash=hashlib.sha256(data).hexdigest(),
+        input_hash=sha256,
+        image_phash=phash,
         context=None,
         latency_ms=latency_ms,
-        reason=review_reason(decision, sampled),
+        reason=reason,
     )
     if out.explanation.method == "pending":
         background.add_task(complete_explanation, request.app, request_id, inp, out, "image")
@@ -219,8 +273,21 @@ def _moderate_image(request, background, key, db, data, caption, language):
         ocr_text=ocr_text,
         decision=decision,
         explanation=ExplanationOut(**out.explanation.model_dump()),
+        warning=warning_for(decision.recommended_action, lang),
         latency_ms=latency_ms,
         created_at=_now_iso(),
+    )
+
+
+def _ask_a_person(ruled: RuleResult) -> RuleResult:
+    pol = ruled.policy
+    update = {"recommended_action": "escalate", "severity": "medium"}
+    if pol.policy_category == "none":
+        update["policy_category"] = "unspecified"
+    return RuleResult(
+        pol.model_copy(update=update),
+        [*ruled.rules_applied, "similar_image"],
+        ruled.matched_words,
     )
 
 
@@ -253,17 +320,12 @@ def _validate_thread(body: ThreadModerationRequest, settings) -> None:
         )
 
 
-def _message_result(p, routed: bool) -> ThreadMessageResult:
+def _message_result(p, routed: bool, key: ApiKeyContext) -> ThreadMessageResult:
     o = p.output
     pol = decide(o.label, o.scores, o.target_groups, p.normalized_text)
+    decision = _decision(o, apply_rules(pol, o.label, o.scores, p.normalized_text, key.rules))
     # DECISION: needs_review means "this request was routed to review"; only the thread is queued.
-    decision = Decision(
-        label=o.label,
-        scores=o.scores,
-        confidence=o.scores[o.label],
-        target_groups=o.target_groups,
-        **{**pol.model_dump(), "needs_review": routed},
-    )
+    decision.needs_review = routed
     return ThreadMessageResult(
         id=p.id,
         language_detected=p.language,
@@ -299,15 +361,10 @@ def moderate_thread(
     # DECISION: threat wording anywhere in the thread counts for the thread decision.
     joined = "\n".join(p.normalized_text for p in per)
     pol = decide(out.label, out.scores, [], joined, sample_hit=sampled)
-    decision = Decision(
-        label=out.label,
-        scores=out.scores,
-        confidence=out.scores[out.label],
-        target_groups=[],
-        **pol.model_dump(),
-    )
+    ruled = apply_rules(pol, out.label, out.scores, joined, key.rules)
+    decision = _decision(out, ruled, target_groups=[])
     reason = review_reason(decision, sampled)
-    messages = [_message_result(p, routed=reason is not None) for p in per]
+    messages = [_message_result(p, reason is not None, key) for p in per]
     lang = Counter(p.language for p in per).most_common(1)[0][0]
     latency_ms = int((perf_counter() - t0) * 1000)
     record_request(

@@ -95,3 +95,24 @@ def test_corrupt_image_is_415(client, auth, app, monkeypatch):
     r = _post(client, auth)
     assert r.status_code == 415
     assert r.json()["type"].endswith("unsupported_media_type")
+
+
+def test_image_hate_without_text_agreement_goes_to_a_person(client, auth, app, monkeypatch):
+    from moderation_api.detectors.base import DetectorOutput, Explanation
+
+    def out(text_label):
+        return lambda *a, **k: DetectorOutput(
+            label="hate",
+            scores={"hate": 0.95, "offensive": 0.0, "harassment": 0.0, "neutral": 0.05},
+            explanation=Explanation(method="none", normalized_text=""),
+            model_version="image-x",
+            extra={"ocr_text": "my shadow is black", "text_label": text_label},
+        )
+
+    det = app.state.registry.get("image")
+    monkeypatch.setattr(det, "predict", out("neutral"))
+    d = _post(client, auth).json()["decision"]
+    assert (d["recommended_action"], d["needs_review"]) == ("escalate", True)
+    assert d["policy_category"] == "unspecified"
+    monkeypatch.setattr(det, "predict", out("hate"))
+    assert _post(client, auth).json()["decision"]["recommended_action"] == "remove"

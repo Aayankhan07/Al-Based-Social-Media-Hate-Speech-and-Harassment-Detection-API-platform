@@ -35,3 +35,6 @@ class Decision(BaseModel):
     severity: Severity
     recommended_action: Action
     needs_review: bool
+    # Rules that changed or decided the outcome, and the listed words found (spec 09).
+    rules_applied: list[str] = Field(default_factory=list)
+    matched_words: list[str] = Field(default_factory=list)

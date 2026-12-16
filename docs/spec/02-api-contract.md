@@ -83,10 +83,15 @@ Every moderation response includes:
 - `scores`: all four, sum to 1.0 (±0.01).
 - `confidence`: equals `scores[label]`.
 - `target_groups`: subset of `religion, ethnicity, nationality, gender, sexual_orientation, disability, caste, political, other`; empty unless label is `hate`. <!-- changed during Phase 2: harassment no longer carries target groups; the target head trains only on hate rationales (HateXplain) and named gender/orientation groups for a plain insult in the Phase 1 smoke test. -->
-- `policy_category`: `threat | slur | dehumanisation | incitement | targeted_abuse | profanity | none` (see `09-review-governance.md`, Policy).
+- `policy_category`: `threat | slur | dehumanisation | incitement | targeted_abuse | profanity | custom_word | unspecified | none` (see `09-review-governance.md`, Policy). `custom_word`: only the key's blocked word matched. `unspecified`: an image without a listed slur, or content flagged by high strictness or a look-alike image. <!-- added after Phase 7: image quality, key rules -->
 - `severity`: `none | low | medium | high | critical`.
 - `recommended_action`: `allow | flag | limit | remove | escalate`.
 - `needs_review`: true when the request was routed to the review queue.
+- `rules_applied`: rules that changed or decided the outcome, in order: `strictness | allow_words | block_words | known_image | similar_image`; empty when none did. `matched_words`: the key's listed words that were found. `label` and `scores` always stay the model's (except for `known_image`, where they are the reviewer's). <!-- added after Phase 7: key rules and known images -->
+
+### `warning` (text and image responses) <!-- added after Phase 7: key rules and known images -->
+
+`string | null`. A short, polite "are you sure?" sentence in the detected language (English when it is not `ur` or `ur-Latn`) that a client can show before its user posts; `null` when `recommended_action` is `allow`. Thread responses do not have it.
 
 ### `Explanation` object (text)
 
@@ -267,6 +272,7 @@ Query: `from` (date), `to` (date), default last 30 days.
 - `POST /v1/keys` `{ "name": "prod", "environment": "live" }` → `201` `{ "id", "name", "prefix", "key": "<shown once>", "created_at" }`
 - `GET /v1/keys` → list without secrets
 - `DELETE /v1/keys/{id}` → `204` (revokes)
+- `PATCH /v1/keys/{id}` `{ "strictness": "low | medium | high", "block_words": [string], "allow_words": [string] }` → `200` with the key as in `GET /v1/keys`, which also returns these three fields. Every field is optional and a missing one is unchanged. At most 200 words per list, 60 characters per word; blanks and repeats are dropped; a word in both lists is a `400`. `404` for another user's key or a revoked key. Audited as `key.settings_changed` with counts, not the words. Other API processes pick the change up within `API_KEY_CACHE_SECONDS`. <!-- added after Phase 7: key rules and known images -->
 - `GET /v1/me` → `{ "id", "email", "role": "developer | reviewer | admin" }` (console session; used by the console to show role pages) <!-- added during Phase 3 -->
 - Key revocation is written to the audit log (`key.revoked`). <!-- added during Phase 3 -->
 

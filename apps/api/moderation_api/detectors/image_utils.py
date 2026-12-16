@@ -97,6 +97,25 @@ def two_script_ocr(latin_reader, urdu_reader, canvas_size: int = 2560):
     return ocr
 
 
+def drop_unsure(words: list[OcrWord], min_conf: float) -> list[OcrWord]:
+    return [w for w in words if w.conf >= min_conf]
+
+
+def ocr_size(size: tuple[int, int], *, max_side: int, min_side: int) -> tuple[int, int]:
+    """Size to run OCR at: the longest side is brought into [min_side, max_side]."""
+    longest = max(size)
+    scale = min(max_side, max(min_side, longest)) / longest
+    if scale == 1:
+        return size
+    return max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
+
+
+def text_share(cfg: dict, language: str | None) -> float:
+    """Weight of the text model in the fused scores. CLIP's text tower is English, so the artifact
+    can give the text model a larger share for Urdu and Roman Urdu (`alpha_by_language`)."""
+    return float(cfg.get("alpha_by_language", {}).get(language, cfg["alpha"]))
+
+
 def join_text(words: list[OcrWord], caption: str | None) -> tuple[str, list[tuple[int, int]]]:
     """Text the text detector sees: OCR words, then the caption; offsets of each OCR word."""
     parts: list[str] = []

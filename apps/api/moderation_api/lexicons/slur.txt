@@ -1,0 +1,27 @@
+# Slurs aimed at a protected group (en, ur-Latn, ur), one term per line, matched as whole words on
+# normalised text. Used for images only: the policy category "slur" needs a match here.
+# Starter list awaiting the labelling team's review; leave out words with a common neutral meaning.
+nigger
+niggers
+faggot
+faggots
+kike
+kikes
+spic
+spics
+chink
+chinks
+wetback
+wetbacks
+raghead
+ragheads
+towelhead
+towelheads
+tranny
+trannies
+chuhra
+chuhre
+bhangi
+چوہڑا
+چوہڑے
+بھنگی

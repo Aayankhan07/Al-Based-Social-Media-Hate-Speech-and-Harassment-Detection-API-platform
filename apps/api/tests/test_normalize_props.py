@@ -22,6 +22,10 @@ texts = st.lists(st.sampled_from(PIECES), max_size=40).map("".join)
 STEP_SETS = [None, *[(name,) for name in STEPS]]
 
 
+# Joining "i d i o t" is the one step that works across words.
+LOCAL = [name for name in STEPS if name != "spelled_out"]
+
+
 def _check(original: str, steps) -> None:
     text, m = normalize_with_map(original, steps)
     assert len(m) == len(text)
@@ -29,6 +33,8 @@ def _check(original: str, steps) -> None:
         assert 0 <= m.starts[i] < m.ends[i] <= len(original)
         if i:
             assert m.starts[i - 1] <= m.starts[i] and m.ends[i - 1] <= m.ends[i]
+    if steps is None or "spelled_out" in steps:
+        return
     for i in range(len(text)):
         # No normalised character draws on two different words of the original.
         assert not re.search(r"\S\s+\S", original[m.starts[i] : m.ends[i]])
@@ -40,7 +46,11 @@ def _check(original: str, steps) -> None:
         assert inside == normalize_with_map(original[s:e], steps)[0]
 
 
-@pytest.mark.parametrize("steps", STEP_SETS, ids=lambda s: "all" if s is None else s[0])
+@pytest.mark.parametrize(
+    "steps",
+    [*STEP_SETS, LOCAL],
+    ids=lambda s: "all" if s is None else s[0] if len(s) == 1 else "local",
+)
 @settings(max_examples=300, deadline=None)
 @given(original=texts)
 def test_offsets_map_back_after_every_step(steps, original):

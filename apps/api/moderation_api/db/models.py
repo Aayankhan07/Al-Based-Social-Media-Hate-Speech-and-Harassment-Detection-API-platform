@@ -45,6 +45,10 @@ class ApiKey(Base):
     key_hash: Mapped[str] = mapped_column(String)
     rate_limit_per_min: Mapped[int] = mapped_column(Integer, default=60)
     store_inputs: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Rules the key's owner sets in the console (spec 09, Per-key rules).
+    strictness: Mapped[str] = mapped_column(String, default="medium", server_default="medium")
+    block_words: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    allow_words: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = _ts()
     user: Mapped[User] = relationship()
@@ -68,6 +72,8 @@ class RequestRecord(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean)
     explanation: Mapped[dict] = mapped_column(JSON)
     input_hash: Mapped[str] = mapped_column(String)
+    # Images without a caption only: the picture hash, or "" when it could not be computed.
+    image_phash: Mapped[str | None] = mapped_column(String, nullable=True)
     input_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     input_blob_uri: Mapped[str | None] = mapped_column(String, nullable=True)
     context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -112,6 +118,20 @@ class ReviewItem(Base):
     created_at: Mapped[datetime] = _ts()
 
     __table_args__ = (Index("ix_review_items_status_created", "status", "created_at"),)
+
+
+class ImageMatch(Base):
+    """A reviewer's decision on an image, reused for the same file (spec 09, Known images).
+    Holds hashes only, never the image."""
+
+    __tablename__ = "image_matches"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    sha256: Mapped[str] = mapped_column(String, unique=True, index=True)
+    phash: Mapped[str | None] = mapped_column(String, nullable=True)
+    label: Mapped[str] = mapped_column(String)
+    target_groups: Mapped[list] = mapped_column(JSON, default=list)
+    request_id: Mapped[str] = mapped_column(String, index=True)
+    created_at: Mapped[datetime] = _ts()
 
 
 class ModelVersion(Base):

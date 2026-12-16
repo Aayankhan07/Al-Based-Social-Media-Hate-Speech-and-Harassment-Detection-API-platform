@@ -73,7 +73,10 @@ def main(argv=None) -> None:
     p.add_argument("--splits", default="dev,test")
     p.add_argument("--ocr-sample", type=Path, help="CSV file,reference for Urdu OCR accuracy")
     p.add_argument("--manifests", type=Path, default=Path("ml/data/manifests"))
+    p.add_argument("--langid", help="langid artifact (default: the API's heuristic)")
     a = p.parse_args(argv)
+    from moderation_api.langid import CharNgramLangId, HeuristicLangId
+
     from moderation_ml.export.onnx_predictor import OnnxPredictor
     from moderation_ml.export.register import make_version
     from moderation_ml.image.clip_embed import ClipEncoder
@@ -83,6 +86,7 @@ def main(argv=None) -> None:
         a.artifact,
         ClipEncoder.from_pretrained(a.artifact / "clip"),
         OnnxPredictor(a.text_artifact).predict_proba,
+        (CharNgramLangId(a.langid) if a.langid else HeuristicLangId()).detect,
     )
     out: dict = {"config": pred.cfg}
     recs_all = [r for f in a.memes for r in read_memes(f)]

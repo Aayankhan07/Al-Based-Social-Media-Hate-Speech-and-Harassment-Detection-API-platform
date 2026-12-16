@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ruleNotes } from "@/lib/key-settings";
 import type { Decision } from "@/lib/types";
 
 const LABEL_VARIANT = {
@@ -41,6 +42,11 @@ export function DecisionCard({ decision }: { decision: Decision }) {
           <dt className="text-muted-foreground">Needs review</dt>
           <dd>{decision.needs_review ? "yes" : "no"}</dd>
         </dl>
+        {ruleNotes(decision.rules_applied, decision.matched_words).map((note) => (
+          <p key={note} dir="auto" className="text-muted-foreground" data-testid="rule-note">
+            {note}
+          </p>
+        ))}
       </CardContent>
     </Card>
   );

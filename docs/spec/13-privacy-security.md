@@ -13,6 +13,7 @@
 - `input_text` / `input_blob_uri` stored only when `api_keys.store_inputs = true` (default true, documented; developers can turn it off per key).
 - Retention: a scheduled job (`python -m moderation_api.cli purge-inputs`, run daily by the host's cron or GitHub Actions schedule) nulls `input_text` and deletes blobs older than `INPUT_RETENTION_DAYS` (30). Review items keep their text until reviewed, then follow the same rule.
 - `input_hash` is kept indefinitely for deduplication and abuse analysis; it cannot be reversed.
+- `image_matches` and `requests.image_phash` hold hashes of images, not images, and are not purged. `DELETE /v1/requests/{id}` removes both for that request. <!-- added after Phase 7: key rules and known images -->
 - Deletion: `DELETE /v1/requests/{id}` (Phase 3) removes stored inputs for a request owned by the key.
 <!-- added during Phase 3 -->
 - With `store_inputs = false` the stored explanation is redacted too (`normalized_text` null, span `text` empty; offsets kept).

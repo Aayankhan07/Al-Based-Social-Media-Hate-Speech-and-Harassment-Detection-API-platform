@@ -15,6 +15,7 @@ from moderation_api.db.models import ApiKey
 from moderation_api.db.session import get_db
 from moderation_api.errors import ApiError
 from moderation_api.logs import log_fields
+from moderation_api.services.rules import KeyRules
 
 _ALPHABET = string.ascii_letters + string.digits
 PREFIX_LEN = 11
@@ -66,6 +67,7 @@ class ApiKeyContext:
     prefix: str
     rate_limit_per_min: int
     store_inputs: bool
+    rules: KeyRules = KeyRules()
 
 
 class KeyCache:
@@ -112,7 +114,8 @@ def require_api_key(request: Request, db: Session = Depends(get_db)) -> ApiKeyCo
         raise ApiError(401, "unauthorized", "Invalid API key")
     if row.revoked_at is not None:
         raise ApiError(401, "key_revoked", "This API key has been revoked")
-    ctx = ApiKeyContext(row.id, row.prefix, row.rate_limit_per_min, row.store_inputs)
+    rules = KeyRules(row.strictness, tuple(row.block_words), tuple(row.allow_words))
+    ctx = ApiKeyContext(row.id, row.prefix, row.rate_limit_per_min, row.store_inputs, rules)
     if ttl > 0:
         cache.put(row.key_hash, ctx, ttl)
     return _seen(ctx)

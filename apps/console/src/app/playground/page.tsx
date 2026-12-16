@@ -7,6 +7,7 @@ import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HighlightedText } from "@/components/highlighted-text";
 import { ImagePlayground } from "@/components/image-playground";
 import { PlaygroundKeyPicker } from "@/components/playground-key-picker";
+import { PostingWarning } from "@/components/posting-warning";
 import { ThreadPlayground } from "@/components/thread-playground";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -123,6 +124,7 @@ export default function PlaygroundPage() {
               {result ? (
                 <>
                   <DecisionCard decision={result.res.decision} />
+                  <PostingWarning warning={result.res.warning} />
                   <HighlightedText text={result.text} spans={result.res.explanation.spans} />
                   {result.res.explanation.method === "pending" && (
                     <p className="text-xs text-muted-foreground" data-testid="explanation-pending">

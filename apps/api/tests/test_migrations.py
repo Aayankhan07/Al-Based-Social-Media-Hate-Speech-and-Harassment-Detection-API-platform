@@ -184,3 +184,46 @@ def test_phase6_orm_matches_migrated_schema(tmp_path, monkeypatch):
                     assert migrated[col] is False, (name, col)
     finally:
         get_settings.cache_clear()
+
+
+def test_key_rules_upgrade_keeps_existing_keys_and_downgrades(tmp_path, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'rules.sqlite').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    get_settings.cache_clear()
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    try:
+        command.upgrade(cfg, PHASE6)
+        with create_engine(url).begin() as c:
+            c.execute(text("INSERT INTO users (id, email, role) VALUES ('u', 'e', 'developer')"))
+            c.execute(
+                text(
+                    "INSERT INTO api_keys (id, user_id, name, environment, prefix, key_hash, "
+                    "rate_limit_per_min, store_inputs) "
+                    "VALUES ('k', 'u', 'n', 'test', 'p', 'h', 60, 1)"
+                )
+            )
+        command.upgrade(cfg, "head")
+        with create_engine(url).connect() as c:
+            row = c.execute(text("SELECT strictness, block_words, allow_words FROM api_keys")).one()
+        assert tuple(row) == ("medium", "[]", "[]")
+        command.downgrade(cfg, PHASE6)
+        insp = inspect(create_engine(url))
+        assert "image_matches" not in insp.get_table_names()
+        assert "strictness" not in {c["name"] for c in insp.get_columns("api_keys")}
+    finally:
+        get_settings.cache_clear()
+
+
+def test_image_matches_is_locked_down_on_postgres(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/x")
+    get_settings.cache_clear()
+    buf = io.StringIO()
+    try:
+        command.upgrade(
+            Config(str(API_DIR / "alembic.ini"), output_buffer=buf), f"{PHASE6}:head", sql=True
+        )
+    finally:
+        get_settings.cache_clear()
+    sql = buf.getvalue()
+    assert "ALTER TABLE public.image_matches ENABLE ROW LEVEL SECURITY" in sql
+    assert "REVOKE ALL ON public.image_matches FROM anon, authenticated" in sql

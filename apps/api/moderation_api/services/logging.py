@@ -40,6 +40,7 @@ def record_request(
     latency_ms: int,
     reason: str | None,
     input_hash: str | None = None,
+    image_phash: str | None = None,
 ) -> None:
     explanation = out.explanation.model_dump()
     if not key.store_inputs:
@@ -63,6 +64,7 @@ def record_request(
             needs_review=reason is not None,
             explanation=explanation,
             input_hash=input_hash or hashlib.sha256(input_text.encode()).hexdigest(),
+            image_phash=image_phash,
             input_text=input_text if key.store_inputs else None,
             context=context,
             latency_ms=latency_ms,
