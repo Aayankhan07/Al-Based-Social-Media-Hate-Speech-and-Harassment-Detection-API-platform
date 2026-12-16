@@ -115,8 +115,8 @@ def test_allowed_words_respect_high_strictness_in_both_directions():
 @pytest.mark.parametrize("rules", [KeyRules(allow_words=("kill",)), KeyRules("low")])
 def test_no_rule_hides_a_threat_word_even_when_the_label_is_only_offensive(rules):
     scores = s(offensive=0.72, neutral=0.28)
-    pol = decide("offensive", scores, [], "i will kill you")
-    out = apply_rules(pol, "offensive", scores, "i will kill you", rules, rerun=HARMLESS)
+    pol = decide("offensive", scores, [], "someone should kill him")
+    out = apply_rules(pol, "offensive", scores, "someone should kill him", rules, rerun=HARMLESS)
     assert out.policy == pol and pol.recommended_action == "flag"
 
 
@@ -161,9 +161,9 @@ def test_phrases_and_symbols_still_match():
 
 def test_an_allowed_word_does_not_clear_threat_wording_the_model_missed():
     unsure = s(neutral=0.6, harassment=0.4)
-    pol = decide("neutral", unsure, [], "i will kill you")
+    pol = decide("neutral", unsure, [], "someone should kill him")
     rules = KeyRules("high", allow_words=("kill",))
-    out = apply_rules(pol, "neutral", unsure, "i will kill you", rules, rerun=HARMLESS)
+    out = apply_rules(pol, "neutral", unsure, "someone should kill him", rules, rerun=HARMLESS)
     assert out.policy.recommended_action == "flag"
 
 

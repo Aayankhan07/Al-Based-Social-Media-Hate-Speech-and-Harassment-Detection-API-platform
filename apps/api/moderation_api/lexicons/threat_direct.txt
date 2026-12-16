@@ -1,0 +1,52 @@
+# Direct threats of killing or serious violence (docs/spec/09-review-governance.md, Policy).
+# Like threat_implicit.txt these act whatever the model says: a text it calls neutral or
+# offensive is escalated to a reviewer. Use full phrases that say who will do it or to whom,
+# never single words ("kill", "qatal"), which would flag news and everyday talk.
+# One phrase per line; "a|b" accepts either word. Matched on normalised text as whole words.
+# Starter list; the labelling team reviews and extends it.
+
+# English
+i|we will kill|murder|behead|stab you
+i'll|ill|we'll kill|murder|behead|stab you
+i'm|im|we're going to kill|murder|behead|stab you
+i'm|im|we're gonna kill|murder|behead|stab you
+i|we am|are going to kill|murder|behead|stab you
+i|we am|are gonna kill|murder|behead|stab you
+i|we want to kill|murder|behead|stab you
+i|we wanna kill|murder|behead|stab you
+i|we will kill|murder|behead|stab your family|wife|husband|children|kids|parents|mother|father|son|daughter|brother|sister
+i'll|ill|we'll kill|murder|behead|stab your family|wife|husband|children|kids|parents|mother|father|son|daughter|brother|sister
+
+# Roman Urdu: kill
+jaan|jan se maar|mar dunga|doonga|dungi|doongi|denge|dengay|dainge
+jaan|jan se maar|mar dalunga|daalunga|dalungi|daalungi|dalenge|daalenge
+jaan|jan se maar|mar dun|doon|den|dein|dalun|daalun ga|gi|ge|gay
+jaan|jan se maarunga|marunga|maarungi|marungi|maarenge|marenge
+goli maar|mar dunga|doonga|dungi|doongi|denge|dengay|dainge
+goli maar|mar dun|doon|den|dein ga|gi|ge|gay
+zinda nahi chorunga|chorungi|chorenge|chhorunga|chhorungi|chhorenge|chodunga|chodenge|chhodunga|chhodenge
+zinda nahi chorun|choron|choren|chhorun|chhoron|chhoren ga|gi|ge|gay
+zinda jala dunga|doonga|denge
+
+# Roman Urdu: "maar dunga" only with the person it is aimed at
+tumhe|tumhein|tumhen|tumhay|tujhe|tujhay|tujay|tuje|tumko|tujhko|apko|aapko maar|mar dunga|doonga|dungi|doongi|denge|dengay|dalunga|daalunga|dalenge|daalenge
+tumhe|tumhein|tumhen|tumhay|tujhe|tujhay|tujay|tuje|tumko|tujhko|apko|aapko maar|mar dun|doon|den|dein|dalun|daalun ga|gi|ge|gay
+tum|tujh|ap|aap ko maar|mar dunga|doonga|dungi|doongi|denge|dengay|dalunga|daalunga|dalenge|daalenge
+tum|tujh|ap|aap ko maar|mar dun|doon|den|dein|dalun|daalun ga|gi|ge|gay
+tumhe|tumhein|tumhen|tumhay|tujhe|tujhay|tujay|tuje|tumko|tujhko|apko|aapko qatal kar|kr dunga|doonga|denge
+
+# Urdu: kill
+جان سے مار دوں|دیں|ڈالوں|ڈالیں گا|گی|گے
+جان سے مار دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے|ڈالونگا|ڈالینگے
+گولی مار دوں|دیں گا|گی|گے
+گولی مار دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے
+زندہ نہیں چھوڑوں|چھوڑیں گا|گی|گے
+زندہ نہیں چھوڑونگا|چھوڑونگی|چھوڑینگے|چھوڑوںگا|چھوڑوںگی|چھوڑیںگے
+زندہ جلا دوں|دیں گا|گی|گے
+
+# Urdu: with the person it is aimed at
+تمہیں|تمھیں|تجھے|تمکو|تجھکو|آپکو مار دوں|دیں|ڈالوں|ڈالیں گا|گی|گے
+تمہیں|تمھیں|تجھے|تمکو|تجھکو|آپکو مار دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے|ڈالونگا|ڈالینگے
+تم|تجھ|آپ کو مار دوں|دیں|ڈالوں|ڈالیں گا|گی|گے
+تم|تجھ|آپ کو مار دونگا|دونگی|دینگے|دوںگا|دوںگی|دیںگے|ڈالونگا|ڈالینگے
+تمہیں|تمھیں|تجھے قتل کر دوں|دیں گا|گی|گے

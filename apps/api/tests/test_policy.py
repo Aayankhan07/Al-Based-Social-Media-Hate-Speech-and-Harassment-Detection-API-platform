@@ -1,6 +1,9 @@
+import time
+
 import pytest
 
-from moderation_api.policy import decide
+from moderation_api.normalize import normalize
+from moderation_api.policy import decide, threat_wording
 
 
 def s(**kw):
@@ -137,3 +140,60 @@ def test_image_policy_keeps_the_other_rules():
         assert decide_image(label, scores, [], text, text_label=None) == decide(
             label, scores, [], text
         )
+
+
+NEUTRAL = {"hate": 0.0, "offensive": 0.01, "harassment": 0.0, "neutral": 0.99}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "i will kill you",
+        "I'm gonna kill you",
+        "we will murder your family",
+        "main tumhe jaan se maar dunga",
+        "mein tumhein jan se mar doonga",
+        "tujhe jaan  se maar denge",
+        "tum ko maar dun ga",
+        "tumhe goli maar dunga",
+        "tujhe zinda nahin chorunga",
+        "میں تمہیں جان سے مار دوں گا",
+        "تجھے مار دونگا",
+        "تمہیں زندہ نہیں چھوڑیں گے",
+    ],
+)
+def test_direct_death_threat_is_never_allowed(text):
+    for label in ("neutral", "offensive"):
+        scores = NEUTRAL if label == "neutral" else {**NEUTRAL, "neutral": 0.01, "offensive": 0.99}
+        d = decide(label, scores, [], normalize(text))
+        assert (d.policy_category, d.recommended_action, d.needs_review) == (
+            "threat",
+            "escalate",
+            True,
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "this workout is going to kill me",
+        "i will shoot you an email",
+        "smoking will kill you",
+        "police ne daku ko jaan se maar diya",
+        "jaan se maarne ki dhamki mili",
+        "kal match mein chakka maar dunga",
+        "ہم نے مچھر مار دیے",
+        "قتل کے ملزم کو گرفتار کر لیا گیا",
+    ],
+)
+def test_ordinary_talk_about_killing_stays_allowed(text):
+    assert decide("neutral", NEUTRAL, [], normalize(text)).recommended_action == "allow"
+
+
+@pytest.mark.parametrize("unit", ["ordinary weather ", "i will tumhe jaan se goli maar تمہیں "])
+def test_threat_lists_stay_fast_on_a_full_thread(unit):
+    text = unit * (2_000_000 // len(unit))
+    t = time.perf_counter()
+    assert not threat_wording(text)
+    assert time.perf_counter() - t < 4
+    assert threat_wording(text + "i will kill you")

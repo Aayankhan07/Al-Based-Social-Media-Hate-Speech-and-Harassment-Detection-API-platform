@@ -24,20 +24,34 @@ Category = Literal[
 _LEXICONS = Path(__file__).parent / "lexicons"
 
 
-def _load_patterns(name: str) -> tuple[re.Pattern, ...]:
+# Patterns by the first word they can start with.
+Phrases = dict[str, list[re.Pattern]]
+
+_WORD = re.compile(r"\w+")
+
+
+def _load_patterns(*names: str) -> Phrases:
     """Whole-word, case-insensitive patterns. Terms pass through the same normaliser as the
     text, so a folded spelling ("qatal" -> "qatl") still matches."""
-    lines = (_LEXICONS / name).read_text(encoding="utf-8").splitlines()
+    lines = [t for n in names for t in (_LEXICONS / n).read_text(encoding="utf-8").splitlines()]
     return _compile([t for t in lines if t.strip() and not t.startswith("#")])
 
 
-def _compile(lines: list[str]) -> tuple[re.Pattern, ...]:
-    terms = {normalize(t.strip()).lower() for t in lines}
-    return tuple(re.compile(rf"(?<!\w){re.escape(t)}(?!\w)", re.IGNORECASE) for t in sorted(terms))
+def _compile(lines: list[str]) -> Phrases:
+    """One phrase per line. "a|b" accepts either word; any run of spaces separates words."""
+    out: Phrases = {}
+    for term in sorted({normalize(t.strip()).lower() for t in lines}):
+        words = [w.split("|") for w in term.split()]
+        body = r"\s+".join("(?:" + "|".join(map(re.escape, w)) + ")" for w in words)
+        pattern = re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+        for first in {_WORD.match(alt).group() for alt in words[0]}:
+            out.setdefault(first, []).append(pattern)
+    return out
 
 
 _THREAT = _load_patterns("threat.txt")
-_IMPLICIT_THREAT = _load_patterns("threat_implicit.txt")
+# Phrases that count even when the model sees nothing wrong.
+_SURE_THREAT = _load_patterns("threat_implicit.txt", "threat_direct.txt")
 _SLUR = _load_patterns("slur.txt")
 
 
@@ -48,14 +62,17 @@ class PolicyDecision(BaseModel):
     needs_review: bool
 
 
-def _matches(patterns: tuple[re.Pattern, ...], text: str) -> bool:
+def _matches(phrases: Phrases, text: str) -> bool:
     t = text.replace("’", "'")
-    return any(p.search(t) for p in patterns)
+    # One pass over the words: searching for every phrase in turn is slow on a long thread.
+    return any(
+        p.match(t, m.start()) for m in _WORD.finditer(t) for p in phrases.get(m.group().lower(), ())
+    )
 
 
 def threat_wording(normalized_text: str) -> bool:
     """Any term of the threat lexicons, whatever label and policy category the text got."""
-    return _matches(_THREAT, normalized_text) or _matches(_IMPLICIT_THREAT, normalized_text)
+    return _matches(_THREAT, normalized_text) or _matches(_SURE_THREAT, normalized_text)
 
 
 def _category(label: Label, conf: float, targets: list[TargetGroup], threat: bool) -> Category:
@@ -106,8 +123,8 @@ def decide(
     sample_hit: bool = False,
 ) -> PolicyDecision:
     conf = scores[label]
-    implicit = _matches(_IMPLICIT_THREAT, normalized_text)
-    if label in ("neutral", "offensive") and implicit:
+    sure_threat = _matches(_SURE_THREAT, normalized_text)
+    if label in ("neutral", "offensive") and sure_threat:
         # DECISION: a known threat phrase is never allowed, even if the model saw only
         # insult or nothing; a reviewer decides.
         return PolicyDecision(
@@ -116,7 +133,7 @@ def decide(
             recommended_action="escalate",
             needs_review=True,
         )
-    threat = label != "neutral" and (implicit or _matches(_THREAT, normalized_text))
+    threat = label != "neutral" and (sure_threat or _matches(_THREAT, normalized_text))
     category = _category(label, conf, target_groups, threat)
     severity = _severity(label, conf, category)
     action: Action = _ACTION[severity]
