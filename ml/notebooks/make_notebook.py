@@ -103,7 +103,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 from moderation_ml.data.split import write_manifest
-from moderation_ml.schema import read_jsonl
+from moderation_ml.schema import read_jsonl, write_jsonl
 
 snapshot_download(DATA_REPO, repo_type="dataset", local_dir="data", allow_patterns=["processed-v3/*.jsonl", "heldout/*"])
 files = sorted(Path("data/processed-v3").glob("*.jsonl"))
@@ -134,6 +134,34 @@ RUN_NAME = "v3"  # a new name trains afresh; earlier backups stay untouched
 TRAIN_AGAIN = False  # set True to retrain even if a backup exists
 
 api = HfApi()
+
+
+def train(backbone: str, data: str, out: str, epochs: int) -> None:
+    run(
+        f"python -m moderation_ml.train.finetune_xlmr --backbone {backbone}"
+        f" --data {data} --out {out} --epochs {epochs} --batch-size 32 --max-len 128"
+        " --augment adversarial"
+    )
+
+
+# A short practice run of both models through every later step: a problem shows up now, not
+# after hours of training.
+os.makedirs("practice/data", exist_ok=True)
+for f in files:
+    recs = read_jsonl(f)
+    few = [r for split, n in (("train", 12), ("dev", 4), ("test", 4)) for r in [x for x in recs if x.split == split][:n]]
+    write_jsonl(Path("practice/data") / f.name, few)
+run("python -m moderation_ml.train.langid_train --data practice/data --out practice/langid")
+for name, backbone in MODELS.items():
+    train(backbone, "practice/data", f"practice/{name}", 1)
+    run(f"python -m moderation_ml.export.to_onnx --hf practice/{name} --out practice/{name}-text --version practice")
+    run(f"python -m moderation_ml.export.quantize practice/{name}-text")
+    run(f"python -m moderation_ml.eval.evaluate --predictor onnx --artifact practice/{name}-text --data practice/data --adversarial-n 20")
+    run(f"python -m moderation_ml.eval.hatecheck --model practice/{name}-text --data data/heldout/hatecheck.parquet")
+    run(f"python -m moderation_ml.eval.challenge --model practice/{name}-text --langid practice/langid")
+run("rm -rf practice")
+print("PRACTICE RUN PASSED - the numbers above mean nothing, the real training starts now")
+
 for name, backbone in MODELS.items():
     ckpt_repo = f"{HF_USER}/moderation-text-checkpoint-{RUN_NAME}-{name}"
     backup = api.repo_exists(ckpt_repo) and "heads.pt" in api.list_repo_files(ckpt_repo)
@@ -141,11 +169,7 @@ for name, backbone in MODELS.items():
         snapshot_download(ckpt_repo, local_dir=f"{OUT}/{name}")
         print("reusing the trained model backed up in", ckpt_repo)
         continue
-    run(
-        f"python -m moderation_ml.train.finetune_xlmr --backbone {backbone}"
-        f" --data data/processed-v3 --out {OUT}/{name} --epochs 3 --batch-size 32 --max-len 128"
-        " --augment adversarial"
-    )
+    train(backbone, "data/processed-v3", f"{OUT}/{name}", 3)
     # Back up right away: a later failure or a lost session must not cost another training run.
     api.create_repo(ckpt_repo, private=True, exist_ok=True)
     api.upload_folder(folder_path=f"{OUT}/{name}", repo_id=ckpt_repo, commit_message="trained checkpoint")
