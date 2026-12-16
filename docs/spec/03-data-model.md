@@ -62,14 +62,14 @@ Retention: `input_text` and `input_blob_uri` are nulled after 30 days by a sched
 
 ## image_matches
 
-<!-- added after Phase 7: key rules and known images --> One row per image decided by a reviewer (images without a caption only). Hashes only, never the image.
+<!-- added after Phase 7: key rules and known images --> One row per image that a reviewer judged harmful (rules in `09-review-governance.md`, Known images). Hashes only, never the image.
 
 | column | type | notes |
 | --- | --- | --- |
 | id | text PK | `img_` + ULID |
 | sha256 | text unique | of the image file |
 | phash | text null | 256-bit difference hash, hex |
-| label, target_groups | text, jsonb | the reviewer's decision |
+| label, target_groups | text, jsonb | the reviewer's decision; never `neutral` |
 | request_id | text, indexed | the reviewed request; `DELETE /v1/requests/{id}` removes the row |
 
 ## feedback

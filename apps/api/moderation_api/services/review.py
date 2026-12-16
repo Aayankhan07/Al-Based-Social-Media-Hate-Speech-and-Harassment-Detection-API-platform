@@ -11,7 +11,7 @@ from moderation_api.schemas.common import Decision, ExplanationOut
 from moderation_api.schemas.review import FeedbackOut, ReviewItemOut, ReviewStats
 from moderation_api.services.agreement import cohen_kappa, selected_for_second_review
 from moderation_api.services.audit import write_audit
-from moderation_api.services.image_match import forget, remember
+from moderation_api.services.image_match import forget_file, remember
 
 DECIDED = ("agreed", "overturned")
 RETRAIN_THRESHOLD = 300
@@ -142,7 +142,8 @@ def decide(
             item.second_label, item.second_reviewer_id = chosen, user.id
             if chosen != item.final_label:
                 # Two people disagree: not certain enough to reuse.
-                forget(db, req.id)
+                if req.endpoint == "image":
+                    forget_file(db, req.input_hash)
     else:
         raise ApiError(409, "conflict", "this item has already been reviewed")
     write_audit(

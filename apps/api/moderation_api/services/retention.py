@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from moderation_api.db.models import RequestRecord, ReviewItem
 from moderation_api.services.audit import write_audit
-from moderation_api.services.image_match import forget
+from moderation_api.services.image_match import forget_request
 from moderation_api.services.review import DECIDED
 
 # The explanation holds normalized_text and span texts, i.e. copies of the input.
@@ -28,7 +28,7 @@ def scrub_request(db: Session, row: RequestRecord) -> None:
     row.input_blob_uri = None
     row.context = None
     row.image_phash = None
-    forget(db, row.id)
+    forget_request(db, row.id)
     row.explanation = dict(DELETED_EXPLANATION)
     # A reviewer can no longer see the text, so a still-missing second label must not be collected.
     db.execute(

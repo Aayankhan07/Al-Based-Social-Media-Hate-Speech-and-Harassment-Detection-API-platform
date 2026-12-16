@@ -26,6 +26,22 @@ def _img(text="words", size=(400, 300), fmt="PNG", **kw) -> bytes:
     return buf.getvalue()
 
 
+@pytest.fixture(autouse=True)
+def words(app):
+    """What the image detector "reads" in the picture: decisions are reused only with text."""
+    det = app.state.registry.get("image")
+    real = det.predict
+    state = {"ocr": "some words"}
+
+    def predict(inp):
+        out = real(inp)
+        out.extra["ocr_text"] = state["ocr"]
+        return out
+
+    det.predict = predict
+    return state
+
+
 def _post(client, auth, data, **fields):
     r = client.post(
         "/v1/moderate/image", files={"image": ("m", data, "image/png")}, data=fields, headers=auth
@@ -64,12 +80,13 @@ def test_same_file_reuses_the_reviewed_decision_without_the_model(
     assert db.query(ReviewItem).filter_by(request_id=again["request_id"]).count() == 0
 
 
-def test_same_file_reviewed_as_harmless_is_not_flagged_again(client, auth, db, console_headers):
+def test_a_harmless_decision_is_not_reused(client, auth, db, console_headers):
+    # Reviewers see the words, not the picture, so they cannot clear a picture for everyone.
     data = _img() + b"stubhate"  # trailing bytes: the stub calls it hate
     first = _post(client, auth, data)
-    assert first["decision"]["label"] == "hate"
     _review(client, db, console_headers(), first["request_id"], label="neutral")
-    assert _post(client, auth, data)["decision"]["recommended_action"] == "allow"
+    assert db.query(ImageMatch).count() == 0
+    assert _post(client, auth, data)["decision"]["label"] == "hate"
 
 
 def test_a_lookalike_of_a_harmful_image_goes_to_a_person(client, auth, db, console_headers):
@@ -132,3 +149,86 @@ def test_fingerprint_survives_bad_input():
     assert fingerprint(b"\x89PNG\r\n\x1a\nnot really") is None
     assert distance(fingerprint(_img()), fingerprint(_img())) == 0
     assert len(fingerprint(_img())) == 64
+
+
+@pytest.mark.parametrize("action", ["agree", "overturn"])
+def test_a_threat_is_never_reused_so_it_is_escalated_every_time(
+    client, auth, db, console_headers, words, action
+):
+    words["ocr"] = "i know where you live"
+    first = _post(client, auth, _img())
+    assert first["decision"]["policy_category"] == "threat"
+    _review(client, db, console_headers(), first["request_id"], action=action, label="harassment")
+    again = _post(client, auth, _img())["decision"]
+    assert (again["policy_category"], again["recommended_action"]) == ("threat", "escalate")
+
+
+def test_nothing_is_reused_when_the_reviewer_saw_no_text(
+    client, auth, db, api_key, console_headers, words
+):
+    from moderation_api.db.models import ApiKey
+
+    words["ocr"] = ""
+    a = _post(client, auth, _img("a"))
+    _review(client, db, console_headers(), a["request_id"])
+    words["ocr"] = "some words"
+    db.get(ApiKey, "key_test").store_inputs = False
+    db.commit()
+    client.app.state.key_cache.drop(api_key[:11])
+    b = _post(client, auth, _img("b"))
+    _review(client, db, console_headers(), b["request_id"])
+    assert db.query(ImageMatch).count() == 0
+
+
+def test_conflicting_decisions_on_the_same_file_cancel_each_other(
+    client, auth, db, console_headers
+):
+    a, b, c = (_post(client, auth, _img())["request_id"] for _ in range(3))
+    _review(client, db, console_headers(), a, label="hate")
+    _review(client, db, console_headers(), b, label="hate")
+    assert db.query(ImageMatch).count() == 1
+    _review(client, db, console_headers(), c, label="neutral")
+    db.expire_all()
+    assert db.query(ImageMatch).count() == 0
+
+
+def test_the_database_connection_is_released_before_the_model_runs(client, auth, app, monkeypatch):
+    det = app.state.registry.get("image")
+    real, seen = det.predict, []
+
+    from sqlalchemy import event
+
+    open_tx = {"n": 0}
+    event.listen(app.state.engine, "begin", lambda c: open_tx.__setitem__("n", open_tx["n"] + 1))
+    for name in ("commit", "rollback"):
+        event.listen(app.state.engine, name, lambda c: open_tx.__setitem__("n", open_tx["n"] - 1))
+
+    def predict(inp):
+        seen.append(open_tx["n"])
+        return real(inp)
+
+    monkeypatch.setattr(det, "predict", predict)
+    _post(client, auth, _img())
+    assert seen == [0]
+
+
+def test_plain_pictures_have_no_lookalike_hash():
+    from moderation_api.services.image_match import fingerprint
+
+    def png(im):
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        return buf.getvalue()
+
+    assert fingerprint(png(PIL.new("RGB", (300, 300), "red"))) is None
+    note = PIL.new("RGB", (800, 600), "white")
+    ImageDraw.Draw(note).text((20, 20), "kill all of them now", fill="black")
+    assert fingerprint(png(note)) is None
+
+
+def test_very_large_pictures_are_not_hashed():
+    from moderation_api.services.image_match import MAX_PIXELS, fingerprint
+
+    buf = io.BytesIO()
+    PIL.new("1", (MAX_PIXELS // 1000 + 1, 1000)).save(buf, "PNG")
+    assert fingerprint(buf.getvalue()) is None

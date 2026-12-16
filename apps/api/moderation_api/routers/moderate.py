@@ -36,7 +36,7 @@ from moderation_api.schemas.moderate import (
 from moderation_api.services import image_match
 from moderation_api.services.explanations import complete_explanation
 from moderation_api.services.logging import record_request, review_reason, sample_hit
-from moderation_api.services.rules import RuleResult, apply_rules, strip_words
+from moderation_api.services.rules import RuleResult, apply_rules
 from moderation_api.services.shadow import run_shadow
 from moderation_api.services.warnings import warning_for
 
@@ -59,25 +59,16 @@ def _decision(out, ruled: RuleResult, target_groups=None) -> Decision:
     )
 
 
-def _rest_is_harmless(registry, settings, key: ApiKeyContext, out, normalized: str, lang) -> bool:
-    """Whether a flagged text is harmless once the key's allowed words are taken out. Runs the
-    model a second time, and only when such a word is present."""
-    if out.label == "neutral":
-        return False
-    rest = strip_words(normalized, key.rules.allow_words)
-    if rest is None:
-        return False
-    if not rest.strip():
-        return True
-    rest = normalize(rest)
-    again = registry.run(
-        "text",
-        DetectorInput(text=rest, normalized_text=rest, language=lang),
-        settings.detector_timeout_s,
-    )
-    return decide(again.label, again.scores, again.target_groups, rest).recommended_action == (
-        "allow"
-    )
+def _text_rerun(registry, settings, lang):
+    """Scores a changed text again for `apply_rules` (allowed words)."""
+
+    def rerun(rest: str):
+        rest = normalize(rest)
+        inp = DetectorInput(text=rest, normalized_text=rest, language=lang)
+        out = registry.run("text", inp, settings.detector_timeout_s)
+        return decide(out.label, out.scores, out.target_groups, rest), out.label, out.scores
+
+    return rerun
 
 
 @router.post("/moderate/text", response_model=TextModerationResponse)
@@ -112,7 +103,7 @@ def moderate_text(
         out.scores,
         normalized,
         key.rules,
-        rest_is_harmless=_rest_is_harmless(registry, settings, key, out, normalized, lang),
+        rerun=_text_rerun(registry, settings, lang),
     )
     decision = _decision(out, ruled)
     reason = review_reason(decision, sampled)
@@ -217,6 +208,8 @@ def _moderate_image(request, background, key, db, data, caption, language):
     # A caption can change what a picture means, so captioned images are never matched.
     phash = None if caption else image_match.fingerprint(data) or ""
     known, lookalike = (None, False) if caption else image_match.lookup(db, sha256, phash or None)
+    # End the transaction so the model run (seconds) does not hold a pooled connection.
+    db.close()
     try:
         out = (
             image_match.known_output(known)

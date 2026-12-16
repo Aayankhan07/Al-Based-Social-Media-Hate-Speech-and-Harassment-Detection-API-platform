@@ -60,10 +60,10 @@ True when: action is `escalate` or `remove`; or label ≠ neutral and confidence
 A key's owner sets these in the console (Keys → Rules). They run after the policy engine and change only category, severity and action, in this order:
 
 1. **Strictness.** `low`: a harmful label with confidence below 0.75 is allowed. `high`: content that would be allowed is flagged when its label is harmful or 1 − P(neutral) ≥ 0.25. `medium` changes nothing.
-2. **Allowed words** (text endpoint only). When a flagged text contains one, the model runs again without the allowed words; if the rest is harmless, the action is `allow`. So allowing "gay" does not let "gay" hide an attack.
+2. **Allowed words** (text endpoint only). When a flagged text contains one, the model runs again without the allowed words; if the rest would be allowed at the key's strictness, the action is `allow`. So allowing "gay" does not let "gay" hide an attack.
 3. **Blocked words.** Text that would be allowed is flagged (category `custom_word`). An action is never lowered, and a blocked word wins over an allowed one.
 
-Words match as whole words on normalised text, case-insensitive. Threats (policy category `threat`) are never hidden. A request still goes to review when the model's confidence is below 0.6. For threads, strictness and blocked words apply to each message and to the thread.
+Words match as whole words on normalised text, case-insensitive. These rules never hide a threat: policy category `threat`, or any harmful label with a word from the threat lexicons (so allowing "kill" does not lift "i will kill you"). A request still goes to review when the model's confidence is below 0.6. For threads, strictness and blocked words apply to each message and to the thread.
 
 Effect of strictness on the text model `text-xlmr-2026.12.13-f23d`, dev split, at most 500 texts per dataset (n = 2,716):
 
@@ -77,11 +77,12 @@ These count a harmful label as flagged at `medium`; mild offensive texts (confid
 
 ## Known images (`services/image_match.py`)
 
-A reviewer's decision on an image without a caption is stored by hash.
+A reviewer's **harmful** verdict on an image without a caption is stored by hash and shared by all keys.
 
-- **The same file** gets that decision at once, without the model: `model_version` is `image-match-v1`, `explanation.method` is `known_image`, `ocr_text` is empty, and it does not return to the queue. A decision of `neutral` also counts, so a false alarm is not repeated. Per-key rules do not apply to it.
-- **A look-alike** (256-bit difference hash within 7 bits) of an image reviewed as harmful goes to a person: the model runs, and `allow` or `flag` becomes `escalate`. It is never decided automatically. Measured on 5,000 Hateful Memes images: this distance finds 93% of resized or re-compressed copies, but it also matched 55 pairs of other memes, 36 with different words and 19 with the opposite label.
-- If the second reviewer disagrees with the first, the stored decision is removed. Skipped items store nothing.
+- **The same file** gets that verdict at once, without the model: `model_version` is `image-match-v1`, `explanation.method` is `known_image`, `ocr_text` is empty, and it does not return to the queue. Per-key rules do not apply to it.
+- **Not stored:** `neutral` verdicts, and images whose words the reviewer could not see (no readable text, or `store_inputs` off), because the review page shows the words and not the picture; and threats, which are escalated every time. Showing the picture to reviewers would need image storage, which does not exist yet.
+- **A look-alike** (256-bit difference hash within 7 bits) of an image reviewed as harmful goes to a person: the model runs, and `allow` or `flag` becomes `escalate`. It is never decided automatically. Measured on 5,000 Hateful Memes images: this distance finds 93% of resized or re-compressed copies, but it also matched 55 pairs of other memes, 36 with different words and 19 with the opposite label. Plain pictures (one colour, a little text on white) and pictures over 16 megapixels are not compared.
+- A different verdict on the same file, from a second review or another upload, removes the stored one. Skipped items store nothing.
 
 ## Review queue
 

@@ -119,7 +119,7 @@ export function KeySettingsDialog({
                 onChange={(e) => setAllow(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Text only. The rest of the text is still checked, and threats are always flagged.
+                Text only. The rest of the text is still checked, and this never hides a threat.
               </p>
             </div>
             <DialogFooter>

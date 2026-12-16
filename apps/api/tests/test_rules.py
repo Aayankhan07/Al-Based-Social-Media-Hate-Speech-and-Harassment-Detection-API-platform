@@ -63,33 +63,86 @@ def test_block_words_match_whole_words_phrases_and_urdu():
     assert run("neutral", s(neutral=1.0), "تم بیوقوف ہو", block_words=("بیوقوف",)).matched_words
 
 
+def again(label, scores):
+    """Stands in for the second model run on the text without the allowed words."""
+
+    def rerun(rest):
+        return decide(label, scores, [], rest), label, scores
+
+    return rerun
+
+
+HARMLESS = again("neutral", s(neutral=0.97, offensive=0.03))
+HARMFUL = again("offensive", s(offensive=0.8, neutral=0.2))
+
+
 def test_allowed_word_lifts_the_flag_only_when_the_rest_is_harmless():
     scores = s(offensive=0.8, neutral=0.2)
     pol = decide("offensive", scores, [], "gay pride march")
     rules = KeyRules(allow_words=("gay",))
-    ok = apply_rules(pol, "offensive", scores, "gay pride march", rules, rest_is_harmless=True)
+    ok = apply_rules(pol, "offensive", scores, "gay pride march", rules, rerun=HARMLESS)
     assert (ok.policy.recommended_action, ok.policy.severity) == ("allow", "none")
     assert (ok.rules_applied, ok.matched_words) == (["allow_words"], ["gay"])
-    bad = apply_rules(pol, "offensive", scores, "gay pride march", rules, rest_is_harmless=False)
+    bad = apply_rules(pol, "offensive", scores, "gay pride march", rules, rerun=HARMFUL)
     assert bad.policy == pol and bad.rules_applied == []
 
 
-def test_allowed_word_never_hides_a_threat_and_a_blocked_word_wins():
-    scores = s(harassment=0.9, neutral=0.1)
-    pol = decide("harassment", scores, [], "i will kill you")
-    rules = KeyRules(allow_words=("kill",))
-    out = apply_rules(pol, "harassment", scores, "i will kill you", rules, rest_is_harmless=True)
-    assert out.policy.recommended_action == "remove"
+def test_the_model_runs_again_only_when_it_can_matter():
+    def boom(rest):
+        raise AssertionError("no second run expected")
+
+    rules = KeyRules(allow_words=("gay",))
+    calm, rude = s(neutral=0.97), s(offensive=0.8, neutral=0.2)
+    apply_rules(decide("neutral", calm, [], "gay"), "neutral", calm, "gay", rules, rerun=boom)
+    pol = decide("offensive", rude, [], "damn")
+    apply_rules(pol, "offensive", rude, "damn", rules, rerun=boom)
+    only = apply_rules(pol, "offensive", rude, "gay!", rules, rerun=boom)  # nothing is left
+    assert only.policy.recommended_action == "allow"
+
+
+def test_allowed_words_respect_high_strictness_in_both_directions():
+    rules = KeyRules("high", allow_words=("gay",))
+    mild = s(offensive=0.65, neutral=0.35)
+    pol = decide("offensive", mild, [], "gay dumb")
+    out = apply_rules(pol, "offensive", mild, "gay dumb", rules, rerun=again("offensive", mild))
+    assert out.policy.recommended_action == "flag"  # "dumb" alone is flagged at high too
+    unsure = s(neutral=0.7, offensive=0.3)
+    pol = decide("neutral", unsure, [], "gay march")
+    out = apply_rules(pol, "neutral", unsure, "gay march", rules, rerun=HARMLESS)
+    assert (out.policy.recommended_action, out.policy.policy_category) == ("allow", "none")
+
+
+@pytest.mark.parametrize("rules", [KeyRules(allow_words=("kill",)), KeyRules("low")])
+def test_no_rule_hides_a_threat_word_even_when_the_label_is_only_offensive(rules):
+    scores = s(offensive=0.72, neutral=0.28)
+    pol = decide("offensive", scores, [], "i will kill you")
+    out = apply_rules(pol, "offensive", scores, "i will kill you", rules, rerun=HARMLESS)
+    assert out.policy == pol and pol.recommended_action == "flag"
+
+
+def test_a_blocked_word_wins_over_an_allowed_one():
     both = KeyRules(allow_words=("gay",), block_words=("march",))
     scores = s(offensive=0.8, neutral=0.2)
     pol = decide("offensive", scores, [], "gay march")
-    out = apply_rules(pol, "offensive", scores, "gay march", both, rest_is_harmless=True)
+    out = apply_rules(pol, "offensive", scores, "gay march", both, rerun=HARMLESS)
     assert out.policy.recommended_action == "flag"
 
 
+def test_full_word_lists_stay_fast_on_a_full_thread():
+    import time
+
+    rules = KeyRules(block_words=tuple(f"blockedword{i}" for i in range(200)))
+    text = "some ordinary words in a long thread " * 55_000  # about 2 million characters
+    pol = decide("neutral", s(neutral=1.0), [], "x")
+    t = time.perf_counter()
+    apply_rules(pol, "neutral", s(neutral=1.0), text, rules)
+    assert time.perf_counter() - t < 5
+
+
 def test_strip_words():
-    assert strip_words("gay pride, Gay!", ("gay",)).split() == ["pride,", "!"]
-    assert strip_words("nothing here", ("gay",)) is None  # no match: no second model run
+    rules = KeyRules(allow_words=("gay",))
+    assert strip_words("gay pride, Gay!", rules.allowed).split() == ["pride,", "!"]
+    assert strip_words("nothing here", rules.allowed) is None
 
 
 def test_policy_decision_is_not_mutated():
