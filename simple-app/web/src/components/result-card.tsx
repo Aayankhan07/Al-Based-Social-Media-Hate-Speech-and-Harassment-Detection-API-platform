@@ -23,7 +23,7 @@ export function ResultCard({ result }: { result: CheckResult }) {
         </div>
         {result.needs_person && (
           <p className="rounded-lg bg-muted px-3 py-2">
-            The model is not certain here. A person should check this one.
+            The AI can easily be wrong here. A person should look at this one.
           </p>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
