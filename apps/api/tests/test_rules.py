@@ -128,18 +128,20 @@ def test_a_blocked_word_wins_over_an_allowed_one():
     assert out.policy.recommended_action == "flag"
 
 
-@pytest.mark.parametrize("unit", ["some ordinary words in a long thread ", "xabx xacx xadx "])
-def test_full_word_lists_stay_fast_on_a_full_thread(unit):
+@pytest.mark.parametrize("inside_longer_words", [False, True])
+def test_full_word_lists_stay_fast_on_a_full_thread(inside_longer_words):
     import itertools
     import time
 
-    # The second text holds many of the words, but only inside longer words.
-    pairs = ("".join(p) for p in itertools.product("abcdefghijklmno", repeat=2))
-    rules = KeyRules(block_words=tuple(itertools.islice(pairs, 200)))
+    pairs = ("".join(p) for p in itertools.product("bcdfghjklmnpqrst", repeat=2))
+    words = tuple(itertools.islice(pairs, 200))
+    unit = "ordinary text "
+    if inside_longer_words:  # every listed word occurs, but never as a whole word
+        unit = " ".join(f"x{w}x" for w in words) + " "
     text = unit * (2_000_000 // len(unit))
     pol = decide("neutral", s(neutral=1.0), [], "x")
     t = time.perf_counter()
-    out = apply_rules(pol, "neutral", s(neutral=1.0), text, rules)
+    out = apply_rules(pol, "neutral", s(neutral=1.0), text, KeyRules(block_words=words))
     assert time.perf_counter() - t < 5
     assert out.matched_words == []
 
