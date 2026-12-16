@@ -88,7 +88,10 @@ class RecDataset(Dataset):
             "attention_mask": enc["attention_mask"],
             "label": LABELS.index(r.label),
             "targets": [1.0 if t in r.target_groups else 0.0 for t in TARGET_GROUPS],
-            "has_targets": 1.0 if r.dataset in ("hatexplain", "own", "review") else 0.0,
+            # Other sets name a target only sometimes; where they do, it is worth learning.
+            "has_targets": 1.0
+            if r.target_groups or r.dataset in ("hatexplain", "own", "review")
+            else 0.0,
             "weight": record_weight(r),
         }
 

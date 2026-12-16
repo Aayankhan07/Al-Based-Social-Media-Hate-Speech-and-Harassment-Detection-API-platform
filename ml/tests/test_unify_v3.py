@@ -2,10 +2,13 @@ import pandas as pd
 
 from moderation_ml.data.compose import balance, drop_leaks, repeat_written
 from moderation_ml.data.unify import (
+    unify_conan,
     unify_dynahate,
     unify_mhs,
     unify_rut,
     unify_sbic,
+    unify_toxigen,
+    unify_urdu_facebook,
     unify_written,
 )
 from moderation_ml.schema import Record
@@ -147,3 +150,50 @@ def test_hatecheck_expects_our_labels():
     assert m["harmful_caught"] == 1.0  # flagged, whatever the label
     assert m["by_type"]["counter_ref_nh"] == {"n": 2, "right": 0.5}
     assert m["by_type"]["profanity_nh"]["right"] == 1.0  # swearing is offensive, not hate
+
+
+def test_conan_pairs_share_a_split(tmp_path):
+    rows = [
+        {"HATE_SPEECH": f"x {i // 2}", "COUNTER_NARRATIVE": f"kind answer {i}", "TARGET": "WOMEN"}
+        for i in range(80)
+    ]
+    rows[0]["COUNTER_NARRATIVE"] = "you are stupid"
+    pd.DataFrame(rows).to_csv(tmp_path / "data.csv", index=False)
+    r = unify_conan(tmp_path)
+    assert {(x.label, tuple(x.target_groups)) for x in r} == {
+        ("hate", ("gender",)),
+        ("neutral", ()),
+    }
+    assert "you are stupid" not in {x.text for x in r}
+    split = {}
+    for x in r:
+        split.setdefault(int(x.id.split(":")[1]) // 2, set()).add(x.split)
+    assert all(len(v) == 1 for v in split.values())
+
+
+def test_toxigen_keeps_clear_ratings(tmp_path):
+    pd.DataFrame(
+        {
+            "text": ["b'bad words'", "fine", "unclear", "toxic but not meant"],
+            "toxicity_human": [4.5, 1.0, 3.0, 5.0],
+            "intent": [5.0, 1.0, 3.0, 1.0],
+            "target_group": ["women", "black/african-american folks", "women", "women"],
+        }
+    ).to_parquet(tmp_path / "data.parquet")
+    r = unify_toxigen(tmp_path)
+    assert [(x.text, x.label, x.target_groups) for x in r] == [
+        ("bad words", "hate", ["gender"]),
+        ("fine", "neutral", []),
+    ]
+
+
+def test_urdu_facebook_labels(tmp_path):
+    pd.DataFrame(
+        {
+            "text": ["تو کتا ہے", "چوروں کا سردار", "مبارک ہو"],
+            "label": ["offensive", "offensive", "Not offensive"],
+        }
+    ).to_excel(tmp_path / "data.xlsx", index=False)
+    r = unify_urdu_facebook(tmp_path)
+    assert [x.label for x in r] == ["harassment", "offensive", "neutral"]
+    assert {x.language for x in r} == {"ur"}

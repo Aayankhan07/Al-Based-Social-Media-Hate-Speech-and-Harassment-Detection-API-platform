@@ -16,11 +16,14 @@
 | Social Bias Frames | only posts every annotator called an attack on a group; Davidson posts left out | CC BY 4.0 |
 | Measuring Hate Speech | only clear scores about a group | CC BY 4.0 |
 | Roman Urdu Toxic corpus with its Urdu-script version (72,771 comments) | Roman Urdu and Urdu insults, abuse, everyday text | CC BY 4.0 |
+| Multitarget-CONAN | calm hate with answers against it | research only, no redistribution |
+| ToxiGen, rated by people | hate without rude words, kind sentences about groups | MIT |
+| Urdu Facebook offensive corpus (arXiv 2610.15795) | real Urdu insults and normal comments | MIT |
 | `urdu_written`, `english_written` | sentences written for this project: calm hate, threats, insults, anti-hate, negation, harmless look-alikes. Not yet checked by a native speaker | own |
 
-Rejected after reading samples: the FIRE Urdu threat set ("the prime minister asked, should I attack India?" is labelled a threat), `Adnan855570/Urdu_Hate_Speech` and the FIRE 2021 abusive set (many wrong labels). OLID: unclear licence. Civil Comments: would drown out Urdu again.
+Rejected after reading samples: the FIRE Urdu threat set ("the prime minister asked, should I attack India?" is labelled a threat), `Adnan855570/Urdu_Hate_Speech` and the FIRE 2021 abusive set (many wrong labels). UrduAbuse-50K ("shut up, bastard dog" is labelled not abusive), RU-HSD-30K (news headlines labelled hate), the PeerJ Urdu cyberbullying corpus (words cut to their root forms, so no real sentences), URTOX (machine-translated English, religious debate labelled hate) and Implicit Hate (odd labels) were read and left out too. OLID: unclear licence. Civil Comments: would drown out Urdu again.
 
-`moderation_ml.data.compose` removes every training item whose words equal a dev, test, HateCheck or hard-example text, and caps the large English sets. Urdu and Roman Urdu become about 39% of training.
+`moderation_ml.data.compose` removes every training item whose words equal a dev, test, HateCheck or hard-example text, and caps the large English sets. Urdu and Roman Urdu become about 38% of training (about 199,000 items in all).
 
 ## Steps
 

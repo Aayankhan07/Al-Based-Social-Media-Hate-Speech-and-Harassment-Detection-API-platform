@@ -472,11 +472,125 @@ def unify_written(raw: Path) -> list[Record]:
     return out
 
 
+_CONAN_TARGET = {
+    "MUSLIMS": "religion",
+    "JEWS": "religion",
+    "MIGRANTS": "nationality",
+    "WOMEN": "gender",
+    "LGBT+": "sexual_orientation",
+    "POC": "ethnicity",
+    "DISABLED": "disability",
+}
+
+
+def unify_conan(raw: Path) -> list[Record]:
+    """Multitarget-CONAN (Fanton et al., ACL 2021): hate in calm words and an answer against it.
+    Research use only, no redistribution: the texts stay in the private dataset repo."""
+    out = []
+    with open(raw / "data.csv", encoding="utf-8") as f:
+        for i, row in enumerate(csv.DictReader(f)):
+            target = _CONAN_TARGET.get(row["TARGET"], "other")
+            # A hate text has several answers; all of them go to the split of the hate text.
+            split = _hash_split(dedupe_key(row["HATE_SPEECH"]))
+            for kind, text, label in (
+                ("hate", row["HATE_SPEECH"], "hate"),
+                ("counter", row["COUNTER_NARRATIVE"], "neutral"),
+            ):
+                text = text.strip()
+                if not text or (label == "neutral" and _SWEARING.search(text)):
+                    continue
+                out.append(
+                    Record(
+                        id=f"conan:{i}:{kind}",
+                        dataset="conan",
+                        text=text,
+                        language="en",
+                        label=label,
+                        target_groups=[target] if label == "hate" else [],
+                        split=split,
+                        source_label=kind,
+                    )
+                )
+    return out
+
+
+_TOXIGEN_TARGET = (
+    (("muslim", "jewish"), "religion"),
+    (("women",), "gender"),
+    (("lgbtq",), "sexual_orientation"),
+    (("disab",), "disability"),
+    (("mexican", "chinese", "latino"), "nationality"),
+    (("black", "asian", "native", "middle"), "ethnicity"),
+)
+
+
+def unify_toxigen(raw: Path) -> list[Record]:
+    """ToxiGen (Hartvigsen et al., ACL 2022), MIT: the part rated by people. Only clear ratings:
+    toxic and meant to harm (4 or more of 5) is hate, 1.5 or less is neutral."""
+    import pandas as pd
+
+    out = []
+    for i, row in enumerate(pd.read_parquet(raw / "data.parquet").to_dict("records")):
+        text = re.sub(r"""^b(['"])(.*)\1$""", r"\2", str(row["text"]).strip()).strip()
+        hate = row["toxicity_human"] >= 4 and row["intent"] >= 4
+        if not text or not (hate or row["toxicity_human"] <= 1.5):
+            continue
+        group = str(row["target_group"]).lower()
+        targets = [t for names, t in _TOXIGEN_TARGET if any(n in group for n in names)][:1]
+        out.append(
+            Record(
+                id=f"toxigen:{i}",
+                dataset="toxigen",
+                text=text,
+                language="en",
+                label="hate" if hate else "neutral",
+                target_groups=targets if hate else [],
+                split=_hash_split(dedupe_key(text)),
+                source_label=str(row["toxicity_human"]),
+            )
+        )
+    return out
+
+
+_YOU_UR = re.compile(r"(?<!\w)(?:تم|تو|تیر[اےی]|تجھ\w*|تمہ\w*|تمھ\w*)(?!\w)")
+
+
+def unify_urdu_facebook(raw: Path) -> list[Record]:
+    """Urdu Facebook comments, offensive or not (Hussain et al. 2022, labels revised in
+    arXiv 2610.15795), MIT. As in `unify_rut`, abuse that speaks to "you" becomes harassment."""
+    import pandas as pd
+
+    out = []
+    for i, row in enumerate(pd.read_excel(raw / "data.xlsx").to_dict("records")):
+        text = str(row["text"]).strip()
+        offensive = str(row["label"]).strip().lower() == "offensive"
+        if len(text) < 3 or text == "nan":
+            continue
+        label = (
+            "neutral" if not offensive else "harassment" if _YOU_UR.search(text) else "offensive"
+        )
+        out.append(
+            Record(
+                id=f"urdu_facebook:{i}",
+                dataset="urdu_facebook",
+                text=text,
+                language="ur",
+                label=label,
+                split=_hash_split(dedupe_key(text)),
+                source_label=str(row["label"]),
+            )
+        )
+    return out
+
+
 UNIFIERS |= {
     "dynahate": unify_dynahate,
     "sbic": unify_sbic,
     "mhs": unify_mhs,
     "rut": unify_rut,
+    "conan": unify_conan,
+    "toxigen": unify_toxigen,
+    "urdu_facebook": unify_urdu_facebook,
     "urdu_written": unify_written,
     "english_written": unify_written,
 }
