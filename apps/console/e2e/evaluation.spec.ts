@@ -65,7 +65,10 @@ test("evaluation page renders the active model card", async ({ page }) => {
 test("evaluation page shows an error when the API is unreachable", async ({ page }) => {
   await page.route("**/v1/models/active", (route) => route.abort());
   await page.goto("/evaluation");
-  await expect(page.getByRole("alert")).toContainText("Could not load the model card");
+  // Next.js adds its own empty role="alert" route announcer, so match by text.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not load the model card" }),
+  ).toBeVisible();
 });
 
 test("evaluation page reads the live API", async ({ page }) => {
