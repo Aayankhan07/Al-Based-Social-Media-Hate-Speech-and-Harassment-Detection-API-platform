@@ -18,7 +18,9 @@ dependencies = [
   # get_logger with the old signature and every request fails. Pin until FastAPI catches up.
   "opentelemetry-api<1.46",
   "onnxruntime>=1.18",
-  "tokenizers>=0.19",
+  # DECISION: tokenizers 1.0.0 (2026-12-15) removed Tokenizer.enable_truncation, which
+  # text_onnx.py calls; every ONNX load fails with it.
+  "tokenizers>=0.19,<1",
   "numpy>=1.26",
   "scikit-learn>=1.5",
   "joblib>=1.4",
